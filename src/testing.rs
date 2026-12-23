@@ -17,8 +17,18 @@ use crate::{tmdb::Tmdb, Movies};
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
 
 fn heat() -> Value {
-    json!({ "adult": false, "id": 949, "imdb_id": "tt0113277", "title": "Heat", "original_title": "Heat", "original_language": "en",
-        "overview": "", "release_date": "1995-12-15", "poster_path": "/heat.jpg", "vote_average": 7.9 })
+    json!({ "adult": false, "id": 949, "title": "Heat", "original_title": "Heat", "original_language": "en",
+        "overview": "", "release_date": "1995-12-15", "poster_path": "/heat.jpg", "vote_average": 7.9, "vote_count": 7000 })
+}
+
+fn breaking_bad() -> Value {
+    json!({ "id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "first_air_date": "2008-01-20", "poster_path": "/bb.jpg",
+        "vote_average": 8.9, "vote_count": 15000 })
+}
+
+fn with(mut value: Value, extra: Value) -> Value {
+    value.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    value
 }
 
 fn allowed(headers: &HeaderMap, query: &HashMap<String, String>) -> bool {
@@ -26,12 +36,13 @@ fn allowed(headers: &HeaderMap, query: &HashMap<String, String>) -> bool {
     token || query.get("api_key").is_some_and(|k| k == "kurz")
 }
 
-async fn film(Path(id): Path<i64>, Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
+async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
     if !allowed(&headers, &query) {
         return (StatusCode::UNAUTHORIZED, Json(json!({ "status_code": 7, "success": false })));
     }
-    match id {
-        949 => (StatusCode::OK, Json(heat())),
+    match (kind.as_str(), id) {
+        ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "external_ids": { "imdb_id": "tt0113277" } })))),
+        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "external_ids": { "imdb_id": "tt0903747" } })))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
 }
@@ -40,13 +51,15 @@ async fn search(Query(query): Query<HashMap<String, String>>, headers: HeaderMap
     if !allowed(&headers, &query) {
         return (StatusCode::UNAUTHORIZED, Json(json!({ "status_code": 7, "success": false })));
     }
-    let undated = json!({ "id": 1, "title": "Heat 3", "original_title": "Heat 3", "release_date": "", "poster_path": null });
+    let undated = json!({ "id": 1, "media_type": "movie", "title": "Heat 3", "original_title": "Heat 3", "release_date": "", "poster_path": null });
+    let person = json!({ "id": 2, "media_type": "person", "name": "Heather" });
+    let results = [with(heat(), json!({ "media_type": "movie" })), undated, person, with(breaking_bad(), json!({ "media_type": "tv" }))];
     let page: u32 = query["page"].parse().unwrap();
-    (StatusCode::OK, Json(json!({ "page": page, "total_pages": 2, "total_results": 4, "results": [heat(), undated] })))
+    (StatusCode::OK, Json(json!({ "page": page, "total_pages": 2, "total_results": 4, "results": results })))
 }
 
 pub async fn fake_tmdb() -> String {
-    let router = Router::new().route("/movie/{id}", get(film)).route("/search/movie", get(search));
+    let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await });

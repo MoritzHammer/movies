@@ -1,43 +1,77 @@
-// Was Suche und Tagebuch gemeinsam haben: Plakat, Angaben und der Dialog zum Eintragen.
+// Was alle Ansichten gemeinsam haben: Plakat, Angaben und der Dialog zum Eintragen.
 import { api } from '/kit/js/api.js';
-import { $, html } from '/kit/js/dom.js';
+import { $, html, render } from '/kit/js/dom.js';
 import { mountStars } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
 
-/** size ist eine Breite von TMDB: w154 für Listen, w342 für den Dialog. */
+/** size ist eine Breite von TMDB: w154 für Listen, w342 für den Dialog, w500 für die Seite. */
 export const poster = (film, size = 'w154') => html`
   <span class="poster" aria-hidden="true"><span class="poster-empty">${[...film.title][0]}</span>${film.poster
     ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
 
-/** Jahr und, wenn er abweicht, der Originaltitel. */
-export const filmInfo = (film) => [film.year, film.original_title !== film.title && film.original_title].filter(Boolean).join(' · ');
+const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Durchschnitt bei TMDB, von 0 bis 10. Ohne Stimmen gibt es keinen. */
+export const tmdbRating = (film) => (film.tmdb_votes > 0 ? `TMDB ${decimal(film.tmdb_rating)}` : '');
+
+/** Staffel oder „Serie“, Jahr, abweichender Originaltitel und Bewertung bei TMDB. */
+export const filmInfo = (film) => [
+  film.season ? `Staffel ${film.season}` : film.kind === 'serie' && 'Serie',
+  film.year,
+  film.original_title !== film.title && film.original_title,
+  tmdbRating(film),
+].filter(Boolean).join(' · ');
+
+export const filmLink = (film) => `#/titel/${film.kind}/${film.tmdb_id}`;
 
 const today = () => {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
 
-/** Neue Sichtung (film mit tmdb_id) oder vorhandener Eintrag (film mit id). */
-export function openViewing({ film, onSaved }) {
+export async function addToWatchlist(film) {
+  await api.post('/api/watchlist', { kind: film.kind, tmdb_id: film.tmdb_id });
+  toast(`„${film.title}“ steht auf der Watchlist.`, { kind: 'ok' });
+}
+
+const seasonOptions = (count, selected) => html`<option value="">Ganze Serie</option>${Array.from({ length: Math.max(count ?? 0, selected ?? 0) }, (_, i) => html`
+  <option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>Staffel ${i + 1}</option>`)}`;
+
+/**
+ * Neue Sichtung oder vorhandener Eintrag (film mit id). offerWatchlist zeigt zusätzlich „Auf die Watchlist“.
+ * onChanged(was) kommt nach jeder Änderung, was ist 'saved', 'watchlist', 'deleted' oder 'undone'.
+ */
+export function openViewing({ film, offerWatchlist = false, onChanged }) {
   const isNew = !film.id;
+  const isShow = film.kind === 'serie';
   let rating = film.rating ?? null;
   const modal = openModal({
-    title: isNew ? 'Film eintragen' : 'Eintrag bearbeiten',
+    title: isNew ? `${isShow ? 'Serie' : 'Film'} eintragen` : 'Eintrag bearbeiten',
     size: 'small',
     body: html`
       <form class="stack">
-        <div class="film-head">${poster(film, 'w342')}<div class="grow"><p class="serif-heading">${film.title}</p><p class="meta-label">${filmInfo(film)}</p></div></div>
+        <div class="film-head">${poster(film, 'w342')}<div class="grow"><p class="serif-heading">${film.title}</p><p class="meta-label">${filmInfo({ ...film, season: null })}</p></div></div>
+        ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season)}</select></div>` : ''}
         <div class="field"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${film.watched_on ?? today()}"></div>
         <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
+        <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="1000" autocomplete="off" value="${film.note ?? ''}"></div>
         <div class="form-actions">
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button>`}
+          ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
           <button class="btn btn--primary">Speichern</button>
         </div>
       </form>`,
   });
+  const season = $('#season', modal.el);
   mountStars($('[data-stars]', modal.el), { value: rating, onChange: (v) => { rating = v; } });
+  if (isShow && !film.seasons) {
+    // Treffer der Suche nennen die Staffeln nicht. Ohne Antwort bleibt „Ganze Serie“.
+    api.get(`/api/titles/serie/${film.tmdb_id}`)
+      .then((full) => render(season, seasonOptions(full.seasons, Number(season.value) || film.season)))
+      .catch(() => toast('Die Staffeln lassen sich gerade nicht laden.', { kind: 'error' }));
+  }
 
-  const run = async (work) => {
+  const run = async (what, work) => {
     const buttons = modal.el.querySelectorAll('.form-actions button');
     for (const b of buttons) b.disabled = true;
     try {
@@ -48,21 +82,29 @@ export function openViewing({ film, onSaved }) {
       return;
     }
     modal.close(true);
-    await onSaved();
+    await onChanged(what);
   };
   $('form', modal.el).addEventListener('submit', (e) => {
     e.preventDefault();
-    const body = { watched_on: $('#watched-on', modal.el).value, rating };
-    run(async () => {
-      if (isNew) {
-        await api.post('/api/diary', { ...body, tmdb_id: film.tmdb_id });
-        toast(`„${film.title}“ steht im Tagebuch.`, { kind: 'ok' });
-      } else await api.put(`/api/diary/${film.id}`, body);
+    const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
+    run('saved', async () => {
+      if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
+      const saved = await api.post('/api/diary', { ...body, kind: film.kind, tmdb_id: film.tmdb_id });
+      toast(`„${film.title}“ steht im Tagebuch.`, {
+        kind: 'ok',
+        actionLabel: 'Rückgängig',
+        onAction: async () => {
+          if (saved.watchlist_id) await api.post(`/api/watchlist/${saved.watchlist_id}/restore`);
+          await api.del(`/api/diary/${saved.id}`);
+          await onChanged('undone');
+        },
+      });
     });
   });
-  $('[data-delete]', modal.el)?.addEventListener('click', () => run(async () => {
+  $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));
+  $('[data-delete]', modal.el)?.addEventListener('click', () => run('deleted', async () => {
     await api.del(`/api/diary/${film.id}`);
-    toast('Eintrag gelöscht.', { actionLabel: 'Rückgängig', onAction: async () => { await api.post(`/api/diary/${film.id}/restore`); await onSaved(); } });
+    toast('Eintrag gelöscht.', { actionLabel: 'Rückgängig', onAction: async () => { await api.post(`/api/diary/${film.id}/restore`); await onChanged('undone'); } });
   }));
   return modal;
 }

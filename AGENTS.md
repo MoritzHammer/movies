@@ -7,7 +7,8 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `kit/` und `web/kit/`: Kopie des Bauhaus-Kits. **Nie hier ändern**, sondern im Kit und dann neu einspielen.
 - `src/`: ein Modul je Bereich mit Routen, Abfragen und Tests. Vorbild: `src/diary.rs`.
 - `src/tmdb.rs`: einziger Weg zur TMDB-API. Der Schlüssel darf nie in Log, Antwort oder Repo landen.
-- `src/titles.rs`: Filmdaten, gemeinsam für alle Nutzer. Alles Persönliche steht in `viewings`, eine Zeile je Sichtung.
+- `src/titles.rs`: Daten zu Filmen und Serien, gemeinsam für alle Nutzer. Eindeutig sind erst Art (`film`, `serie`) und TMDB-Nummer zusammen.
+- Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie) und `watchlist`.
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht.
 - `migrations/`: nur ergänzen, nie ändern.
 

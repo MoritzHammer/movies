@@ -4,24 +4,28 @@ import { initShell } from '/kit/js/shell.js';
 import { diaryView } from './diary.js';
 import { moreView } from './more.js';
 import { openAddFilm, searchView } from './search.js';
+import { titleView } from './title.js';
+import { watchlistView } from './watchlist.js';
 
 initShell();
 const router = startRouter({
   appName: 'Movies',
   routes: [
     { path: '/', tab: 'tagebuch', title: 'Tagebuch', view: diaryView },
-    { path: '/suche', tab: 'suche', title: 'Suche', view: (ctx) => searchView({ ...ctx, onSaved: showDiary }) },
+    { path: '/watchlist', tab: 'watchlist', title: 'Watchlist', view: watchlistView },
+    { path: '/suche', tab: 'suche', title: 'Suche', view: searchView },
+    { path: '/titel/:kind/:id', title: 'Titel', view: titleView },
     { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView },
   ],
 });
 
-/** Nach dem Eintragen immer ins Tagebuch, dort sieht man das Ergebnis. */
-function showDiary() {
-  if (['', '#/'].includes(location.hash)) router.reload();
-  else location.hash = '#/';
+/** Neu Eingetragenes sieht man im Tagebuch. Sonst bleibt die Seite und zeigt den neuen Stand. */
+function onChanged(what) {
+  if (what === 'saved' && !['', '#/'].includes(location.hash)) location.hash = '#/';
+  else router.reload();
 }
 
-$('#btn-add').addEventListener('click', () => openAddFilm({ onSaved: showDiary }));
+$('#btn-add').addEventListener('click', () => openAddFilm({ onChanged }));
 
 // Lädt ein Plakat nicht, bleibt der Anfangsbuchstabe darunter stehen.
 document.addEventListener('error', (e) => { if (e.target.matches?.('.poster img')) e.target.remove(); }, true);
