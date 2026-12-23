@@ -25,3 +25,11 @@
   .title-poster .poster { width: 100%; }
 }
 .film-link { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); }
+
+.poster-choice { display: block; width: 100%; }
+.poster-choice .poster { display: block; }
+.poster-choice[aria-pressed="true"] .poster { outline: 2px solid var(--red); outline-offset: 3px; }
+.share-image { display: block; width: auto; max-width: 100%; max-height: 56dvh; margin-inline: auto; border: 1px solid var(--line); }
+.tmdb-logo { width: 64px; height: 64px; }
+/* Auf dem durchscheinenden Blatt reicht Rot sonst nicht für 4,5:1. */
+.form-actions .btn--danger { background: var(--paper); }

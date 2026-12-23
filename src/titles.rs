@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::{
     diary::{self, Entry},
     tmdb::{Kind, Title},
-    watchlist, Movies,
+    posters, watchlist, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
@@ -35,8 +35,10 @@ struct Details {
 }
 
 async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
+    let mut title = current(&app, kind, tmdb_id).await?;
+    title.poster = posters::chosen(&app, &user, kind, tmdb_id).await?.or(title.poster);
     Ok(Json(Details {
-        title: current(&app, kind, tmdb_id).await?,
+        title,
         watchlist_id: watchlist::active_id(&app, &user, kind, tmdb_id).await?,
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))

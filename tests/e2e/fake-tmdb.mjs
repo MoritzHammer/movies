@@ -21,11 +21,17 @@ const FILMS = [
   show(70523, 'Dark', '2017-12-01', 3),
   ...Array.from({ length: 25 }, (_, i) => film(1000 + i, `Serienfilm ${i + 1}`, `Serienfilm ${i + 1}`, `${1990 + i}-01-01`)),
 ];
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGMQ8d0MRAwoFABARwZ5jbb2EQAAAABJRU5ErkJggg==', 'base64');
 const PER_PAGE = 20;
 
 createServer((req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  // Ein blaues Plakat für „Teilen“.
+  if (pathname.startsWith('/t/p/')) {
+    res.writeHead(200, { 'Content-Type': 'image/png' });
+    return res.end(PNG);
+  }
   if (pathname === '/') return send(200, {});
   if (searchParams.get('api_key') !== 'test') return send(401, { status_code: 7, success: false });
   if (pathname === '/search/multi') {
@@ -35,6 +41,8 @@ createServer((req, res) => {
     const all = FILMS.filter((f) => `${f.title ?? f.name} ${f.original_title ?? ''}`.toLowerCase().includes(q)).map(({ kind, number_of_seasons, ...f }) => ({ ...f, media_type: kind }));
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE), total_results: all.length });
   }
+  const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
+  if (images) return send(200, { posters: images.poster_path ? ['', '-2', '-3'].map((n) => ({ file_path: `/${images.id}${n}.jpg` })) : [] });
   const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
   return found ? send(200, found) : send(404, { status_code: 34, success: false });
 }).listen(Number(process.argv[2]), '127.0.0.1');

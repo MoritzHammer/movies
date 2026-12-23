@@ -59,7 +59,10 @@ async fn search(Query(query): Query<HashMap<String, String>>, headers: HeaderMap
 }
 
 pub async fn fake_tmdb() -> String {
-    let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search));
+    let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search))
+        .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))
+        // Statt eines Bildes die Adresse, damit der Test sieht, was geholt wurde.
+        .route("/t/p/{size}/{file}", get(|uri: axum::http::Uri| async move { Json(uri.path().to_string()) }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await });
@@ -71,5 +74,5 @@ pub async fn app(name: &'static str) -> (Movies, Router) {
 }
 
 pub async fn app_with(name: &'static str, tmdb: String) -> (Movies, Router) {
-    crate::build(config(name), Tmdb::new(tmdb, Some("kurz".into())).unwrap()).await.unwrap()
+    crate::build(config(name), Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap()).await.unwrap()
 }

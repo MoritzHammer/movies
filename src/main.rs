@@ -1,4 +1,5 @@
 mod diary;
+mod posters;
 mod search;
 #[cfg(test)]
 mod testing;
@@ -29,6 +30,7 @@ async fn build(mut config: KitConfig, tmdb: Tmdb) -> anyhow::Result<(Movies, axu
     config.img_sources.push(tmdb::IMAGE_HOST);
     let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb) };
     let api = diary::routes(movies.clone())
+        .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
         .merge(watchlist::routes(movies.clone()));

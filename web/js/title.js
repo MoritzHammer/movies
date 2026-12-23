@@ -4,6 +4,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
 import { addToWatchlist, filmInfo, openViewing, poster } from './film.js';
+import { openPosters } from './posters.js';
 
 const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
@@ -37,6 +38,7 @@ export async function titleView({ root, params, signal }) {
           <div class="row">
             <button type="button" class="btn btn--primary" data-seen>Gesehen</button>
             <button type="button" class="btn" data-watchlist>${listed ? 'Von der Watchlist nehmen' : 'Auf die Watchlist'}</button>
+            <button type="button" class="btn" data-posters>Plakat wählen</button>
           </div>
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}
@@ -45,6 +47,7 @@ export async function titleView({ root, params, signal }) {
       </div>`);
 
     $('[data-seen]', root).addEventListener('click', () => openViewing({ film: { ...film, id: null }, onChanged: load }));
+    $('[data-posters]', root).addEventListener('click', () => openPosters({ film, onChanged: load }));
     $('[data-watchlist]', root).addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
       try {

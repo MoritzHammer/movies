@@ -36,8 +36,10 @@ struct NewItem {
 
 async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Item>>> {
     let rows = sqlx::query_as(
-        "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, t.poster, t.tmdb_rating, t.tmdb_votes, t.seasons
+        "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
+            t.tmdb_rating, t.tmdb_votes, t.seasons
          FROM watchlist w JOIN titles t ON t.id = w.title_id
+         LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = w.user_id
          WHERE w.user_id = ? AND w.deleted_at IS NULL ORDER BY w.created_at DESC, w.id DESC",
     )
     .bind(user.id)
