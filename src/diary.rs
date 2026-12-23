@@ -1,4 +1,4 @@
-//! Tagebuch: eine Zeile je Sichtung, mit Datum und freiwilliger Bewertung, je Nutzer getrennt.
+//! Tagebuch: eine Zeile je Sichtung, mit Datum, freiwilliger Bewertung und Notiz, je Nutzer getrennt.
 
 use axum::{
     extract::{Path, State},
@@ -6,10 +6,12 @@ use axum::{
     routing::{get, post, put},
     Json, Router,
 };
-use bauhaus_kit::{AppError, AppResult, CurrentUser, Kit};
+use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser, Kit};
 use serde::{Deserialize, Serialize};
 
-use crate::{titles, Movies};
+use crate::{titles, tmdb::Kind, watchlist, Movies};
+
+const MAX_NOTE: usize = 1000;
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -20,31 +22,49 @@ pub fn routes(app: Movies) -> Router {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct Entry {
+pub struct Entry {
     id: i64,
+    kind: Kind,
+    tmdb_id: i64,
     title: String,
     original_title: String,
     year: Option<i64>,
     poster: Option<String>,
+    tmdb_rating: Option<f64>,
+    tmdb_votes: Option<i64>,
+    seasons: Option<i64>,
+    season: Option<i64>,
     watched_on: String,
     rating: Option<i64>,
+    note: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Viewing {
     watched_on: String,
     rating: Option<i64>,
+    /// Nur bei Serien. Ohne Angabe gilt der Eintrag für die ganze Serie.
+    season: Option<i64>,
+    note: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct NewViewing {
+    kind: Kind,
     tmdb_id: i64,
     #[serde(flatten)]
     viewing: Viewing,
 }
 
 impl Viewing {
-    async fn check(&self, kit: &Kit) -> AppResult<()> {
+    async fn check(&mut self, kit: &Kit) -> AppResult<()> {
+        self.note = self.note.take().map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+        if self.note.as_ref().is_some_and(|n| n.chars().count() > MAX_NOTE) {
+            return Err(AppError::bad("Die Notiz hat höchstens 1000 Zeichen."));
+        }
+        if self.season.is_some_and(|s| s < 1) {
+            return Err(AppError::bad("Diese Staffel gibt es nicht."));
+        }
         if self.rating.is_some_and(|r| !(1..=10).contains(&r)) {
             return Err(AppError::bad("Die Bewertung liegt zwischen einem halben und fünf Sternen."));
         }
@@ -64,39 +84,65 @@ impl Viewing {
 }
 
 async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Entry>>> {
-    let rows = sqlx::query_as(
-        "SELECT v.id, t.title, t.original_title, t.year, t.poster, v.watched_on, v.rating
-         FROM viewings v JOIN titles t ON t.id = v.title_id
-         WHERE v.user_id = ? AND v.deleted_at IS NULL ORDER BY v.watched_on DESC, v.id DESC",
-    )
-    .bind(user.id)
-    .fetch_all(&app.kit.db)
-    .await?;
-    Ok(Json(rows))
+    Ok(Json(entries(&app, &user, None).await?))
 }
 
-async fn create(State(app): State<Movies>, user: CurrentUser, Json(input): Json<NewViewing>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
+/// Eigene Einträge, neueste zuerst, auf Wunsch nur zu einem Titel.
+pub async fn entries(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>) -> AppResult<Vec<Entry>> {
+    let rows = sqlx::query_as(
+        "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, t.poster, t.tmdb_rating, t.tmdb_votes, t.seasons,
+            v.season, v.watched_on, v.rating, v.note
+         FROM viewings v JOIN titles t ON t.id = v.title_id
+         WHERE v.user_id = ?1 AND v.deleted_at IS NULL AND (?2 IS NULL OR (t.kind = ?2 AND t.tmdb_id = ?3))
+         ORDER BY v.watched_on DESC, v.id DESC",
+    )
+    .bind(user.id)
+    .bind(only.map(|o| o.0))
+    .bind(only.map(|o| o.1))
+    .fetch_all(&app.kit.db)
+    .await?;
+    Ok(rows)
+}
+
+/// Gesehenes verschwindet von der Watchlist. Eine einzelne Staffel lässt die Serie dort stehen.
+async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): Json<NewViewing>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     input.viewing.check(&app.kit).await?;
-    let title_id = titles::film_id(&app, input.tmdb_id).await?;
-    let id: i64 = sqlx::query_scalar("INSERT INTO viewings (user_id, title_id, watched_on, rating) VALUES (?, ?, ?, ?) RETURNING id")
+    if input.kind == Kind::Film && input.viewing.season.is_some() {
+        return Err(AppError::bad("Staffeln gibt es nur bei Serien."));
+    }
+    let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
+    let whole = input.viewing.season.is_none();
+    let mut tx = begin_write(&app.kit.db).await?;
+    let id: i64 = sqlx::query_scalar("INSERT INTO viewings (user_id, title_id, watched_on, rating, season, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
         .bind(user.id)
         .bind(title_id)
         .bind(input.viewing.watched_on)
         .bind(input.viewing.rating)
-        .fetch_one(&app.kit.db)
+        .bind(input.viewing.season)
+        .bind(input.viewing.note)
+        .fetch_one(&mut *tx)
         .await?;
-    Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))))
+    let watchlist_id = if whole { watchlist::take_off(&mut tx, &user, title_id).await? } else { None };
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id, "watchlist_id": watchlist_id }))))
 }
 
-async fn update(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>, Json(input): Json<Viewing>) -> AppResult<StatusCode> {
+async fn update(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>, Json(mut input): Json<Viewing>) -> AppResult<StatusCode> {
     input.check(&app.kit).await?;
-    let done = sqlx::query("UPDATE viewings SET watched_on = ?, rating = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL")
-        .bind(input.watched_on)
-        .bind(input.rating)
-        .bind(id)
-        .bind(user.id)
-        .execute(&app.kit.db)
-        .await?;
+    // Bei Filmen bleibt die Staffel leer, egal was ankommt.
+    let done = sqlx::query(
+        "UPDATE viewings SET watched_on = ?, rating = ?, note = ?,
+            season = CASE WHEN (SELECT kind FROM titles WHERE id = title_id) = 'serie' THEN ? END
+         WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+    )
+    .bind(input.watched_on)
+    .bind(input.rating)
+    .bind(input.note)
+    .bind(input.season)
+    .bind(id)
+    .bind(user.id)
+    .execute(&app.kit.db)
+    .await?;
     found(done.rows_affected())
 }
 
@@ -122,7 +168,7 @@ async fn set_deleted(kit: &Kit, user: &CurrentUser, id: i64, deleted: bool) -> A
     found(done.rows_affected())
 }
 
-fn found(rows: u64) -> AppResult<StatusCode> {
+pub fn found(rows: u64) -> AppResult<StatusCode> {
     if rows == 0 { Err(AppError::NotFound) } else { Ok(StatusCode::NO_CONTENT) }
 }
 
@@ -134,7 +180,7 @@ mod tests {
     use crate::testing::{app, app_with, UNREACHABLE};
 
     fn heat(date: &str, rating: Option<i64>) -> Option<Value> {
-        Some(json!({ "tmdb_id": 949, "watched_on": date, "rating": rating }))
+        Some(json!({ "kind": "film", "tmdb_id": 949, "watched_on": date, "rating": rating }))
     }
 
     /// Pflichttest für jeden Bereich: Ein zweiter Nutzer darf nichts sehen und nichts ändern.
@@ -156,7 +202,8 @@ mod tests {
         let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
         assert_eq!(
             list,
-            json!([{ "id": entry["id"], "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg", "watched_on": "2026-01-02", "rating": 9 }])
+            json!([{ "id": entry["id"], "kind": "film", "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg",
+                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null }])
         );
     }
 
@@ -187,8 +234,13 @@ mod tests {
             assert_eq!(status, 400, "{date}");
             assert!(body["message"].is_string());
         }
-        let unknown = Some(json!({ "tmdb_id": 5, "watched_on": "2026-01-02" }));
+        let unknown = Some(json!({ "kind": "film", "tmdb_id": 5, "watched_on": "2026-01-02" }));
         assert_eq!(call(&app, "alice", "POST", "/api/diary", unknown).await.0, 404);
+        for extra in [json!({ "season": 1 }), json!({ "kind": "serie", "tmdb_id": 1396, "season": 0 }), json!({ "note": "x".repeat(1001) })] {
+            let mut body = heat("2026-01-02", None).unwrap();
+            body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            assert_eq!(call(&app, "alice", "POST", "/api/diary", Some(body)).await.0, 400, "{extra}");
+        }
     }
 
     #[tokio::test]
@@ -202,5 +254,18 @@ mod tests {
         assert_eq!(call(&app, "alice", "POST", "/api/diary", heat("2026-01-02", None)).await.0, 201);
         let (status, list) = call(&app, "alice", "GET", "/api/diary", None).await;
         assert_eq!((status, &list[0]["title"]), (200, &json!("Heat")));
+    }
+
+    #[tokio::test]
+    async fn staffel_und_notiz_lassen_sich_aendern() {
+        let (_, app) = app("staffel").await;
+        let body = json!({ "kind": "serie", "tmdb_id": 1396, "season": 1, "watched_on": "2026-01-02", "note": "  im Zug " });
+        let (_, entry) = call(&app, "alice", "POST", "/api/diary", Some(body)).await;
+        let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
+        assert_eq!((&list[0]["season"], &list[0]["note"], &list[0]["seasons"]), (&json!(1), &json!("im Zug"), &json!(5)));
+        let path = format!("/api/diary/{}", entry["id"]);
+        assert_eq!(call(&app, "alice", "PUT", &path, Some(json!({ "watched_on": "2026-01-02", "season": 2, "note": " " }))).await.0, 204);
+        let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
+        assert_eq!((&list[0]["season"], &list[0]["note"]), (&json!(2), &Value::Null));
     }
 }

@@ -1,4 +1,4 @@
-//! Filmsuche bei TMDB, ergänzt um die Angabe, was der Nutzer schon gesehen hat.
+//! Suche bei TMDB, ergänzt um die Angabe, was der Nutzer schon gesehen oder vorgemerkt hat.
 
 use std::collections::HashSet;
 
@@ -10,7 +10,10 @@ use axum::{
 use bauhaus_kit::{AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 
-use crate::Movies;
+use crate::{
+    tmdb::{Kind, Title},
+    Movies,
+};
 
 pub fn routes(app: Movies) -> Router {
     Router::new().route("/search", get(search)).with_state(app)
@@ -24,12 +27,10 @@ struct Params {
 
 #[derive(Serialize)]
 struct Hit {
-    tmdb_id: i64,
-    title: String,
-    original_title: String,
-    year: Option<i64>,
-    poster: Option<String>,
+    #[serde(flatten)]
+    title: Title,
     seen: bool,
+    watchlist: bool,
 }
 
 #[derive(Serialize)]
@@ -43,32 +44,29 @@ async fn search(State(app): State<Movies>, user: CurrentUser, Query(params): Que
     if q.is_empty() || q.chars().count() > 200 {
         return Err(AppError::bad("Der Suchbegriff braucht 1 bis 200 Zeichen."));
     }
-    // TMDB liefert höchstens 500 Seiten.
     let found = app.tmdb.search(q, params.page.unwrap_or(1).clamp(1, 500)).await?;
-    let seen: HashSet<i64> = sqlx::query_scalar(
-        "SELECT DISTINCT t.tmdb_id FROM viewings v JOIN titles t ON t.id = v.title_id
-         WHERE v.user_id = ? AND v.deleted_at IS NULL AND t.kind = 'film'",
+    let seen = marked(
+        &app,
+        &user,
+        "SELECT DISTINCT t.kind, t.tmdb_id FROM viewings v JOIN titles t ON t.id = v.title_id WHERE v.user_id = ? AND v.deleted_at IS NULL",
     )
-    .bind(user.id)
-    .fetch_all(&app.kit.db)
-    .await?
-    .into_iter()
-    .collect();
-    Ok(Json(Hits {
-        more: found.page < found.total_pages.min(500),
-        results: found
-            .results
-            .into_iter()
-            .map(|film| Hit {
-                seen: seen.contains(&film.id),
-                year: film.year(),
-                tmdb_id: film.id,
-                title: film.title,
-                original_title: film.original_title,
-                poster: film.poster_path,
-            })
-            .collect(),
-    }))
+    .await?;
+    let watchlist = marked(
+        &app,
+        &user,
+        "SELECT t.kind, t.tmdb_id FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ? AND w.deleted_at IS NULL",
+    )
+    .await?;
+    let hit = |title: Title| {
+        let key = (title.kind, title.tmdb_id);
+        Hit { seen: seen.contains(&key), watchlist: watchlist.contains(&key), title }
+    };
+    Ok(Json(Hits { more: found.more, results: found.titles.into_iter().map(hit).collect() }))
+}
+
+async fn marked(app: &Movies, user: &CurrentUser, sql: &'static str) -> AppResult<HashSet<(Kind, i64)>> {
+    let rows: Vec<(Kind, i64)> = sqlx::query_as(sql).bind(user.id).fetch_all(&app.kit.db).await?;
+    Ok(rows.into_iter().collect())
 }
 
 #[cfg(test)]
@@ -81,17 +79,29 @@ mod tests {
     #[tokio::test]
     async fn suche_zeigt_nur_die_eigenen_sichtungen() {
         let (_, app) = app("suche").await;
-        let body = json!({ "tmdb_id": 949, "watched_on": "2026-01-02" });
+        let body = json!({ "kind": "film", "tmdb_id": 949, "watched_on": "2026-01-02" });
         assert_eq!(call(&app, "alice", "POST", "/api/diary", Some(body)).await.0, 201);
 
         let (status, found) = call(&app, "alice", "GET", "/api/search?q=heat", None).await;
         assert_eq!(status, 200);
         assert_eq!(found["more"], true);
-        assert_eq!(found["results"][0], json!({ "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg", "seen": true }));
+        assert_eq!(
+            found["results"][0],
+            json!({ "kind": "film", "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg",
+                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "seen": true, "watchlist": false })
+        );
         assert_eq!(found["results"][1]["year"], json!(null));
+        // Die Person aus der Antwort fehlt, die Serie ist dabei.
+        assert_eq!(found["results"].as_array().unwrap().len(), 3);
+        assert_eq!(found["results"][2]["kind"], "serie");
 
         let (_, found) = call(&app, "bob", "GET", "/api/search?q=heat", None).await;
         assert_eq!(found["results"][0]["seen"], false);
+        call(&app, "alice", "POST", "/api/watchlist", Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await;
+        for (user, expected) in [("alice", true), ("bob", false)] {
+            let (_, found) = call(&app, user, "GET", "/api/search?q=heat", None).await;
+            assert_eq!(found["results"][2]["watchlist"], expected);
+        }
         let (_, found) = call(&app, "bob", "GET", "/api/search?q=heat&page=2", None).await;
         assert_eq!(found["more"], false);
     }

@@ -2,41 +2,99 @@
 
 use std::time::Duration;
 
-use bauhaus_kit::{AppError, AppResult};
+use axum::{
+    extract::{Path, State},
+    routing::get,
+    Json, Router,
+};
+use bauhaus_kit::{AppError, AppResult, CurrentUser};
+use serde::Serialize;
 
-use crate::{tmdb::Film, Movies};
+use crate::{
+    diary::{self, Entry},
+    tmdb::{Kind, Title},
+    watchlist, Movies,
+};
 
-/// TMDB erlaubt höchstens 6 Monate. Der Monat Vorsprung überbrückt Ausfälle.
-const MAX_AGE: &str = "-5 months";
+/// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
+const MAX_AGE: &str = "-1 month";
 /// So viele Fehler hintereinander heißen: TMDB ist weg, morgen weiter.
 const GIVE_UP_AFTER: u32 = 5;
 
-/// Nummer des Films in der eigenen Datenbank. Unbekannte Filme werden bei TMDB geholt.
-pub async fn film_id(app: &Movies, tmdb_id: i64) -> AppResult<i64> {
-    let known = sqlx::query_scalar("SELECT id FROM titles WHERE kind = 'film' AND tmdb_id = ?")
+pub fn routes(app: Movies) -> Router {
+    Router::new().route("/titles/{kind}/{tmdb_id}", get(show)).with_state(app)
+}
+
+/// Alles für die Seite eines Titels: Angaben, Watchlist und der eigene Verlauf.
+#[derive(Serialize)]
+struct Details {
+    #[serde(flatten)]
+    title: Title,
+    watchlist_id: Option<i64>,
+    viewings: Vec<Entry>,
+}
+
+async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
+    Ok(Json(Details {
+        title: current(&app, kind, tmdb_id).await?,
+        watchlist_id: watchlist::active_id(&app, &user, kind, tmdb_id).await?,
+        viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
+    }))
+}
+
+/// Angaben zum Titel. Gespeicherte, die älter als ein Tag sind, werden erneuert, etwa für neue Staffeln.
+/// Ist TMDB weg, gelten die gespeicherten. Nur Angesehenes wird nicht gespeichert.
+async fn current(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<Title> {
+    let known: Option<(bool,)> = sqlx::query_as("SELECT tmdb_votes IS NOT NULL AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day') FROM titles WHERE kind = ? AND tmdb_id = ?")
+        .bind(kind)
+        .bind(tmdb_id)
+        .fetch_optional(&app.kit.db)
+        .await?;
+    match known {
+        None => return app.tmdb.title(kind, tmdb_id).await,
+        Some((true,)) => {}
+        Some((false,)) => {
+            if let Ok(title) = app.tmdb.title(kind, tmdb_id).await {
+                save(app, title).await?;
+            }
+        }
+    }
+    let title = sqlx::query_as("SELECT * FROM titles WHERE kind = ? AND tmdb_id = ?").bind(kind).bind(tmdb_id).fetch_one(&app.kit.db).await?;
+    Ok(title)
+}
+
+/// Nummer des Titels in der eigenen Datenbank. Unbekannte werden bei TMDB geholt.
+pub async fn title_id(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> {
+    let known = sqlx::query_scalar("SELECT id FROM titles WHERE kind = ? AND tmdb_id = ?")
+        .bind(kind)
         .bind(tmdb_id)
         .fetch_optional(&app.kit.db)
         .await?;
     match known {
         Some(id) => Ok(id),
-        None => save(app, app.tmdb.film(tmdb_id).await?).await,
+        None => save(app, app.tmdb.title(kind, tmdb_id).await?).await,
     }
 }
 
-async fn save(app: &Movies, film: Film) -> AppResult<i64> {
-    let year = film.year();
+async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     let id = sqlx::query_scalar(
-        "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster) VALUES ('film', ?, ?, ?, ?, ?, ?)
+        "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = excluded.imdb_id, title = excluded.title,
-            original_title = excluded.original_title, year = excluded.year, poster = excluded.poster, fetched_at = excluded.fetched_at
+            original_title = excluded.original_title, year = excluded.year, poster = excluded.poster, tmdb_rating = excluded.tmdb_rating,
+            tmdb_votes = excluded.tmdb_votes, seasons = excluded.seasons, fetched_at = excluded.fetched_at
          RETURNING id",
     )
-    .bind(film.id)
-    .bind(film.imdb_id.filter(|id| !id.is_empty()))
-    .bind(film.title)
-    .bind(film.original_title)
-    .bind(year)
-    .bind(film.poster_path)
+    .bind(title.kind)
+    .bind(title.tmdb_id)
+    .bind(title.imdb_id)
+    .bind(title.title)
+    .bind(title.original_title)
+    .bind(title.year)
+    .bind(title.poster)
+    .bind(title.tmdb_rating)
+    .bind(title.tmdb_votes)
+    .bind(title.seasons)
     .fetch_one(&app.kit.db)
     .await?;
     Ok(id)
@@ -56,17 +114,17 @@ pub async fn refresh_daily(app: Movies) {
 
 /// Holt alte Filmdaten neu. Was sich nicht holen lässt, bleibt stehen und ist morgen wieder dran.
 async fn refresh_old(app: &Movies) -> AppResult<u32> {
-    let old: Vec<i64> = sqlx::query_scalar(
-        "SELECT tmdb_id FROM titles WHERE kind = 'film' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) ORDER BY fetched_at",
+    let old: Vec<(Kind, i64)> = sqlx::query_as(
+        "SELECT kind, tmdb_id FROM titles WHERE tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) ORDER BY fetched_at",
     )
     .bind(MAX_AGE)
     .fetch_all(&app.kit.db)
     .await?;
     let (mut done, mut failed) = (0, 0);
-    for tmdb_id in old {
-        match app.tmdb.film(tmdb_id).await {
-            Ok(film) => {
-                save(app, film).await?;
+    for (kind, tmdb_id) in old {
+        match app.tmdb.title(kind, tmdb_id).await {
+            Ok(title) => {
+                save(app, title).await?;
                 (done, failed) = (done + 1, 0);
             }
             // Bei TMDB gelöscht: Der eigene Eintrag bleibt trotzdem lesbar.
@@ -86,6 +144,8 @@ async fn refresh_old(app: &Movies) -> AppResult<u32> {
 mod tests {
     use super::*;
     use crate::testing::{app, app_with, UNREACHABLE};
+    use bauhaus_kit::testing::call;
+    use serde_json::{json, Value};
 
     async fn add_old(app: &Movies, tmdb_id: i64) {
         sqlx::query(
@@ -117,5 +177,34 @@ mod tests {
         add_old(&app, 949).await;
         assert_eq!(refresh_old(&app).await.unwrap(), 0);
         assert_eq!(names(&app).await, ["Alter Name"]);
+    }
+
+    #[tokio::test]
+    async fn seite_zeigt_nur_den_eigenen_verlauf() {
+        let (_, app) = app("verlauf").await;
+        for (user, season, note) in [("alice", json!(2), json!("mit Bob")), ("alice", Value::Null, Value::Null), ("bob", json!(1), Value::Null)] {
+            let body = json!({ "kind": "serie", "tmdb_id": 1396, "season": season, "watched_on": "2026-01-02", "rating": 9, "note": note });
+            assert_eq!(call(&app, user, "POST", "/api/diary", Some(body)).await.0, 201);
+        }
+        call(&app, "bob", "POST", "/api/watchlist", Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await;
+        let (status, page) = call(&app, "alice", "GET", "/api/titles/serie/1396", None).await;
+        assert_eq!(status, 200);
+        assert_eq!((&page["title"], &page["seasons"], &page["tmdb_rating"], &page["tmdb_votes"]), (&json!("Breaking Bad"), &json!(5), &json!(8.9), &json!(15000)));
+        assert_eq!(page["watchlist_id"], Value::Null);
+        assert_eq!(page["viewings"].as_array().unwrap().len(), 2);
+        assert_eq!((&page["viewings"][1]["season"], &page["viewings"][1]["note"]), (&json!(2), &json!("mit Bob")));
+    }
+
+    #[tokio::test]
+    async fn seite_geht_ohne_speichern_und_ohne_tmdb() {
+        let (movies, app) = app("nur-ansehen").await;
+        assert_eq!(call(&app, "alice", "GET", "/api/titles/film/949", None).await.0, 200);
+        assert_eq!(call(&app, "alice", "GET", "/api/titles/film/5", None).await.0, 404);
+        assert_eq!(names(&movies).await.len(), 0);
+
+        let (movies, app) = app_with("seite-ausfall", UNREACHABLE.into()).await;
+        add_old(&movies, 949).await;
+        let (status, page) = call(&app, "alice", "GET", "/api/titles/film/949", None).await;
+        assert_eq!((status, &page["title"]), (200, &json!("Alter Name")));
     }
 }

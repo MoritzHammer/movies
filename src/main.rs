@@ -4,6 +4,7 @@ mod search;
 mod testing;
 mod titles;
 mod tmdb;
+mod watchlist;
 
 use std::sync::Arc;
 
@@ -27,7 +28,10 @@ pub struct Movies {
 async fn build(mut config: KitConfig, tmdb: Tmdb) -> anyhow::Result<(Movies, axum::Router)> {
     config.img_sources.push(tmdb::IMAGE_HOST);
     let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb) };
-    let api = diary::routes(movies.clone()).merge(search::routes(movies.clone()));
+    let api = diary::routes(movies.clone())
+        .merge(search::routes(movies.clone()))
+        .merge(titles::routes(movies.clone()))
+        .merge(watchlist::routes(movies.clone()));
     let router = app::<Web>(&movies.kit, api);
     Ok((movies, router))
 }

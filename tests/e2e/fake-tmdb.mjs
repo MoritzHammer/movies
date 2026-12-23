@@ -2,7 +2,8 @@
 // Suche nach „ausfall“ liefert einen Fehler.
 import { createServer } from 'node:http';
 
-const film = (id, title, original_title, release_date, poster_path = `/${id}.jpg`) => ({ id, title, original_title, release_date, poster_path, imdb_id: null, overview: '' });
+const film = (id, title, original_title, release_date, poster_path = `/${id}.jpg`) => ({ kind: 'movie', id, title, original_title, release_date, poster_path, vote_average: 7.94, vote_count: poster_path ? 1200 : 0 });
+const show = (id, name, first_air_date, number_of_seasons) => ({ kind: 'tv', id, name, original_name: name, first_air_date, poster_path: `/${id}.jpg`, vote_average: 8.9, vote_count: 900, number_of_seasons });
 const TRICKY = '<img src=x onerror=alert(1)> Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft';
 const FILMS = [
   film(949, 'Heat', 'Heat', '1995-12-15'),
@@ -16,6 +17,8 @@ const FILMS = [
   film(129, 'Chihiros Reise ins Zauberland', '千と千尋の神隠し', '2001-07-20'),
   film(976893, 'Perfect Days', 'Perfect Days', '2023-12-21'),
   film(1, TRICKY, TRICKY, '', null),
+  show(1396, 'Breaking Bad', '2008-01-20', 5),
+  show(70523, 'Dark', '2017-12-01', 3),
   ...Array.from({ length: 25 }, (_, i) => film(1000 + i, `Serienfilm ${i + 1}`, `Serienfilm ${i + 1}`, `${1990 + i}-01-01`)),
 ];
 const PER_PAGE = 20;
@@ -25,13 +28,13 @@ createServer((req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   if (pathname === '/') return send(200, {});
   if (searchParams.get('api_key') !== 'test') return send(401, { status_code: 7, success: false });
-  if (pathname === '/search/movie') {
+  if (pathname === '/search/multi') {
     const q = searchParams.get('query').toLowerCase();
     if (q === 'ausfall') return send(503, { status_code: 9, success: false });
     const page = Number(searchParams.get('page'));
-    const all = FILMS.filter((f) => `${f.title} ${f.original_title}`.toLowerCase().includes(q)).map(({ imdb_id, ...f }) => f);
+    const all = FILMS.filter((f) => `${f.title ?? f.name} ${f.original_title ?? ''}`.toLowerCase().includes(q)).map(({ kind, number_of_seasons, ...f }) => ({ ...f, media_type: kind }));
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE), total_results: all.length });
   }
-  const found = FILMS.find((f) => pathname === `/movie/${f.id}`);
+  const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
   return found ? send(200, found) : send(404, { status_code: 34, success: false });
 }).listen(Number(process.argv[2]), '127.0.0.1');

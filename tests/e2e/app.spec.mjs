@@ -1,20 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../../kit/design.mjs';
 
-const POSTER = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3"><path fill="#144DB3" d="M0 0h2v3H0z"/></svg>';
-const fakePosters = (page) => page.route('https://image.tmdb.org/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: POSTER }));
+import { addButton, fakePosters, pick, row } from './helpers.mjs';
+
 test.beforeEach(({ page }) => fakePosters(page));
-
-const addButton = (page) => page.getByRole('button', { name: '+ Film' });
-const row = (page) => page.locator('#main .list-row');
-
-/** Sucht über „+ Film“ und tippt den ersten Treffer an. Gibt den Dialog zum Eintragen zurück. */
-async function pick(page, query) {
-  await addButton(page).click();
-  await page.getByLabel('Filmtitel').fill(query);
-  await page.getByRole('dialog').locator('[data-film="0"]').click();
-  return page.getByRole('dialog', { name: 'Film eintragen' });
-}
 
 test('Film suchen, eintragen, ändern, löschen und zurückholen', async ({ page }) => {
   await page.goto('/');
@@ -24,32 +13,37 @@ test('Film suchen, eintragen, ändern, löschen und zurückholen', async ({ page
   await dialog.getByLabel('Gesehen am').fill('2025-03-07');
   await dialog.locator('[data-star="4"]').click();
   await dialog.locator('[data-star="4"]').click();
+  await dialog.getByLabel('Notiz').fill('mit Anna <3');
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'März 2025' })).toBeVisible();
-  await expect(row(page)).toContainText('Heat');
+  await expect(row(page)).toContainText('1995 · TMDB 7,9');
   await expect(row(page)).toContainText('3,5 ★');
   await expect(row(page).locator('img')).toHaveAttribute('src', 'https://image.tmdb.org/t/p/w154/949.jpg');
 
+  await row(page).click();
+  await expect(page.getByRole('heading', { name: 'Heat', level: 1 })).toBeVisible();
+  await expect(row(page)).toContainText('7. März 2025');
+  await expect(row(page)).toContainText('mit Anna <3');
   await row(page).click();
   const edit = page.getByRole('dialog', { name: 'Eintrag bearbeiten' });
   await expect(edit.getByLabel('Gesehen am')).toHaveValue('2025-03-07');
   await edit.getByLabel('Gesehen am').fill('2025-02-01');
   await edit.locator('[data-star="4"]').click();
   await edit.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByRole('heading', { name: 'Februar 2025' })).toBeVisible();
+  await expect(row(page)).toContainText('1. Februar 2025');
   await expect(row(page)).not.toContainText('★');
   await expect(row(page)).toBeFocused();
 
   await row(page).click();
   await edit.getByRole('button', { name: 'Löschen' }).click();
-  await expect(page.getByText('Noch nichts eingetragen')).toBeVisible();
-  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.getByText('Noch nicht gesehen.')).toBeVisible();
+  await page.locator('.toast', { hasText: 'gelöscht' }).getByRole('button').click();
   await expect(row(page)).toHaveCount(1);
 });
 
 test('Rückgängig geht auch auf einer anderen Seite', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/titel/film/949');
   await row(page).click();
   await page.getByRole('button', { name: 'Löschen' }).click();
   await page.goto('/#/mehr');
@@ -65,11 +59,11 @@ test('Zweite Sichtung wird ein eigener Eintrag, Datum ist heute', async ({ page 
   await page.goto('/#/suche?q=heat');
   await expect(row(page).first()).toContainText('Gesehen');
   await row(page).first().click();
+  await page.getByRole('button', { name: 'Gesehen', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const today = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
   await expect(dialog.getByLabel('Gesehen am')).toHaveValue(today);
   await dialog.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByRole('heading', { name: 'Tagebuch', level: 1 })).toBeVisible();
   await expect(row(page)).toHaveCount(2);
   await row(page).first().click();
   await page.getByRole('button', { name: 'Löschen' }).click();
@@ -79,7 +73,8 @@ test('Zweite Sichtung wird ein eigener Eintrag, Datum ist heute', async ({ page 
 test('Gefährliche und überlange Titel ohne Plakat bleiben Text', async ({ page }) => {
   await page.goto('/#/suche?q=donau');
   await expect(row(page)).toContainText('<img src=x onerror=alert(1)>');
-  await row(page).click();
+  await expect(row(page)).not.toContainText('TMDB');
+  await pick(page, 'donau');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(row(page).first()).toContainText('<img src=x onerror=alert(1)>');
   await expect(row(page).first().locator('.poster-empty')).toHaveText('<');
@@ -87,7 +82,7 @@ test('Gefährliche und überlange Titel ohne Plakat bleiben Text', async ({ page
 
 test('Suche: mehr Treffer, keine Treffer, Adresse, Fehler von TMDB', async ({ page }) => {
   await page.goto('/#/suche');
-  const input = page.getByLabel('Filmtitel');
+  const input = page.getByRole('searchbox');
   await input.fill('serienfilm');
   await expect(row(page)).toHaveCount(20);
   await page.getByRole('button', { name: 'Mehr Treffer' }).click();
@@ -97,7 +92,7 @@ test('Suche: mehr Treffer, keine Treffer, Adresse, Fehler von TMDB', async ({ pa
   await expect(input).toHaveValue('serienfilm');
   await expect(row(page)).toHaveCount(20);
   await input.fill('xyzxyz');
-  await expect(page.getByRole('status')).toHaveText('Kein Film zu „xyzxyz“ gefunden.');
+  await expect(page.getByRole('status')).toHaveText('Nichts zu „xyzxyz“ gefunden.');
   await input.fill('ausfall');
   await expect(page.getByRole('alert')).toContainText('TMDB antwortet gerade nicht richtig.');
   await input.fill('');
@@ -110,9 +105,9 @@ test('Späte Treffer überschreiben die neue Suche nicht', async ({ page }) => {
   await page.route('**/api/search?q=heat*', async (route) => { await wait; await route.continue().catch(() => {}); });
   await page.goto('/#/suche');
   const late = page.waitForRequest('**/api/search?q=heat*');
-  await page.getByLabel('Filmtitel').fill('heat');
+  await page.getByRole('searchbox').fill('heat');
   await late;
-  await page.getByLabel('Filmtitel').fill('matrix');
+  await page.getByRole('searchbox').fill('matrix');
   await expect(row(page)).toContainText('Matrix');
   release();
   await page.waitForTimeout(300);
@@ -129,7 +124,7 @@ test('Ohne Plakat-Server steht der Anfangsbuchstabe da', async ({ page }) => {
 test('Dialog hält den Fokus und gibt ihn zurück', async ({ page }) => {
   await page.goto('/');
   await addButton(page).click();
-  await expect(page.getByLabel('Filmtitel')).toBeFocused();
+  await expect(page.getByRole('searchbox')).toBeFocused();
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement.closest('.modal-dialog'))).toBe(true);
@@ -143,7 +138,7 @@ test('Abbrechen beim Eintragen führt zurück zu den Treffern', async ({ page })
   await page.goto('/');
   await pick(page, 'heat');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Film suchen' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Film oder Serie' })).toBeVisible();
   await expect(page.locator('[data-film="0"]')).toBeFocused();
 });
 
@@ -153,7 +148,7 @@ test('Dialoge halten die Designregeln auf dem kleinen Handy ein', async ({ page 
     await page.goto('/#/mehr');
     await page.reload();
     await addButton(page).click();
-    await page.getByLabel('Filmtitel').fill(query);
+    await page.getByRole('searchbox').fill(query);
     await expect(page.locator('[data-film="0"]')).toBeVisible();
     expect(await designProblems(page)).toEqual([]);
     await page.locator('[data-film="0"]').click();
@@ -228,4 +223,4 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
-designTests(test, expect, ['#/', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/gibt-es-nicht'], { prepare: fakePosters });
+designTests(test, expect, ['#/', '#/watchlist', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/gibt-es-nicht'], { prepare: fakePosters });

@@ -4,11 +4,12 @@ use std::time::Duration;
 
 use bauhaus_kit::{config::var, AppError, AppResult};
 use reqwest::{redirect::Policy, Client, StatusCode};
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 /// Plakate lädt der Browser direkt von dort.
 pub const IMAGE_HOST: &str = "https://image.tmdb.org";
 const API: &str = "https://api.themoviedb.org/3";
+const GERMAN: (&str, &str) = ("language", "de-DE");
 
 pub struct Tmdb {
     http: Client,
@@ -16,28 +17,91 @@ pub struct Tmdb {
     key: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct Page {
-    pub page: u32,
-    pub total_pages: u32,
-    pub results: Vec<Film>,
+/// TMDB zählt Filme und Serien getrennt: Erst Art und Nummer zusammen sind eindeutig.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
+pub enum Kind {
+    Film,
+    Serie,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct Film {
-    pub id: i64,
-    /// Nur in der Einzelabfrage enthalten, nicht in der Suche.
+impl Kind {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Film => "movie",
+            Self::Serie => "tv",
+        }
+    }
+}
+
+/// Ein Film oder eine Serie, wie die App sie braucht.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct Title {
+    pub kind: Kind,
+    pub tmdb_id: i64,
+    #[serde(skip)]
     pub imdb_id: Option<String>,
     pub title: String,
     pub original_title: String,
-    release_date: Option<String>,
-    pub poster_path: Option<String>,
+    pub year: Option<i64>,
+    pub poster: Option<String>,
+    pub tmdb_rating: Option<f64>,
+    pub tmdb_votes: Option<i64>,
+    /// Nur in der Einzelabfrage enthalten, nicht in der Suche.
+    pub seasons: Option<i64>,
 }
 
-impl Film {
-    /// Bei unbekanntem Datum schickt TMDB einen leeren Text oder gar nichts.
-    pub fn year(&self) -> Option<i64> {
-        self.release_date.as_deref()?.get(..4)?.parse().ok()
+pub struct Page {
+    pub titles: Vec<Title>,
+    pub more: bool,
+}
+
+#[derive(Deserialize)]
+struct RawPage {
+    page: u32,
+    total_pages: u32,
+    results: Vec<Raw>,
+}
+
+/// Antwort von TMDB. Serien nennen die gleichen Angaben anders als Filme.
+#[derive(Deserialize)]
+struct Raw {
+    id: i64,
+    media_type: Option<String>,
+    #[serde(alias = "name")]
+    title: String,
+    #[serde(alias = "original_name")]
+    original_title: Option<String>,
+    #[serde(alias = "first_air_date")]
+    release_date: Option<String>,
+    poster_path: Option<String>,
+    vote_average: Option<f64>,
+    vote_count: Option<i64>,
+    number_of_seasons: Option<i64>,
+    external_ids: Option<ExternalIds>,
+}
+
+#[derive(Deserialize)]
+struct ExternalIds {
+    imdb_id: Option<String>,
+}
+
+impl Raw {
+    fn into_title(self, kind: Kind) -> Title {
+        Title {
+            kind,
+            tmdb_id: self.id,
+            imdb_id: self.external_ids.and_then(|e| e.imdb_id).filter(|id| !id.is_empty()),
+            // Bei unbekanntem Datum schickt TMDB einen leeren Text oder gar nichts.
+            year: self.release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok()),
+            original_title: self.original_title.unwrap_or_else(|| self.title.clone()),
+            title: self.title,
+            poster: self.poster_path,
+            tmdb_rating: self.vote_average,
+            tmdb_votes: Some(self.vote_count.unwrap_or(0)),
+            seasons: self.number_of_seasons,
+        }
     }
 }
 
@@ -52,17 +116,26 @@ impl Tmdb {
         Ok(Self { http, base, key })
     }
 
+    /// Filme und Serien gemischt. Personen, die TMDB mitliefert, fallen weg.
     pub async fn search(&self, query: &str, page: u32) -> AppResult<Page> {
-        self.get("/search/movie", &[("query", query), ("page", &page.to_string()), ("include_adult", "false")]).await
+        let found: RawPage = self.get("/search/multi", &[("query", query), ("page", &page.to_string()), ("include_adult", "false"), GERMAN]).await?;
+        let titles = found.results.into_iter().filter_map(|raw| match raw.media_type.as_deref() {
+            Some("movie") => Some(raw.into_title(Kind::Film)),
+            Some("tv") => Some(raw.into_title(Kind::Serie)),
+            _ => None,
+        });
+        // TMDB liefert höchstens 500 Seiten.
+        Ok(Page { titles: titles.collect(), more: found.page < found.total_pages.min(500) })
     }
 
-    pub async fn film(&self, id: i64) -> AppResult<Film> {
-        self.get(&format!("/movie/{id}"), &[]).await
+    pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
+        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", "external_ids"), GERMAN]).await?;
+        Ok(raw.into_title(kind))
     }
 
     async fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)]) -> AppResult<T> {
         let key = self.key.as_deref().ok_or_else(|| AppError::Upstream("Die Suche braucht noch den TMDB_API_KEY in der .env auf dem Server.".into()))?;
-        let request = self.http.get(format!("{}{path}", self.base)).query(query).query(&[("language", "de-DE")]);
+        let request = self.http.get(format!("{}{path}", self.base)).query(query);
         // TMDB vergibt zwei Arten: einen kurzen Schlüssel für die Adresse und ein langes Token mit Punkten.
         let request = if key.contains('.') { request.bearer_auth(key) } else { request.query(&[("api_key", key)]) };
 
@@ -94,7 +167,7 @@ mod tests {
         let base = fake_tmdb().await;
         for key in ["kurz", "lang.mit.punkten"] {
             let tmdb = Tmdb::new(base.clone(), Some(key.into())).unwrap();
-            assert_eq!(tmdb.film(949).await.unwrap().title, "Heat", "{key}");
+            assert_eq!(tmdb.title(Kind::Film, 949).await.unwrap().title, "Heat", "{key}");
         }
     }
 
@@ -107,7 +180,7 @@ mod tests {
             ("http://127.0.0.1:1", Some("geheim"), "nicht erreichbar"),
         ] {
             let tmdb = Tmdb::new(base.into(), key.map(Into::into)).unwrap();
-            let text = tmdb.film(949).await.unwrap_err().to_string();
+            let text = tmdb.title(Kind::Film, 949).await.unwrap_err().to_string();
             assert!(text.contains(expected), "{text}");
             assert!(!text.contains("geheim"));
         }
@@ -115,9 +188,9 @@ mod tests {
 
     #[test]
     fn jahr_darf_fehlen() {
-        let year = |date: Option<&str>| Film { id: 1, imdb_id: None, title: String::new(), original_title: String::new(), release_date: date.map(Into::into), poster_path: None }.year();
-        assert_eq!(year(Some("1995-12-15")), Some(1995));
-        assert_eq!(year(Some("")), None);
-        assert_eq!(year(None), None);
+        let year = |raw: serde_json::Value| serde_json::from_value::<Raw>(raw).unwrap().into_title(Kind::Serie).year;
+        assert_eq!(year(serde_json::json!({ "id": 1, "name": "A", "first_air_date": "1995-12-15" })), Some(1995));
+        assert_eq!(year(serde_json::json!({ "id": 1, "name": "A", "first_air_date": "" })), None);
+        assert_eq!(year(serde_json::json!({ "id": 1, "name": "A" })), None);
     }
 }

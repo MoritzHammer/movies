@@ -16,3 +16,12 @@
 
 /* Feste Höhe, damit der Dialog beim Tippen nicht springt. */
 .search-dialog { min-height: 60dvh; }
+
+/* Seite eines Titels: am Handy untereinander, sonst Plakat links. */
+.title-page { display: grid; gap: var(--space-6); }
+.title-poster .poster { display: block; width: min(100%, 240px); margin-inline: auto; }
+@media (min-width: 641px) {
+  .title-page { grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); gap: var(--space-7); align-items: start; }
+  .title-poster .poster { width: 100%; }
+}
+.film-link { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); }
