@@ -1,2 +1,18 @@
 /* Nur Eigenes dieser App, ausschließlich mit Tokens aus /kit/css/tokens.css. */
-.entry-main { display: flex; flex-direction: column; gap: 2px; }
+.film-main { display: flex; flex-direction: column; gap: 2px; }
+.text-link { text-decoration: underline; text-underline-offset: 0.15em; }
+
+/* Plakat in Zeilen und im Dialog: Der Anfangsbuchstabe liegt unter dem Bild. */
+.list-row .poster { flex: none; width: 48px; }
+.film-head { display: flex; align-items: center; gap: var(--space-4); }
+.film-head .poster { flex: none; width: 96px; }
+.poster img { position: absolute; inset: 0; }
+
+.diary-day { flex: none; display: flex; flex-direction: column; align-items: center; width: 36px; }
+.diary-day .big-number { font-size: var(--title-sm); }
+
+/* Der erste Stern beginnt auf der Linie der Felder, trotz großer Tippfläche. */
+.film-head ~ .field .stars { margin-left: calc(-1 * var(--space-2)); }
+
+/* Feste Höhe, damit der Dialog beim Tippen nicht springt. */
+.search-dialog { min-height: 60dvh; }

@@ -4,13 +4,16 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 const PORT = process.env.TEST_PORT || '4190';
-// Testet das echte Programm mit leerer Datenbank, keine nachgebaute API.
+const TMDB_PORT = process.env.TEST_TMDB_PORT || '4191';
+// Testet das echte Programm mit leerer Datenbank. Nachgebaut ist nur TMDB.
 export default defineConfig({
   testDir: '.',
   workers: 1,
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: 'de-DE', launchOptions: { executablePath: process.env.CHROME_BIN || undefined } },
-  webServer: {
+  webServer: [{
+    command: `node fake-tmdb.mjs ${TMDB_PORT}`, url: `http://127.0.0.1:${TMDB_PORT}/`, reuseExistingServer: false,
+  }, {
     command: 'cargo run', cwd: '../..', url: `http://127.0.0.1:${PORT}/health`, timeout: 600_000, reuseExistingServer: false,
-    env: { AUTH_MODE: 'none', BIND_ADDR: `127.0.0.1:${PORT}`, DATA_DIR: process.env.TEST_DATA_DIR || mkdtempSync(join(tmpdir(), 'movies-')) },
-  },
+    env: { AUTH_MODE: 'none', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', BIND_ADDR: `127.0.0.1:${PORT}`, DATA_DIR: process.env.TEST_DATA_DIR || mkdtempSync(join(tmpdir(), 'movies-')) },
+  }],
 });
