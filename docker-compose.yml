@@ -9,6 +9,8 @@ services:
       TZ: Europe/Berlin
       AUTH_MODE: authelia
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:?IP des Reverse Proxys in .env setzen}
+      # Ohne Schlüssel startet die App trotzdem, nur die Suche meldet dann, was fehlt.
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

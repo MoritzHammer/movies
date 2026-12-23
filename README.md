@@ -1,9 +1,11 @@
 # Movies
 
-Selbst gehostete App auf Basis des Bauhaus-Kits: Rust, SQLite und Vanilla-JS in einem Programm.
+Filme loggen und bewerten. Selbst gehostete App auf Basis des Bauhaus-Kits: Rust, SQLite und Vanilla-JS in einem Programm.
 
 ```bash
-AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
+TMDB_API_KEY=… AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
 ```
 
-Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `docker compose up -d`. Der Reverse Proxy leitet mit Authelia weiter und muss `Remote-User` selbst setzen. Für `/api/` sollte er bei abgelaufener Sitzung 401 antworten statt umzuleiten.
+Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` eintragen, `docker compose up -d`. Der Reverse Proxy leitet mit Authelia weiter und muss `Remote-User` selbst setzen. Für `/api/` sollte er bei abgelaufener Sitzung 401 antworten statt umzuleiten.
+
+Suche, Titel und Plakate kommen von TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server nach fünf Monaten selbst auf. Fällt TMDB aus, bleibt das Tagebuch lesbar.

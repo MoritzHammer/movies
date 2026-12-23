@@ -4,13 +4,18 @@ import { syncThemeButtons } from '/kit/js/theme.js';
 export function moreView({ root }) {
   render(root, html`
     <div class="page-head"><h1 class="section-title">Mehr</h1></div>
-    <section class="panel stack" aria-labelledby="theme-title">
+    <div class="stack"><section class="panel stack" aria-labelledby="theme-title">
       <h2 class="panel-title" id="theme-title">Darstellung</h2>
       <div class="seg-group" role="group" aria-labelledby="theme-title">
         <button type="button" data-theme="day">Tag</button>
         <button type="button" data-theme="night">Nacht</button>
         <button type="button" data-theme="system">System</button>
       </div>
-    </section>`);
+    </section>
+    <section class="panel stack" aria-labelledby="source-title">
+      <h2 class="panel-title" id="source-title">Datenquelle</h2>
+      <p class="body-copy">Filmdaten und Plakate kommen von <a class="text-link" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p>
+      <p class="hint" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    </section></div>`);
   syncThemeButtons();
 }

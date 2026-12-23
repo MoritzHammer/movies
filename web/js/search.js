@@ -1,0 +1,97 @@
+import { api } from '/kit/js/api.js';
+import { $, html, render } from '/kit/js/dom.js';
+import { openModal } from '/kit/js/ui.js';
+import { filmInfo, openViewing, poster } from './film.js';
+
+const WAIT = 300; // Millisekunden nach dem letzten Buchstaben
+let nextId = 0;
+
+/** Suchfeld mit Treffern. Gibt eine Funktion zurück, die laufende Anfragen beendet. */
+function mountSearch(el, { query = '', onQuery, onPick }) {
+  const id = `film-search-${++nextId}`;
+  let films = [];
+  let page = 1;
+  let timer;
+  let controller = new AbortController();
+
+  render(el, html`
+    <form class="field" role="search"><label for="${id}">Filmtitel</label><input class="input" id="${id}" data-query type="search" enterkeyhint="search" autocomplete="off" maxlength="200" value="${query}"></form>
+    <p class="meta-label" role="status"></p>
+    <div data-hits></div>`);
+  const input = $('input', el);
+  const status = $('[role="status"]', el);
+  const hits = $('[data-hits]', el);
+
+  const draw = (more) => {
+    render(hits, films.length ? html`
+      <ul class="list">${films.map((f, i) => html`
+        <li><button type="button" class="list-row" data-film="${i}">
+          ${poster(f)}
+          <span class="grow film-main"><span class="list-row-title">${f.title}</span><span class="meta-label">${filmInfo(f)}</span></span>
+          ${f.seen ? html`<span class="badge badge--done">Gesehen</span>` : ''}
+        </button></li>`)}</ul>
+      ${more ? html`<div class="form-actions"><button type="button" class="btn" data-more>Mehr Treffer</button></div>` : ''}` : html``);
+  };
+
+  const load = async (nextPage) => {
+    clearTimeout(timer);
+    controller.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const q = input.value.trim();
+    onQuery?.(q);
+    if (!q) { films = []; status.textContent = ''; draw(false); return; }
+    status.textContent = 'Suche läuft …';
+    try {
+      const found = await api.get(`/api/search?${new URLSearchParams({ q, page: nextPage })}`, { signal });
+      if (signal.aborted) return;
+      const from = nextPage === 1 ? 0 : films.length;
+      page = nextPage;
+      films = [...films.slice(0, from), ...found.results];
+      status.textContent = films.length ? '' : `Kein Film zu „${q}“ gefunden.`;
+      draw(found.more);
+      if (from) $(`[data-film="${from}"]`, hits)?.focus({ preventScroll: true });
+    } catch (err) {
+      if (signal.aborted) return;
+      films = [];
+      status.textContent = '';
+      render(hits, html`<div class="alert-box" role="alert"><span>${err.message}</span><button type="button" class="btn" data-retry>Erneut versuchen</button></div>`);
+    }
+  };
+
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, WAIT, 1); });
+  $('form', el).addEventListener('submit', (e) => {
+    e.preventDefault();
+    input.blur(); // schließt die Tastatur, damit die Treffer Platz haben
+    load(1);
+  });
+  hits.addEventListener('click', (e) => {
+    const film = e.target.closest('[data-film]');
+    if (film) onPick(films[film.dataset.film]);
+    else if (e.target.closest('[data-more]')) load(page + 1);
+    else if (e.target.closest('[data-retry]')) load(1);
+  });
+  if (query) load(1);
+  return () => { clearTimeout(timer); controller.abort(); };
+}
+
+export function searchView({ root, query, onLeave, onSaved }) {
+  render(root, html`<div class="page-head"><h1 class="section-title">Suche</h1></div><div class="stack"></div>`);
+  onLeave(mountSearch($('.stack', root), {
+    query: query.get('q') || '',
+    // Steht in der Adresse, damit Neuladen und Zurück die Treffer behalten.
+    onQuery: (q) => history.replaceState(null, '', q ? `#/suche?${new URLSearchParams({ q })}` : '#/suche'),
+    onPick: (film) => openViewing({ film, onSaved }),
+  }));
+}
+
+/** „+ Film“: suchen, antippen, eintragen. Abbrechen beim Eintragen führt zurück zu den Treffern. */
+export async function openAddFilm({ onSaved }) {
+  const modal = openModal({ title: 'Film suchen', body: html`<div class="stack search-dialog"></div>` });
+  const stop = mountSearch($('.search-dialog', modal.el), {
+    onPick: async (film) => { if (await openViewing({ film, onSaved }).done) modal.close(); },
+  });
+  $('[data-query]', modal.el).focus();
+  await modal.done;
+  stop();
+}

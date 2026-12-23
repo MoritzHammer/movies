@@ -1,7 +1,16 @@
-mod entries;
+mod diary;
+mod search;
+#[cfg(test)]
+mod testing;
+mod titles;
+mod tmdb;
+
+use std::sync::Arc;
 
 use bauhaus_kit::{app, serve, server::init_logging, Kit, KitConfig};
 use sqlx::migrate::Migrator;
+
+use tmdb::Tmdb;
 
 #[derive(rust_embed::RustEmbed)]
 #[folder = "web/"]
@@ -9,15 +18,24 @@ struct Web;
 
 static MIGRATIONS: Migrator = sqlx::migrate!();
 
-async fn build(config: KitConfig) -> anyhow::Result<(Kit, axum::Router)> {
-    let kit = Kit::init(config, &MIGRATIONS).await?;
-    let router = app::<Web>(&kit, entries::routes(kit.clone()));
-    Ok((kit, router))
+#[derive(Clone)]
+pub struct Movies {
+    pub kit: Kit,
+    pub tmdb: Arc<Tmdb>,
+}
+
+async fn build(mut config: KitConfig, tmdb: Tmdb) -> anyhow::Result<(Movies, axum::Router)> {
+    config.img_sources.push(tmdb::IMAGE_HOST);
+    let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb) };
+    let api = diary::routes(movies.clone()).merge(search::routes(movies.clone()));
+    let router = app::<Web>(&movies.kit, api);
+    Ok((movies, router))
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     init_logging();
-    let (kit, router) = build(KitConfig::from_env("movies")?).await?;
-    serve(&kit, router).await
+    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?).await?;
+    tokio::spawn(titles::refresh_daily(movies.clone()));
+    serve(&movies.kit, router).await
 }

@@ -1,0 +1,37 @@
+// Nachgebautes TMDB für Tests und zum Ausprobieren. Aufruf: node tests/e2e/fake-tmdb.mjs 4191
+// Suche nach „ausfall“ liefert einen Fehler.
+import { createServer } from 'node:http';
+
+const film = (id, title, original_title, release_date, poster_path = `/${id}.jpg`) => ({ id, title, original_title, release_date, poster_path, imdb_id: null, overview: '' });
+const TRICKY = '<img src=x onerror=alert(1)> Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft';
+const FILMS = [
+  film(949, 'Heat', 'Heat', '1995-12-15'),
+  film(603, 'Matrix', 'The Matrix', '1999-03-31'),
+  film(348, 'Alien – Das unheimliche Wesen aus einer fremden Welt', 'Alien', '1979-05-25'),
+  film(78, 'Blade Runner', 'Blade Runner', '1982-06-25'),
+  film(335984, 'Blade Runner 2049', 'Blade Runner 2049', '2017-10-04'),
+  film(582, 'Das Leben der Anderen', 'Das Leben der Anderen', '2006-03-23'),
+  film(832, 'M – Eine Stadt sucht einen Mörder', 'M – Eine Stadt sucht einen Mörder', '1931-05-11'),
+  film(19, 'Metropolis', 'Metropolis', '1927-02-06'),
+  film(129, 'Chihiros Reise ins Zauberland', '千と千尋の神隠し', '2001-07-20'),
+  film(976893, 'Perfect Days', 'Perfect Days', '2023-12-21'),
+  film(1, TRICKY, TRICKY, '', null),
+  ...Array.from({ length: 25 }, (_, i) => film(1000 + i, `Serienfilm ${i + 1}`, `Serienfilm ${i + 1}`, `${1990 + i}-01-01`)),
+];
+const PER_PAGE = 20;
+
+createServer((req, res) => {
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (pathname === '/') return send(200, {});
+  if (searchParams.get('api_key') !== 'test') return send(401, { status_code: 7, success: false });
+  if (pathname === '/search/movie') {
+    const q = searchParams.get('query').toLowerCase();
+    if (q === 'ausfall') return send(503, { status_code: 9, success: false });
+    const page = Number(searchParams.get('page'));
+    const all = FILMS.filter((f) => `${f.title} ${f.original_title}`.toLowerCase().includes(q)).map(({ imdb_id, ...f }) => f);
+    return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE), total_results: all.length });
+  }
+  const found = FILMS.find((f) => pathname === `/movie/${f.id}`);
+  return found ? send(200, found) : send(404, { status_code: 34, success: false });
+}).listen(Number(process.argv[2]), '127.0.0.1');
