@@ -1,0 +1,36 @@
+name: Prüfen und veröffentlichen
+on:
+  push: { branches: [main] }
+  pull_request:
+  release: { types: [published] }
+permissions: { contents: read }
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - name: Kit-Regeln
+        run: node kit/check.mjs
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - name: Browser-Tests
+        working-directory: tests/e2e
+        run: npm ci && npx playwright install --with-deps chromium && npm test
+
+  image:
+    if: github.event_name == 'release'
+    needs: pruefen
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v6
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Image bauen und hochladen
+        env: { TAG: "${{ github.event.release.tag_name }}" }
+        run: |
+          docker build -t "ghcr.io/moritzhammer/movies:${TAG#v}" .
+          docker push "ghcr.io/moritzhammer/movies:${TAG#v}"

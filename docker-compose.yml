@@ -1,0 +1,20 @@
+services:
+  movies:
+    # Feste Version, damit kein Update ungeplant die Datenbank umstellt.
+    image: ghcr.io/moritzhammer/movies:${APP_VERSION:?APP_VERSION in .env setzen}
+    container_name: movies
+    restart: unless-stopped
+    ports: ["${BIND_IP:-127.0.0.1}:${PORT:-8090}:8080"]
+    environment:
+      TZ: Europe/Berlin
+      AUTH_MODE: authelia
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?IP des Reverse Proxys in .env setzen}
+    volumes: ["data:/data"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+volumes:
+  data:
