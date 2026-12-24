@@ -5,6 +5,7 @@ import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
 import { addToWatchlist, filmInfo, openViewing, poster } from './film.js';
 import { openPosters } from './posters.js';
+import { mountProviders } from './providers.js';
 
 const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
@@ -58,6 +59,7 @@ export async function titleView({ root, params, signal }) {
             <button type="button" class="btn" data-watchlist>${listed ? 'Von der Watchlist nehmen' : 'Auf die Watchlist'}</button>
             <button type="button" class="btn" data-posters>Plakat wählen</button>
           </div>
+          <section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2><div class="stack" data-providers></div></section>
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Bewertung</h2><ul class="list">${ratingRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}
@@ -65,6 +67,7 @@ export async function titleView({ root, params, signal }) {
         </div>
       </div>`);
 
+    mountProviders($('[data-providers]', root), film, signal);
     $('[data-seen]', root).addEventListener('click', () => openViewing({ film: { ...film, id: null }, onChanged: load }));
     $('[data-posters]', root).addEventListener('click', () => openPosters({ film, onChanged: load }));
     $('[data-watchlist]', root).addEventListener('click', async (e) => {

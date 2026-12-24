@@ -41,8 +41,8 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
         return (StatusCode::UNAUTHORIZED, Json(json!({ "status_code": 7, "success": false })));
     }
     match (kind.as_str(), id) {
-        ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "external_ids": { "imdb_id": "tt0113277" } })))),
-        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "external_ids": { "imdb_id": "tt0903747" } })))),
+        ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" } })))),
+        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "last_episode_to_air": { "runtime": 47 }, "external_ids": { "imdb_id": "tt0903747" } })))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
 }
@@ -64,6 +64,15 @@ async fn find(Path(id): Path<String>) -> Json<Value> {
         "tt0903747" => json!({ "movie_results": [], "tv_results": [breaking_bad()] }),
         _ => json!({ "movie_results": [], "tv_results": [] }),
     })
+}
+
+async fn providers(Path((kind, _)): Path<(String, i64)>) -> Json<Value> {
+    let offer = |name: &str, logo: &str| json!({ "provider_id": 1, "provider_name": name, "logo_path": logo, "display_priority": 1 });
+    let us = json!({ "link": "https://www.themoviedb.org/x", "flatrate": [offer("Hulu", "/h.jpg")] });
+    let de = json!({ "link": "https://www.themoviedb.org/movie/949/watch?locale=DE",
+        "flatrate": [offer("Netflix with Ads", "/w.jpg"), offer("Netflix", "/n.jpg"), offer("WOW with Ads", "//boese.example/x.jpg")],
+        "rent": [offer("Apple TV", "/a.jpg")], "buy": [offer("Apple TV", "/a.jpg")] });
+    Json(if kind == "movie" { json!({ "id": 1, "results": { "US": us, "DE": de } }) } else { json!({ "id": 1, "results": { "US": us } }) })
 }
 
 /// Englische Titel, wie der Import sie sucht. „Twin“ gibt es zweimal.
@@ -92,6 +101,7 @@ pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search))
         .route("/search/movie", get(search_films))
         .route("/find/{id}", get(find))
+        .route("/{kind}/{id}/watch/providers", get(providers))
         .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))
         // Statt eines Bildes die Adresse, damit der Test sieht, was geholt wurde.
         .route("/t/p/{size}/{file}", get(|uri: axum::http::Uri| async move { Json(uri.path().to_string()) }));

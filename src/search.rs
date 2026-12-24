@@ -88,7 +88,7 @@ mod tests {
         assert_eq!(
             found["results"][0],
             json!({ "kind": "film", "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg",
-                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "seen": true, "watchlist": false })
+                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": null, "seen": true, "watchlist": false })
         );
         assert_eq!(found["results"][1]["year"], json!(null));
         // Die Person aus der Antwort fehlt, die Serie ist dabei.

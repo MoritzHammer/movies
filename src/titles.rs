@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::{
     diary::{self, Entry},
-    tmdb::{Kind, Title},
+    tmdb::{Kind, Providers, Title},
     posters, watchlist, Movies,
 };
 
@@ -22,7 +22,7 @@ const MAX_AGE: &str = "-1 month";
 const GIVE_UP_AFTER: u32 = 5;
 
 pub fn routes(app: Movies) -> Router {
-    Router::new().route("/titles/{kind}/{tmdb_id}", get(show)).with_state(app)
+    Router::new().route("/titles/{kind}/{tmdb_id}", get(show)).route("/titles/{kind}/{tmdb_id}/providers", get(providers)).with_state(app)
 }
 
 /// Alles für die Seite eines Titels: Angaben, Watchlist und der eigene Verlauf.
@@ -42,6 +42,11 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         watchlist_id: watchlist::active_id(&app, &user, kind, tmdb_id).await?,
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
+}
+
+/// Immer frisch und nicht gespeichert, denn das Angebot wechselt oft.
+async fn providers(State(app): State<Movies>, _: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Providers>> {
+    Ok(Json(app.tmdb.providers(kind, tmdb_id).await?))
 }
 
 /// Angaben zum Titel. Gespeicherte, die älter als ein Tag sind, werden erneuert, etwa für neue Staffeln.
@@ -80,11 +85,12 @@ pub async fn title_id(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> 
 
 async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     let id = sqlx::query_scalar(
-        "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons, runtime)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = excluded.imdb_id, title = excluded.title,
             original_title = excluded.original_title, year = excluded.year, poster = excluded.poster, tmdb_rating = excluded.tmdb_rating,
-            tmdb_votes = excluded.tmdb_votes, seasons = excluded.seasons, fetched_at = excluded.fetched_at
+            tmdb_votes = excluded.tmdb_votes, seasons = excluded.seasons, runtime = excluded.runtime,
+            fetched_at = excluded.fetched_at
          RETURNING id",
     )
     .bind(title.kind)
@@ -97,6 +103,7 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     .bind(title.tmdb_rating)
     .bind(title.tmdb_votes)
     .bind(title.seasons)
+    .bind(title.runtime)
     .fetch_one(&app.kit.db)
     .await?;
     Ok(id)
@@ -215,9 +222,22 @@ mod tests {
         let (status, page) = call(&app, "alice", "GET", "/api/titles/serie/1396", None).await;
         assert_eq!(status, 200);
         assert_eq!((&page["title"], &page["seasons"], &page["tmdb_rating"], &page["tmdb_votes"]), (&json!("Breaking Bad"), &json!(5), &json!(8.9), &json!(15000)));
+        assert_eq!(page["runtime"], 47);
         assert_eq!(page["watchlist_id"], Value::Null);
         assert_eq!(page["viewings"].as_array().unwrap().len(), 2);
         assert_eq!((&page["viewings"][1]["season"], &page["viewings"][1]["note"]), (&json!(2), &json!("mit Bob")));
+    }
+
+    #[tokio::test]
+    async fn anbieter_nur_aus_deutschland_und_ohne_doppelte() {
+        let (_, app) = app("anbieter").await;
+        let (status, found) = call(&app, "alice", "GET", "/api/titles/film/949/providers", None).await;
+        assert_eq!(status, 200);
+        assert_eq!(found["subscription"], json!([{ "name": "Netflix", "logo": "/n.jpg" }, { "name": "WOW with Ads", "logo": null }]));
+        assert_eq!(found["free"], json!([]));
+        assert_eq!(found["buy"], json!([{ "name": "Apple TV", "logo": "/a.jpg" }]));
+        let (_, none) = call(&app, "alice", "GET", "/api/titles/serie/1396/providers", None).await;
+        assert_eq!(none, json!({ "link": null, "subscription": [], "free": [], "buy": [] }));
     }
 
     #[tokio::test]

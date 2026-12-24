@@ -1,6 +1,6 @@
 //! Einziger Weg zur TMDB-API. Der Schlüssel bleibt hier: Er steht weder in Antworten noch im Log.
 
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use bauhaus_kit::{config::var, AppError, AppResult};
 use reqwest::{redirect::Policy, Client, StatusCode};
@@ -59,6 +59,25 @@ pub struct Title {
     pub tmdb_votes: Option<i64>,
     /// Nur in der Einzelabfrage enthalten, nicht in der Suche.
     pub seasons: Option<i64>,
+    /// Minuten, bei Serien je Folge. Auch nur in der Einzelabfrage.
+    pub runtime: Option<i64>,
+}
+
+/// Wo ein Titel in Deutschland läuft. Die Daten stammen von JustWatch.
+#[derive(Debug, Default, Serialize)]
+pub struct Providers {
+    pub link: Option<String>,
+    pub subscription: Vec<Provider>,
+    pub free: Vec<Provider>,
+    pub buy: Vec<Provider>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Provider {
+    #[serde(rename(deserialize = "provider_name"))]
+    pub name: String,
+    #[serde(rename(deserialize = "logo_path"))]
+    pub logo: Option<String>,
 }
 
 pub struct Page {
@@ -88,7 +107,46 @@ struct Raw {
     vote_average: Option<f64>,
     vote_count: Option<i64>,
     number_of_seasons: Option<i64>,
+    runtime: Option<i64>,
+    #[serde(default)]
+    episode_run_time: Vec<i64>,
+    last_episode_to_air: Option<Episode>,
     external_ids: Option<ExternalIds>,
+}
+
+#[derive(Deserialize)]
+struct Episode {
+    runtime: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct ByCountry {
+    results: HashMap<String, Offers>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Offers {
+    link: Option<String>,
+    flatrate: Vec<Provider>,
+    free: Vec<Provider>,
+    ads: Vec<Provider>,
+    rent: Vec<Provider>,
+    buy: Vec<Provider>,
+}
+
+/// Jeder Anbieter einmal. Die Fassung mit Werbung entfällt, wenn es ihn auch ohne gibt.
+fn distinct(all: Vec<Provider>) -> Vec<Provider> {
+    let mut out: Vec<Provider> = vec![];
+    for mut provider in all {
+        provider.logo = provider.logo.filter(|l| is_image_path(l));
+        let plain = provider.name.trim_end_matches(" with Ads").to_string();
+        if !out.iter().any(|p| p.name == provider.name || p.name == plain) {
+            out.retain(|p| p.name != format!("{plain} with Ads"));
+            out.push(provider);
+        }
+    }
+    out
 }
 
 #[derive(Deserialize)]
@@ -131,6 +189,11 @@ impl Raw {
             tmdb_rating: self.vote_average,
             tmdb_votes: Some(self.vote_count.unwrap_or(0)),
             seasons: self.number_of_seasons,
+            // Bei Serien ist episode_run_time oft leer, dann zählt die letzte Folge.
+            runtime: [self.runtime, self.episode_run_time.first().copied(), self.last_episode_to_air.and_then(|e| e.runtime)]
+                .into_iter()
+                .flatten()
+                .find(|&minutes| minutes > 0),
         }
     }
 }
@@ -180,6 +243,18 @@ impl Tmdb {
         }
         let found: RawPage = self.get("/search/movie", &query).await?;
         Ok(found.results.into_iter().map(|raw| raw.into_title(Kind::Film)).collect())
+    }
+
+    /// Anbieter in Deutschland. Fehlt der Eintrag, läuft der Titel dort nirgends.
+    pub async fn providers(&self, kind: Kind, id: i64) -> AppResult<Providers> {
+        let mut found: ByCountry = self.get(&format!("/{}/{id}/watch/providers", kind.path()), &[]).await?;
+        let offers = found.results.remove("DE").unwrap_or_default();
+        Ok(Providers {
+            link: offers.link.filter(|l| l.starts_with("https://www.themoviedb.org/")),
+            subscription: distinct(offers.flatrate),
+            free: distinct([offers.free, offers.ads].concat()),
+            buy: distinct([offers.rent, offers.buy].concat()),
+        })
     }
 
     /// Plakate zum Auswählen: deutsche, englische und solche ohne Text, die beliebtesten zuerst.
