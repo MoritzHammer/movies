@@ -58,7 +58,7 @@ async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
         "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched_on AS date, v.rating, v.note, t.tmdb_id, t.imdb_id
          FROM viewings v JOIN titles t ON t.id = v.title_id WHERE v.user_id = ?1 AND v.deleted_at IS NULL
          UNION ALL
-         SELECT 'Watchlist', t.kind, t.title, t.original_title, t.year, NULL, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id
+         SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, NULL, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id
          FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ?1 AND w.deleted_at IS NULL
          ORDER BY 1, 7 DESC",
     )

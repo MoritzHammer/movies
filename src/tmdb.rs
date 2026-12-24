@@ -62,6 +62,20 @@ pub struct Title {
     pub seasons: Option<i64>,
     /// Minuten, bei Serien je Folge. Auch nur in der Einzelabfrage.
     pub runtime: Option<i64>,
+    /// Auch nur in der Einzelabfrage, ohne Specials.
+    #[serde(skip)]
+    #[sqlx(skip)]
+    pub season_list: Vec<Season>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Season {
+    pub number: i64,
+    /// Erster Tag der Ausstrahlung, wenn er feststeht.
+    pub air_date: Option<String>,
+    pub episodes: i64,
+    /// Keine weitere Folge dieser Staffel ist angekündigt.
+    pub complete: bool,
 }
 
 /// Wo ein Titel in Deutschland läuft. Die Daten stammen von JustWatch.
@@ -112,12 +126,23 @@ struct Raw {
     #[serde(default)]
     episode_run_time: Vec<i64>,
     last_episode_to_air: Option<Episode>,
+    next_episode_to_air: Option<Episode>,
+    #[serde(default)]
+    seasons: Vec<RawSeason>,
     external_ids: Option<ExternalIds>,
 }
 
 #[derive(Deserialize)]
 struct Episode {
     runtime: Option<i64>,
+    season_number: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct RawSeason {
+    season_number: i64,
+    air_date: Option<String>,
+    episode_count: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -178,7 +203,15 @@ struct ExternalIds {
 
 impl Raw {
     fn into_title(self, kind: Kind) -> Title {
+        let next = self.next_episode_to_air.and_then(|e| e.season_number);
+        let season = |s: RawSeason| Season {
+            number: s.season_number,
+            air_date: s.air_date.filter(|d| !d.is_empty()),
+            episodes: s.episode_count.unwrap_or(0),
+            complete: next.is_none_or(|n| s.season_number < n),
+        };
         Title {
+            season_list: self.seasons.into_iter().filter(|s| s.season_number > 0).map(season).collect(),
             kind,
             tmdb_id: self.id,
             imdb_id: self.external_ids.and_then(|e| e.imdb_id).filter(|id| !id.is_empty()),

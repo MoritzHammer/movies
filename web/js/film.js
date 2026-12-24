@@ -10,7 +10,7 @@ export const poster = (film, size = 'w154') => html`
   <span class="poster" aria-hidden="true"><span class="poster-empty">${[...film.title][0]}</span>${film.poster
     ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
 
-const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Durchschnitt bei TMDB, von 0 bis 10. Ohne Stimmen gibt es keinen. */
 export const tmdbRating = (film) => (film.tmdb_votes > 0 ? `TMDB ${decimal(film.tmdb_rating)}` : '');
@@ -34,6 +34,12 @@ const today = () => {
 export async function addToWatchlist(film) {
   await api.post('/api/watchlist', { kind: film.kind, tmdb_id: film.tmdb_id });
   toast(`„${film.title}“ steht auf der Watchlist.`, { kind: 'ok' });
+}
+
+/** „Schaue ich gerade“ ein- oder ausschalten. Aus heißt: wieder nur vorgemerkt. */
+export async function setStarted(film, started) {
+  await api.post('/api/watchlist', { kind: film.kind, tmdb_id: film.tmdb_id, started });
+  toast(started ? `„${film.title}“ steht unter „Schaue ich gerade“.` : `„${film.title}“ ist wieder nur vorgemerkt.`, { kind: 'ok' });
 }
 
 const seasonOptions = (count, selected) => html`<option value="">Ganze Serie</option>${Array.from({ length: Math.max(count ?? 0, selected ?? 0) }, (_, i) => html`
@@ -60,6 +66,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
         <div class="form-actions">
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
+          ${isNew && offerWatchlist && isShow ? html`<button type="button" class="btn" data-start>Schaue ich gerade</button>` : ''}
           <button class="btn btn--primary">Speichern</button>
         </div>
       </form>`,
@@ -105,6 +112,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
   });
   $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, note: $('#note', modal.el).value.trim(), season: Number(season?.value) || null }));
   $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));
+  $('[data-start]', modal.el)?.addEventListener('click', () => run('watchlist', () => setStarted(film, true)));
   $('[data-delete]', modal.el)?.addEventListener('click', () => run('deleted', async () => {
     await api.del(`/api/diary/${film.id}`);
     toast('Eintrag gelöscht.', { actionLabel: 'Rückgängig', onAction: async () => { await api.post(`/api/diary/${film.id}/restore`); await onChanged('undone'); } });

@@ -105,14 +105,15 @@ pub async fn entries(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>
     Ok(rows)
 }
 
-/// Gesehenes verschwindet von der Watchlist. Eine einzelne Staffel lässt die Serie dort stehen.
+/// Gesehenes verschwindet von der Watchlist. Eine einzelne Staffel lässt die Serie dort stehen,
+/// außer es war die letzte einer Serie, die man gerade schaut.
 async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): Json<NewViewing>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     input.viewing.check(&app.kit).await?;
     if input.kind == Kind::Film && input.viewing.season.is_some() {
         return Err(AppError::bad("Staffeln gibt es nur bei Serien."));
     }
     let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
-    let whole = input.viewing.season.is_none();
+    let season = input.viewing.season;
     let mut tx = begin_write(&app.kit.db).await?;
     let id: i64 = sqlx::query_scalar("INSERT INTO viewings (user_id, title_id, watched_on, rating, season, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
         .bind(user.id)
@@ -123,7 +124,10 @@ async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): J
         .bind(input.viewing.note)
         .fetch_one(&mut *tx)
         .await?;
-    let watchlist_id = if whole { watchlist::take_off(&mut tx, &user, title_id).await? } else { None };
+    let watchlist_id = match season {
+        None => watchlist::take_off(&mut tx, &user, title_id).await?,
+        Some(season) => watchlist::finish(&mut tx, &user, title_id, season).await?,
+    };
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id, "watchlist_id": watchlist_id }))))
 }

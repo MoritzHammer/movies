@@ -17,7 +17,7 @@ export async function openPosters({ film, onChanged }) {
   }
   if (!paths.length) { render(body, html`<p class="body-copy">TMDB hat keine Plakate zu diesem Titel.</p>`); return; }
   render(body, html`<ul class="poster-grid">${paths.map((path, i) => html`
-    <li><button type="button" class="poster-choice" data-path="${path}" aria-pressed="${path === film.poster}" aria-label="Plakat ${i + 1}">${poster({ ...film, poster: path }, 'w342')}</button></li>`)}</ul>`);
+    <li><button type="button" class="poster-choice" data-path="${path}" aria-pressed="${String(path === film.poster)}" aria-label="Plakat ${i + 1}">${poster({ ...film, poster: path }, 'w342')}</button></li>`)}</ul>`);
   body.addEventListener('click', async (e) => {
     const path = e.target.closest('[data-path]')?.dataset.path;
     if (!path) return;

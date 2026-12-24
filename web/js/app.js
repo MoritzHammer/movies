@@ -4,7 +4,9 @@ import { initShell } from '/kit/js/shell.js';
 import { diaryView } from './diary.js';
 import { importView } from './import.js';
 import { moreView } from './more.js';
+import { newsView } from './news.js';
 import { openAddFilm, searchView } from './search.js';
+import { statsView } from './stats.js';
 import { titleView } from './title.js';
 import { watchlistView } from './watchlist.js';
 
@@ -16,6 +18,8 @@ const router = startRouter({
     { path: '/watchlist', tab: 'watchlist', title: 'Watchlist', view: watchlistView },
     { path: '/suche', tab: 'suche', title: 'Suche', view: searchView },
     { path: '/titel/:kind/:id', title: 'Titel', view: titleView },
+    { path: '/neu', tab: 'tagebuch', title: 'Neu für dich', view: newsView },
+    { path: '/statistik', tab: 'mehr', title: 'Statistik', view: statsView },
     { path: '/import', tab: 'mehr', title: 'Import und Export', view: importView },
     { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView },
   ],

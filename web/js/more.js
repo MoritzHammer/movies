@@ -4,7 +4,12 @@ import { syncThemeButtons } from '/kit/js/theme.js';
 export function moreView({ root }) {
   render(root, html`
     <div class="page-head"><h1 class="section-title">Mehr</h1></div>
-    <div class="stack"><section class="panel stack" aria-labelledby="theme-title">
+    <div class="stack"><section class="panel stack" aria-labelledby="stats-title">
+      <h2 class="panel-title" id="stats-title">Überblick</h2>
+      <p class="body-copy">Dein Filmjahr in Zahlen, neue Staffeln und Vorschläge aus Jellyfin.</p>
+      <div class="row"><a class="btn" href="#/statistik">Statistik</a><a class="btn" href="#/neu">Neu für dich</a></div>
+    </section>
+    <section class="panel stack" aria-labelledby="theme-title">
       <h2 class="panel-title" id="theme-title">Darstellung</h2>
       <div class="seg-group" role="group" aria-labelledby="theme-title">
         <button type="button" data-theme="day">Tag</button>

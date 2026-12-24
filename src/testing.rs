@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{jellyseerr::Jellyseerr, tmdb::Tmdb, Movies};
+use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, tmdb::Tmdb, Movies};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -24,6 +24,12 @@ fn heat() -> Value {
 fn breaking_bad() -> Value {
     json!({ "id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "first_air_date": "2008-01-20", "poster_path": "/bb.jpg",
         "vote_average": 8.9, "vote_count": 15000 })
+}
+
+/// Specials, dann Staffel 1 bis 3 alt, 4 und 5 neuer, 6 angekündigt.
+fn seasons() -> Value {
+    let days = [Some("2009-02-17"), Some("2008-01-20"), Some("2009-03-08"), Some("2010-03-21"), Some("2021-07-17"), Some("2022-07-15"), Some("2999-01-01")];
+    days.iter().enumerate().map(|(i, day)| json!({ "season_number": i, "air_date": day, "episode_count": if i == 1 { 3 } else { 10 }, "name": "" })).collect()
 }
 
 fn with(mut value: Value, extra: Value) -> Value {
@@ -42,7 +48,7 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
     }
     match (kind.as_str(), id) {
         ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" } })))),
-        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "last_episode_to_air": { "runtime": 47 }, "external_ids": { "imdb_id": "tt0903747" } })))),
+        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
 }
@@ -97,6 +103,44 @@ pub fn zip_file(files: &[(&str, &str)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+/// Jellyfin mit den Konten Alice und Bob. Nur Alice hat etwas gesehen.
+pub async fn fake_jellyfin() -> String {
+    let users = |headers: HeaderMap| async move {
+        let ok = headers["authorization"].to_str().unwrap().ends_with("Token=\"richtig\"");
+        let status = if ok { StatusCode::OK } else { StatusCode::UNAUTHORIZED };
+        (status, Json(json!([{ "Id": "a1", "Name": "Alice" }, { "Id": "b2", "Name": "Bob" }])))
+    };
+    let items = |Query(query): Query<HashMap<String, String>>| async move {
+        let played = |at: &str| json!({ "Played": true, "PlayCount": 1, "LastPlayedDate": at });
+        let episode = |season: i64, number: i64, at: &str| {
+            json!({ "Id": format!("{season}-{number}"), "SeriesId": "s1", "ParentIndexNumber": season, "IndexNumber": number, "UserData": played(at) })
+        };
+        let items = match (query["userId"].as_str(), query["includeItemTypes"].as_str()) {
+            // Zwei Fassungen desselben Films zählen einmal. Ohne Nummer von TMDB geht es nicht.
+            ("a1", "Movie") => json!([
+                { "Id": "m1", "ProviderIds": { "Tmdb": "949", "Imdb": "tt0113277" }, "UserData": played("2026-03-07T12:30:00.1234567Z") },
+                { "Id": "m2", "ProviderIds": { "Tmdb": "949" }, "UserData": played("2026-03-01T12:30:00Z") },
+                { "Id": "m3", "ProviderIds": {}, "UserData": played("2026-03-08T12:30:00Z") },
+            ]),
+            ("a1", "Episode") => json!([
+                episode(1, 1, "2026-02-08T12:00:00Z"), episode(1, 2, "2026-02-10T12:00:00Z"), episode(1, 3, "2026-02-09T12:00:00Z"),
+                episode(2, 1, "2026-02-11T12:00:00Z"),
+            ]),
+            ("a1", "Series") => json!([{ "Id": "s1", "ProviderIds": { "Tmdb": "1396" }, "UserData": { "Played": false } }]),
+            _ => json!([]),
+        };
+        Json(json!({ "Items": items, "TotalRecordCount": 0, "StartIndex": 0 }))
+    };
+    serve(Router::new().route("/Users", get(users)).route("/Items", get(items))).await
+}
+
+async fn serve(router: Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    base
+}
+
 pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search))
         .route("/search/movie", get(search_films))
@@ -105,10 +149,7 @@ pub async fn fake_tmdb() -> String {
         .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))
         // Statt eines Bildes die Adresse, damit der Test sieht, was geholt wurde.
         .route("/t/p/{size}/{file}", get(|uri: axum::http::Uri| async move { Json(uri.path().to_string()) }));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, router).await });
-    base
+    serve(router).await
 }
 
 pub async fn app(name: &'static str) -> (Movies, Router) {
@@ -116,5 +157,7 @@ pub async fn app(name: &'static str) -> (Movies, Router) {
 }
 
 pub async fn app_with(name: &'static str, tmdb: String) -> (Movies, Router) {
-    crate::build(config(name), Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap(), Some(Jellyseerr::new("https://anfragen.example"))).await.unwrap()
+    let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
+    let jellyfin = Jellyfin::new(&fake_jellyfin().await, "richtig".into(), "").unwrap();
+    crate::build(config(name), tmdb, Some(Jellyseerr::new("https://anfragen.example")), Some(jellyfin)).await.unwrap()
 }
