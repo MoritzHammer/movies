@@ -38,17 +38,19 @@ pub async fn open(config: &KitConfig, migrator: &Migrator) -> anyhow::Result<Sql
         .context("Datenbank lässt sich nicht öffnen")?;
 
     backup_before_migration(&db, config, migrator).await?;
-    // Gehört dem Kit, damit Migrationen der App auf users(id) verweisen können.
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY,
-            username TEXT NOT NULL UNIQUE,
-            display_name TEXT,
-            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-        ) STRICT",
-    )
-    .execute(&db)
-    .await?;
+    // Gehört dem Kit, damit Migrationen der App auf users(id) verweisen können. Bestandsapps legen sie selbst an.
+    if !config.own_users_table {
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY,
+                username TEXT NOT NULL UNIQUE,
+                display_name TEXT,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            ) STRICT",
+        )
+        .execute(&db)
+        .await?;
+    }
     migrator.run(&db).await.context("Migration fehlgeschlagen")?;
     Ok(db)
 }
