@@ -47,9 +47,9 @@
   .wall a > .badge { font-size: var(--text-xs); }
 }
 
-/* Auf Bildern: dunkler Grund und helle Schrift, bei Tag und bei Nacht. */
-.wall-over, .hero-info { background: var(--scrim); color: var(--paper); }
-:root.is-night .wall-over, :root.is-night .hero-info { color: var(--ink); }
+/* Auf Plakaten: dunkler Grund und helle Schrift, bei Tag und bei Nacht. */
+.wall-over { background: var(--scrim); color: var(--paper); }
+:root.is-night .wall-over { color: var(--ink); }
 
 /* Klicks neben Sterne und Status gehen durch zum Plakat. */
 .wall-over { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); overflow: hidden; border-radius: var(--radius-md); pointer-events: none; }
@@ -71,29 +71,34 @@
 .wall-over .states span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wall-over .states [aria-pressed="true"], .wall-over .states button:hover { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
 
-/* Seite eines Titels: Szenenbild über die ganze Breite, darauf Plakat und Angaben. */
-.main-shell:has(.hero) { padding-top: 0; }
-.hero { position: relative; width: 100vw; margin-inline: calc(50% - 50vw); background: var(--surface-2); overflow: hidden; }
-.hero-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
-.hero-inner { position: relative; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-6); max-width: 1120px; padding-block: var(--space-7); }
-.title-poster .poster { display: block; border-color: var(--line); border-radius: var(--radius-md); }
-.hero-info { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius-md); }
-.hero-meta { font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.hero-ratings { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
-.hero-ratings:empty { display: none; }
-.hero-text { max-width: 68ch; font-size: var(--text-md); line-height: 1.62; }
-.title-mine { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); width: 100%; max-width: 480px; margin: var(--space-6) auto var(--space-7); }
-.title-status { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); width: 100%; }
-.title-status .stars button { width: 56px; height: 52px; }
-.title-status .stars svg { width: 36px; height: 36px; }
-.title-note { width: 100%; }
-.title-actions { justify-content: center; }
-.title-more { display: grid; gap: var(--space-7); max-width: 1032px; margin-inline: auto; }
-@media (min-width: 961px) { .title-more { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+/* Seite eines Titels: am Handy untereinander, sonst Plakat links. */
+.title-page { display: grid; gap: var(--space-6); }
+.title-poster .poster { display: block; width: min(100%, 240px); margin-inline: auto; }
+.main-shell:has(.title-banner) { padding-top: 0; }
+.title-banner { width: 100vw; height: 170px; margin-inline: calc(50% - 50vw); background: var(--surface-2); }
+.title-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+/* Das Plakat ragt ins Banner, so rutscht der Rest kaum nach unten. */
+.title-banner + .title-page .title-poster { position: relative; margin-top: -160px; } /* kit-ok: so weit ragt das Plakat ins Banner */
+.title-ratings { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.title-ratings:empty { display: none; }
+.title-status { display: flex; flex-direction: column; gap: var(--space-3); max-width: 480px; }
+.title-status .stars { margin-left: calc(-1 * var(--space-2)); }
+.title-status .stars button { width: 52px; height: 48px; }
+.title-status .stars svg { width: 32px; height: 32px; }
+.title-status .states button { flex-direction: row; min-height: var(--tap); }
+.title-status .states svg { flex: none; width: 18px; height: 18px; }
 @media (max-width: 640px) {
-  .hero-inner { grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); align-items: end; padding-block: 28vw var(--space-4); } /* kit-ok: Platz für das Szenenbild, wächst mit der Breite */
-  .hero-info { gap: var(--space-1); padding: var(--space-3); }
-  .hero-meta { font-size: var(--text-sm); }
+  /* Mit Banner ein kleines Plakat und der Titel daneben, sonst verdeckt es die Mitte des Bildes. */
+  .title-banner + .title-page { grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-4); padding-top: var(--space-4); }
+  .title-banner + .title-page .title-poster { margin-top: -80px; } /* kit-ok: so weit ragt das Plakat ins Banner */
+  .title-banner + .title-page > .stack { display: contents; }
+  .title-banner + .title-page > .stack > :not(:first-child) { grid-column: 1 / -1; }
+}
+@media (min-width: 641px) {
+  .title-page { grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); gap: var(--space-7); align-items: start; }
+  .title-poster .poster { width: 100%; }
+  .title-banner { height: 220px; }
+  .title-banner + .title-page { padding-top: var(--space-5); }
 }
 .film-link { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); }
 
