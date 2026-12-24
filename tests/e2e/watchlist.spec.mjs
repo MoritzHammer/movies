@@ -15,7 +15,7 @@ test('Vormerken, „Gesehen“ ins Tagebuch, Rückgängig holt alles zurück', a
 
   await status(page, 'Gesehen').click();
   await page.getByRole('dialog').locator('[data-star="5"]').click();
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(status(page, 'Gesehen')).toHaveAttribute('aria-pressed', 'true');
   await expect(status(page, 'Gesehen')).toBeFocused();
   await page.goto('/#/tagebuch');
@@ -52,7 +52,7 @@ test('Staffel eintragen: Serie bleibt vorgemerkt, Staffel lässt sich ändern', 
   const dialog = await pick(page, 'breaking');
   await expect(dialog.getByRole('option')).toHaveCount(6);
   await dialog.getByLabel('Was hast du gesehen?').selectOption('Staffel 2');
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(row(page)).toContainText('Staffel 2 · 2008 · 47 Min. je Folge · TMDB 8,9');
   await page.goto('/#/?status=watchlist');
   await expect(card(page, 'Breaking Bad')).toBeVisible();
@@ -60,7 +60,7 @@ test('Staffel eintragen: Serie bleibt vorgemerkt, Staffel lässt sich ändern', 
   await page.locator('[data-id]').click();
   await expect(page.getByLabel('Was hast du gesehen?')).toHaveValue('2');
   await page.getByLabel('Was hast du gesehen?').selectOption('Ganze Serie');
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('[data-id]')).not.toContainText('Staffel');
 });
 
@@ -77,7 +77,7 @@ test('Serie: Gesamtbewertung und Bewertung je Staffel stehen getrennt', async ({
   await rate('Staffel 3').click();
   await expect(page.getByLabel('Was hast du gesehen?')).toHaveValue('3');
   await page.getByRole('dialog').locator('[data-star="3"]').click();
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(rate('Staffel 3')).toContainText('3 ★');
   await expect(rate('Staffel 1')).toContainText('4 ★');
 
@@ -85,7 +85,7 @@ test('Serie: Gesamtbewertung und Bewertung je Staffel stehen getrennt', async ({
   await rate('Staffel 1').click();
   await expect(page.getByLabel('Gesehen am')).toHaveValue('2025-01-01');
   await page.getByRole('dialog').locator('[data-star="2"]').click();
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(rate('Staffel 1')).toContainText('2 ★');
   await expect(page.locator('[data-id]')).toHaveCount(4);
 });

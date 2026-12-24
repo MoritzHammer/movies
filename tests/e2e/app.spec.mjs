@@ -14,7 +14,7 @@ test('Film suchen, eintragen, ändern, löschen und zurückholen', async ({ page
   await dialog.locator('[data-star="4"]').click();
   await dialog.locator('[data-star="4"]').click();
   await dialog.getByLabel('Notiz').fill('mit Anna <3');
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'März 2025' })).toBeVisible();
   await expect(row(page)).toContainText('1995 · 170 Min. · TMDB 7,9');
@@ -30,7 +30,7 @@ test('Film suchen, eintragen, ändern, löschen und zurückholen', async ({ page
   await expect(edit.getByLabel('Gesehen am')).toHaveValue('2025-03-07');
   await edit.getByLabel('Gesehen am').fill('2025-02-01');
   await edit.locator('[data-star="4"]').click();
-  await edit.getByRole('button', { name: 'Speichern' }).click();
+  await edit.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(row(page)).toContainText('1. Februar 2025');
   await expect(row(page)).not.toContainText('★');
   await expect(row(page)).toBeFocused();
@@ -63,7 +63,7 @@ test('Zweite Sichtung wird ein eigener Eintrag, Datum ist heute', async ({ page 
   const dialog = page.getByRole('dialog');
   const today = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
   await expect(dialog.getByLabel('Gesehen am')).toHaveValue(today);
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(row(page)).toHaveCount(2);
   await row(page).first().click();
   await page.getByRole('button', { name: 'Löschen' }).click();
@@ -75,7 +75,7 @@ test('Gefährliche und überlange Titel ohne Plakat bleiben Text', async ({ page
   await expect(row(page)).toContainText('<img src=x onerror=alert(1)>');
   await expect(row(page)).not.toContainText('TMDB');
   await pick(page, 'donau');
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(card(page).first()).toContainText('<img src=x onerror=alert(1)>');
   await expect(card(page).first().locator('.poster-empty')).toContainText('<img src=x');
   await page.goto('/#/tagebuch');

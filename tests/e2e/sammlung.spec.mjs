@@ -185,7 +185,7 @@ test.describe('Ohne Service Worker', () => {
 
   test('Eingetragenes bleibt in der Sammlung, Fehler beim Bewerten werden gemeldet', async ({ page }) => {
     await page.goto('/');
-    await (await pick(page, 'heat')).getByRole('button', { name: 'Speichern' }).click();
+    await (await pick(page, 'heat')).getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(card(page, 'Heat')).toBeVisible();
     await card(page, 'Heat').click();
     await page.route('**/api/diary/*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
