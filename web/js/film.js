@@ -102,7 +102,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
       });
     });
   });
-  $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, season: Number(season?.value) || null }));
+  $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, note: $('#note', modal.el).value.trim(), season: Number(season?.value) || null }));
   $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));
   $('[data-delete]', modal.el)?.addEventListener('click', () => run('deleted', async () => {
     await api.del(`/api/diary/${film.id}`);

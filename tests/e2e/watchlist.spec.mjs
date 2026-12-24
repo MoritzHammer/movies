@@ -52,11 +52,42 @@ test('Staffel eintragen: Serie bleibt vorgemerkt, Staffel lässt sich ändern', 
   await page.goto('/#/watchlist');
   await expect(row(page)).toContainText('Breaking Bad');
   await page.goto('/#/titel/serie/1396');
-  await row(page).click();
+  await page.locator('[data-id]').click();
   await expect(page.getByLabel('Was hast du gesehen?')).toHaveValue('2');
   await page.getByLabel('Was hast du gesehen?').selectOption('Ganze Serie');
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(row(page)).not.toContainText('Staffel');
+  await expect(page.locator('[data-id]')).not.toContainText('Staffel');
+});
+
+test('Serie: Gesamtbewertung und Bewertung je Staffel stehen getrennt', async ({ page, request }) => {
+  const data = { kind: 'serie', tmdb_id: 1396 };
+  await request.post('/api/diary', { data: { ...data, season: 1, rating: 8, watched_on: '2025-01-01' } });
+  await request.post('/api/diary', { data: { ...data, season: 1, watched_on: '2026-01-01' } });
+  await page.goto('/#/titel/serie/1396');
+  const rate = (name) => page.locator('[data-rate]').filter({ hasText: name });
+  await expect(page.locator('[data-rate]')).toHaveCount(6);
+  await expect(rate('Staffel 1')).toContainText('4 ★');
+  await expect(rate('Ganze Serie')).toContainText('Bewerten');
+
+  await rate('Ganze Serie').click();
+  await page.getByRole('dialog').locator('[data-star="5"]').click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(rate('Ganze Serie')).toContainText('5 ★');
+  await expect(rate('Ganze Serie')).toBeFocused();
+  await rate('Staffel 3').click();
+  await expect(page.getByLabel('Was hast du gesehen?')).toHaveValue('3');
+  await page.getByRole('dialog').locator('[data-star="3"]').click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(rate('Staffel 3')).toContainText('3 ★');
+  await expect(rate('Staffel 1')).toContainText('4 ★');
+
+  // Eine vorhandene Bewertung wird geändert, nicht verdoppelt.
+  await rate('Staffel 1').click();
+  await expect(page.getByLabel('Gesehen am')).toHaveValue('2025-01-01');
+  await page.getByRole('dialog').locator('[data-star="2"]').click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(rate('Staffel 1')).toContainText('2 ★');
+  await expect(page.locator('[data-id]')).toHaveCount(4);
 });
 
 test('Watchlist und Dialog für Serien passen auf das kleine Handy', async ({ page, request }) => {
