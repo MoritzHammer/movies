@@ -90,9 +90,10 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
 /// Eigene Einträge, neueste zuerst, auf Wunsch nur zu einem Titel.
 pub async fn entries(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>) -> AppResult<Vec<Entry>> {
     let rows = sqlx::query_as(
-        "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, t.poster, t.tmdb_rating, t.tmdb_votes, t.seasons,
+        "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster, t.tmdb_rating, t.tmdb_votes, t.seasons,
             v.season, v.watched_on, v.rating, v.note
          FROM viewings v JOIN titles t ON t.id = v.title_id
+         LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = v.user_id
          WHERE v.user_id = ?1 AND v.deleted_at IS NULL AND (?2 IS NULL OR (t.kind = ?2 AND t.tmdb_id = ?3))
          ORDER BY v.watched_on DESC, v.id DESC",
     )

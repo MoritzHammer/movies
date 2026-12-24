@@ -3,6 +3,7 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { mountStars } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
+import { openShare } from './share.js';
 
 /** size ist eine Breite von TMDB: w154 für Listen, w342 für den Dialog, w500 für die Seite. */
 export const poster = (film, size = 'w154') => html`
@@ -56,7 +57,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
         <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
         <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="1000" autocomplete="off" value="${film.note ?? ''}"></div>
         <div class="form-actions">
-          ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button>`}
+          ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
           <button class="btn btn--primary">Speichern</button>
         </div>
@@ -101,6 +102,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
       });
     });
   });
+  $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, season: Number(season?.value) || null }));
   $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));
   $('[data-delete]', modal.el)?.addEventListener('click', () => run('deleted', async () => {
     await api.del(`/api/diary/${film.id}`);

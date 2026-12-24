@@ -8,7 +8,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/`: ein Modul je Bereich mit Routen, Abfragen und Tests. Vorbild: `src/diary.rs`.
 - `src/tmdb.rs`: einziger Weg zur TMDB-API. Der Schlüssel darf nie in Log, Antwort oder Repo landen.
 - `src/titles.rs`: Daten zu Filmen und Serien, gemeinsam für alle Nutzer. Eindeutig sind erst Art (`film`, `serie`) und TMDB-Nummer zusammen.
-- Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie) und `watchlist`.
+- Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie), `watchlist` und `poster_choices`. Wer ein Plakat ausgibt, nimmt `COALESCE(p.path, t.poster)`.
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht.
 - `migrations/`: nur ergänzen, nie ändern.
 
@@ -24,7 +24,7 @@ Lokal starten, ohne Schlüssel und mit nachgebautem TMDB:
 
 ```bash
 node tests/e2e/fake-tmdb.mjs 4191 &
-TMDB_API_URL=http://127.0.0.1:4191 TMDB_API_KEY=test AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
+TMDB_API_URL=http://127.0.0.1:4191 TMDB_IMAGE_URL=http://127.0.0.1:4191 TMDB_API_KEY=test AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
 ```
 
 ## Neue Ansicht

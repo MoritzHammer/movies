@@ -9,11 +9,13 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 /// Plakate lädt der Browser direkt von dort.
 pub const IMAGE_HOST: &str = "https://image.tmdb.org";
 const API: &str = "https://api.themoviedb.org/3";
+const MAX_POSTERS: usize = 60;
 const GERMAN: (&str, &str) = ("language", "de-DE");
 
 pub struct Tmdb {
     http: Client,
     base: String,
+    images: String,
     key: Option<String>,
 }
 
@@ -33,6 +35,12 @@ impl Kind {
             Self::Serie => "tv",
         }
     }
+}
+
+/// Der Pfad landet in Adressen, deshalb nur die Form, die TMDB vergibt.
+pub fn is_image_path(path: &str) -> bool {
+    let name = path.strip_prefix('/').and_then(|p| p.strip_suffix(".jpg").or_else(|| p.strip_suffix(".png")));
+    name.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
 }
 
 /// Ein Film oder eine Serie, wie die App sie braucht.
@@ -83,6 +91,16 @@ struct Raw {
 }
 
 #[derive(Deserialize)]
+struct Images {
+    posters: Vec<Image>,
+}
+
+#[derive(Deserialize)]
+struct Image {
+    file_path: String,
+}
+
+#[derive(Deserialize)]
 struct ExternalIds {
     imdb_id: Option<String>,
 }
@@ -106,14 +124,15 @@ impl Raw {
 }
 
 impl Tmdb {
-    /// `TMDB_API_URL` ist nur für Tests gedacht.
+    /// `TMDB_API_URL` und `TMDB_IMAGE_URL` sind nur für Tests gedacht.
     pub fn from_env() -> anyhow::Result<Self> {
-        Self::new(var("TMDB_API_URL").unwrap_or_else(|| API.into()), var("TMDB_API_KEY"))
+        let images = var("TMDB_IMAGE_URL").unwrap_or_else(|| IMAGE_HOST.into());
+        Self::new(var("TMDB_API_URL").unwrap_or_else(|| API.into()), images, var("TMDB_API_KEY"))
     }
 
-    pub fn new(base: String, key: Option<String>) -> anyhow::Result<Self> {
+    pub fn new(base: String, images: String, key: Option<String>) -> anyhow::Result<Self> {
         let http = Client::builder().timeout(Duration::from_secs(10)).redirect(Policy::none()).build()?;
-        Ok(Self { http, base, key })
+        Ok(Self { http, base, images, key })
     }
 
     /// Filme und Serien gemischt. Personen, die TMDB mitliefert, fallen weg.
@@ -131,6 +150,26 @@ impl Tmdb {
     pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
         let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", "external_ids"), GERMAN]).await?;
         Ok(raw.into_title(kind))
+    }
+
+    /// Plakate zum Auswählen: deutsche, englische und solche ohne Text, die beliebtesten zuerst.
+    pub async fn posters(&self, kind: Kind, id: i64) -> AppResult<Vec<String>> {
+        let found: Images = self.get(&format!("/{}/{id}/images", kind.path()), &[("include_image_language", "de,en,null")]).await?;
+        Ok(found.posters.into_iter().map(|p| p.file_path).filter(|p| is_image_path(p)).take(MAX_POSTERS).collect())
+    }
+
+    /// Art und Inhalt eines Plakats.
+    pub async fn image(&self, path: &str) -> AppResult<(String, Vec<u8>)> {
+        if !is_image_path(path) {
+            return Err(AppError::NotFound);
+        }
+        let failed = |err: reqwest::Error| {
+            tracing::warn!(error = ?err, "tmdb image failed");
+            AppError::Upstream("Das Plakat lässt sich gerade nicht laden.".into())
+        };
+        let resp = self.http.get(format!("{}/t/p/w780{path}", self.images)).send().await.map_err(failed)?.error_for_status().map_err(failed)?;
+        let kind = if path.ends_with(".png") { "image/png" } else { "image/jpeg" };
+        Ok((kind.into(), resp.bytes().await.map_err(failed)?.to_vec()))
     }
 
     async fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)]) -> AppResult<T> {
@@ -166,7 +205,7 @@ mod tests {
     async fn beide_arten_von_schluesseln_gehen() {
         let base = fake_tmdb().await;
         for key in ["kurz", "lang.mit.punkten"] {
-            let tmdb = Tmdb::new(base.clone(), Some(key.into())).unwrap();
+            let tmdb = Tmdb::new(base.clone(), base.clone(), Some(key.into())).unwrap();
             assert_eq!(tmdb.title(Kind::Film, 949).await.unwrap().title, "Heat", "{key}");
         }
     }
@@ -179,7 +218,7 @@ mod tests {
             (base.as_str(), Some("falsch"), "lehnt den Schlüssel ab"),
             ("http://127.0.0.1:1", Some("geheim"), "nicht erreichbar"),
         ] {
-            let tmdb = Tmdb::new(base.into(), key.map(Into::into)).unwrap();
+            let tmdb = Tmdb::new(base.into(), base.into(), key.map(Into::into)).unwrap();
             let text = tmdb.title(Kind::Film, 949).await.unwrap_err().to_string();
             assert!(text.contains(expected), "{text}");
             assert!(!text.contains("geheim"));

@@ -15,6 +15,7 @@ export function moreView({ root }) {
     <section class="panel stack" aria-labelledby="source-title">
       <h2 class="panel-title" id="source-title">Datenquelle</h2>
       <p class="body-copy">Filmdaten, Plakate und Durchschnittswerte kommen von <a class="text-link" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p>
+      <img class="tmdb-logo" src="/icons/tmdb.svg" alt="The Movie Database (TMDB)">
       <p class="hint" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section></div>`);
   syncThemeButtons();
