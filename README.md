@@ -8,6 +8,8 @@ TMDB_API_KEY=… AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8
 
 Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` eintragen, `docker compose up -d`. Die App liegt dann auf Port 8100, änderbar über `PORT` in der `.env`. Der Reverse Proxy leitet mit Authelia weiter und muss `Remote-User` selbst setzen. Für `/api/` sollte er bei abgelaufener Sitzung 401 antworten statt umzuleiten.
 
+Im Nginx Proxy Manager muss „Cache Assets“ aus bleiben. Sonst liefert er nach einem Update alte Styles und Skripte zur neuen Seite, und die App sieht kaputt aus. Liegt Cloudflare davor, stell dort „Browser Cache TTL“ auf „Respect Existing Headers“.
+
 Unter „Mehr“ lassen sich Bewertungen und Watchlist von IMDb (CSV) und Letterboxd (ZIP oder einzelne CSVs, auch mehrere auf einmal) importieren und alle Daten als CSV sichern.
 
 Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem öffentlichen Letterboxd-Tagebuch stündlich übernommen. Der Feed enthält nur die letzten rund zehn, ältere holt der Import. Eigene Einträge in Movies bleiben, wie sie sind. Der Server muss dafür `letterboxd.com` erreichen.
