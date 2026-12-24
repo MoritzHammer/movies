@@ -56,7 +56,6 @@ export async function titleView({ root, params, signal, onLeave }) {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
     const film = await api.get(`/api/titles/${params.kind}/${params.id}`, { signal })
       .catch((err) => { if (signal.aborted || ![0, 503].includes(err.status)) throw err; return fromDiary(params, signal, err); });
-    document.title = `${film.title} · Movies`;
     const { viewings } = film;
     const entry = viewings.find((v) => v.season === null);
     const shared = latest(viewings) ?? viewings[0];

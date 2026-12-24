@@ -194,3 +194,12 @@ test.describe('Ohne Service Worker', () => {
     await expect.poll(() => stars(page.locator('[data-mine]'))).toBe(0);
   });
 });
+
+test('Im Browser-Tab steht auf jeder Seite nur „Movies“', async ({ page, request }) => {
+  await log(request, { tmdb_id: 949 });
+  for (const path of ['', 'tagebuch', 'watchlist', 'suche', 'neu', 'statistik', 'import', 'mehr', 'titel/film/949']) {
+    await page.goto(`/#/${path}`);
+    await expect(page.locator('#main h1')).toHaveCount(1);
+    await expect(page).toHaveTitle('Movies');
+  }
+});
