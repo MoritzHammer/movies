@@ -28,6 +28,8 @@ test('Enter speichert nur, Serien haben keinen Knopf', async ({ page, context, r
   const dialog = await pick(page, 'heat');
   await dialog.getByLabel('Notiz').press('Enter');
   await expect(card(page, 'Heat')).toBeVisible();
+  // Das Fenster käme erst nach dem Speichern, deshalb kurz warten.
+  await page.waitForTimeout(1000);
   expect(context.pages()).toHaveLength(1);
   await expect((await pick(page, 'dark')).getByRole('button', { name: /Letterboxd/ })).toHaveCount(0);
   await log(request, { kind: 'serie', tmdb_id: 70523 });
