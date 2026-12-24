@@ -24,6 +24,8 @@ test('Letterboxd verbinden: Neues kommt ins Tagebuch, Eigenes nicht doppelt', as
   await expect(page.getByText('1 neuer Eintrag im Tagebuch.')).toBeVisible();
   await expect(panel).toContainText('Verbunden mit moritz');
   await expect(panel).toContainText('Zuletzt abgeglichen');
+  // Die Maus steht noch auf dem Knopf: Erst wenn sein Farbwechsel fertig ist, stimmt der gemessene Kontrast.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   expect(await designProblems(page)).toEqual([]);
 
   await page.goto('/#/tagebuch');
