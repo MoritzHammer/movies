@@ -95,11 +95,13 @@ pub async fn title_id(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> 
 async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     let mut tx = begin_write(&app.kit.db).await?;
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons, runtime)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons, runtime,
+            backdrop, overview, genres, trailer)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = excluded.imdb_id, title = excluded.title,
             original_title = excluded.original_title, year = excluded.year, poster = excluded.poster, tmdb_rating = excluded.tmdb_rating,
             tmdb_votes = excluded.tmdb_votes, seasons = excluded.seasons, runtime = excluded.runtime,
+            backdrop = excluded.backdrop, overview = excluded.overview, genres = excluded.genres, trailer = excluded.trailer,
             fetched_at = excluded.fetched_at
          RETURNING id",
     )
@@ -114,6 +116,10 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     .bind(title.tmdb_votes)
     .bind(title.seasons)
     .bind(title.runtime)
+    .bind(title.about.backdrop)
+    .bind(title.about.overview)
+    .bind(title.about.genres)
+    .bind(title.about.trailer)
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM title_seasons WHERE title_id = ?").bind(id).execute(&mut *tx).await?;
@@ -250,6 +256,8 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!((&page["title"], &page["seasons"], &page["tmdb_rating"], &page["tmdb_votes"]), (&json!("Breaking Bad"), &json!(5), &json!(8.9), &json!(15000)));
         assert_eq!(page["runtime"], 47);
+        assert_eq!((&page["backdrop"], &page["genres"], &page["trailer"]), (&json!("/bb-szene.jpg"), &json!("Drama, Krimi"), &json!("abc-DE_1")));
+        assert_eq!(page["overview"], "Ein Lehrer wird kriminell.");
         assert_eq!(page["jellyseerr"], "https://anfragen.example/tv/1396");
         assert_eq!(page["watchlist_id"], Value::Null);
         assert_eq!(page["viewings"].as_array().unwrap().len(), 2);

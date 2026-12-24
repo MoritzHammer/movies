@@ -64,7 +64,7 @@ test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async
   expect(await designProblems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByText('Import fertig: 1 neuer Eintrag, 1 ersetzt.')).toBeVisible();
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await expect(row(page)).toHaveCount(3);
   await expect(row(page).nth(1)).toContainText('4,5 ★');
 

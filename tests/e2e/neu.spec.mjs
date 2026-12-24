@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { designProblems } from '../../kit/design.mjs';
-import { clear, fakePosters, log, pick, row } from './helpers.mjs';
+import { card, clear, fakePosters, log, pick, row } from './helpers.mjs';
 
 const JELLYFIN = `http://127.0.0.1:${process.env.TEST_JELLYFIN_PORT || '4192'}`;
 const watched = (request, data = {}) => request.post(`${JELLYFIN}/watched`, { data });
@@ -17,8 +17,9 @@ test('Jellyfin: Vorschlag bewerten, Rückgängig und ausblenden', async ({ page,
   });
   await page.goto('/');
   const hint = page.locator('.news-hint');
-  await expect(hint).toContainText('3 Vorschläge aus Jellyfin');
-  await hint.click();
+  await expect(hint).toContainText('Heat gesehen?');
+  await expect(hint).toContainText('Am 7. März in Jellyfin · 2 weitere Hinweise');
+  await hint.getByRole('link').click();
   await expect(row(page)).toHaveCount(3);
   await expect(row(page).nth(2)).toContainText('Staffel 1');
   expect(await designProblems(page)).toEqual([]);
@@ -40,20 +41,25 @@ test('Jellyfin: Vorschlag bewerten, Rückgängig und ausblenden', async ({ page,
   await page.getByRole('button', { name: 'Alle ausblenden' }).click();
   await expect(page.getByText('Nichts Neues')).toBeVisible();
   await page.goto('/#/');
-  await expect(page.getByText('Noch nichts eingetragen')).toBeVisible();
+  await expect(page.getByText('Noch nichts in der Sammlung')).toBeVisible();
   await expect(hint).toHaveCount(0);
 
   // Noch einmal gesehen erscheint wieder.
   await watched(request, { films: [{ tmdb: 949, day: '2026-04-01' }] });
   await page.reload();
-  await expect(hint).toContainText('1 Vorschlag aus Jellyfin');
+  await expect(hint).toContainText('Am 1. April in Jellyfin');
+  await hint.getByRole('button', { name: 'Bewerten' }).click();
+  await page.getByRole('dialog').locator('[data-star="4"]').click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(card(page, 'Heat')).toContainText('4 ★');
+  await expect(hint).toHaveCount(0);
 });
 
 test('Neue Staffel einer gesehenen Serie, Ausblenden gilt', async ({ page, request }) => {
   await log(request, { ...DARK, season: 1, watched_on: '2025-01-02' });
   await page.goto('/');
   await expect(page.locator('.news-hint')).toContainText('Neue Staffel: Dark');
-  await page.locator('.news-hint').click();
+  await page.locator('.news-hint').getByRole('link').click();
   await expect(row(page)).toContainText('Staffel 3, seit 1. Februar 2026');
   await page.getByRole('button', { name: '„Dark“ ausblenden' }).click();
   await expect(page.getByText('Nichts Neues')).toBeVisible();
@@ -63,52 +69,49 @@ test('Neue Staffel einer gesehenen Serie, Ausblenden gilt', async ({ page, reque
   await expect(page.getByRole('heading', { name: 'Dark', level: 1 })).toBeVisible();
 });
 
-test('Klemmt Jellyfin, bleibt das Tagebuch lesbar und die Seite nennt den Grund', async ({ page, request }) => {
+test('Klemmt Jellyfin, bleibt die Sammlung lesbar und die Seite nennt den Grund', async ({ page, request }) => {
   await log(request, { tmdb_id: 949 });
   await page.route('**/api/news', (r) => r.fulfill({ json: { seasons: [], seen: [], more: false, jellyfin: true, problem: 'Jellyfin ist gerade nicht erreichbar.' } }));
   await page.goto('/');
-  await expect(row(page)).toHaveCount(1);
+  await expect(card(page)).toHaveCount(1);
   await expect(page.locator('.news-hint')).toHaveCount(0);
   await page.goto('/#/neu');
   await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
 });
 
-test('„Schaue ich gerade“ von der Suche bis zur letzten Staffel', async ({ page }) => {
-  await page.goto('/#/watchlist');
+const watching = (page) => page.getByRole('button', { name: 'Schaue ich', exact: true });
+
+test('„Schaue ich“ von der Suche bis zur letzten Staffel', async ({ page }) => {
+  await page.goto('/#/?status=laeuft');
+  await expect(page.getByText('Du schaust gerade keine Serie')).toBeVisible();
   await (await pick(page, 'dark')).getByRole('button', { name: 'Schaue ich gerade' }).click();
-  await expect(page.getByRole('heading', { name: 'Schaue ich gerade' })).toBeVisible();
-  await expect(page.getByText('Noch nichts vorgemerkt')).toHaveCount(0);
+  await expect(card(page, 'Dark')).toContainText('Staffel 1');
+  await card(page, 'Dark').click();
   for (const season of [1, 2, 3]) {
-    if (season > 1) await expect(row(page)).toContainText(`Als Nächstes Staffel ${season}`);
-    await row(page).getByRole('button').click();
+    await expect(page.locator(`[data-rate="${season}"]`)).toContainText('Läuft');
+    await page.getByRole('button', { name: 'Gesehen', exact: true }).click();
     const select = page.getByLabel('Was hast du gesehen?');
-    await expect(select.getByRole('option')).toHaveCount(4);
-    if (season > 1) await expect(select).toHaveValue(`${season}`);
-    await select.selectOption(`Staffel ${season}`);
+    await expect(select).toHaveValue(`${season}`);
     await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('[data-id]')).toHaveCount(season);
   }
-  await expect(page.getByText('Noch nichts vorgemerkt')).toBeVisible();
+  await expect(watching(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Gesehen', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('Auf der Serienseite anfangen und wieder nur vormerken', async ({ page, request }) => {
+test('Auf der Serienseite anfangen und wieder nur vormerken', async ({ page }) => {
   await page.goto('/#/titel/film/949');
   await expect(page.getByRole('button', { name: 'Gesehen', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Schaue ich gerade' })).toHaveCount(0);
+  await expect(watching(page)).toHaveCount(0);
   await page.goto('/#/titel/serie/70523');
-  const button = page.getByRole('button', { name: 'Schaue ich gerade' });
-  await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await expect(button).toBeFocused();
-  await request.post('/api/watchlist', { data: { kind: 'film', tmdb_id: 949 } });
+  await watching(page).click();
+  await expect(watching(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(watching(page)).toBeFocused();
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/#/watchlist');
-  await expect(page.getByRole('heading', { name: 'Vorgemerkt' })).toBeVisible();
   expect(await designProblems(page)).toEqual([]);
-  await page.goto('/#/titel/serie/70523');
-  await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('button', { name: 'Von der Watchlist nehmen' })).toBeVisible();
+  await watching(page).click();
+  await expect(watching(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Watchlist', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Statistik zählt richtig, filtert, zeigt Tage und geht offline', async ({ page, request, context }) => {
@@ -120,7 +123,7 @@ test('Statistik zählt richtig, filtert, zeigt Tage und geht offline', async ({ 
   await log(request, { ...DARK, season: 1, rating: 10, watched_on: '2026-02-03' });
   await request.post('/api/watchlist', { data: { ...DARK, started: true } });
   await request.post('/api/watchlist', { data: { kind: 'film', tmdb_id: 78 } });
-  await page.goto('/#/watchlist');
+  await page.goto('/');
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.goto('/#/statistik');
   await page.reload();

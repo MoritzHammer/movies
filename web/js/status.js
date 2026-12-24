@@ -1,0 +1,96 @@
+// Sterne und Status eines Titels: auf seiner Seite und beim Zeigen auf ein Plakat.
+import { api } from '/kit/js/api.js';
+import { $, html, render } from '/kit/js/dom.js';
+import { mountStars } from '/kit/js/stars.js';
+import { toast } from '/kit/js/ui.js';
+import { addToWatchlist, logViewing, openViewing, setStarted, today } from './film.js';
+
+const icon = (path) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>`;
+export const ICONS = { watchlist: icon('M6 4h12v16l-6-5-6 5z'), laeuft: icon('M7 4l12 8-12 8z'), gesehen: icon('M4 12l6 6L20 6') };
+
+/** Neuester Eintrag mit Sternen, sonst der neueste überhaupt. season null heißt Film oder ganze Serie. */
+export const latest = (viewings, season = null) => {
+  const own = viewings.filter((v) => v.season === season);
+  return own.find((v) => v.rating) ?? own[0];
+};
+
+/** Was gerade gilt. Wieder Vorgemerktes zählt als vorgemerkt, auch wenn es schon gesehen ist. */
+export const statusOf = (film) => (film.watchlist_id ? (film.started ? 'laeuft' : 'watchlist') : film.viewings.length ? 'gesehen' : '');
+
+/** Die Staffel nach der letzten gesehenen einer angefangenen Serie. */
+export const nextSeason = (film) => {
+  if (!film.started) return null;
+  const next = Math.max(0, ...film.viewings.map((v) => v.season ?? 0)) + 1;
+  return film.seasons && next > film.seasons ? null : next;
+};
+
+export const saveEntry = (entry, change) => {
+  const { watched_on, rating, note, season } = { ...entry, ...change };
+  return api.put(`/api/diary/${entry.id}`, { watched_on, rating, note, season });
+};
+
+/** Sterne gehören zur neuesten Sichtung. Ohne Sichtung entsteht eine von heute. */
+async function rate(film, value, onChanged) {
+  const newest = film.viewings.find((v) => v.season === null);
+  const entry = value === null ? latest(film.viewings) : newest;
+  if (entry) {
+    await saveEntry(entry, { rating: value });
+    entry.rating = value;
+  } else if (value) {
+    const body = { watched_on: today(), rating: value, note: null, season: null };
+    const { id } = await logViewing(film, body, onChanged);
+    film.viewings.unshift({ ...body, id });
+  }
+}
+
+/**
+ * film braucht viewings, watchlist_id und started. refresh() holt nach jeder Änderung den neuen Stand:
+ * Es gibt den Titel zurück oder nichts, wenn die Ansicht sich selbst neu zeichnet.
+ */
+export function mountStatus(el, { film, refresh }) {
+  let current = film;
+  let queue = Promise.resolve();
+  let last = 0;
+
+  // Der Reihe nach, damit schnelles Tippen nicht zwei Einträge anlegt. Neu gezeichnet wird erst nach dem letzten Tipp.
+  const change = (work) => {
+    const mine = ++last;
+    queue = queue.then(async () => {
+      try { await work(); } catch (err) { toast(err.message, { kind: 'error' }); }
+      if (mine === last) await update();
+    });
+  };
+  const update = async () => {
+    const next = await refresh();
+    if (!next || !el.isConnected) return;
+    const focused = el.contains(document.activeElement) && document.activeElement.dataset;
+    current = next;
+    draw();
+    if (focused?.star) $(`[data-star="${focused.star}"]`, el)?.focus({ preventScroll: true });
+    if (focused?.status) $(`[data-status="${focused.status}"]`, el)?.focus({ preventScroll: true });
+  };
+
+  const choose = {
+    watchlist: () => change(async () => {
+      const { watchlist_id: id, started } = current;
+      if (!id) await addToWatchlist(current);
+      else if (started) await setStarted(current, false);
+      else {
+        await api.del(`/api/watchlist/${id}`);
+        toast('Von der Watchlist genommen.', { actionLabel: 'Rückgängig', onAction: async () => { await api.post(`/api/watchlist/${id}/restore`); await update(); } });
+      }
+    }),
+    laeuft: () => change(() => setStarted(current, !current.started)),
+    gesehen: () => openViewing({ film: { ...current, id: null, rating: null, note: null, season: nextSeason(current) }, onChanged: update }),
+  };
+
+  function draw() {
+    const status = statusOf(current);
+    const button = (key, label) => html`<button type="button" data-status="${key}" aria-pressed="${String(status === key)}" title="${label}">${ICONS[key]}<span>${label}</span></button>`;
+    render(el, html`<div data-stars></div>
+      <div class="states" role="group" aria-label="Status">${button('watchlist', 'Watchlist')}${current.kind === 'serie' ? button('laeuft', 'Schaue ich') : ''}${button('gesehen', 'Gesehen')}</div>`);
+    mountStars($('[data-stars]', el), { value: latest(current.viewings)?.rating ?? null, onChange: (value) => change(() => rate(current, value, update)) });
+    for (const btn of el.querySelectorAll('[data-status]')) btn.addEventListener('click', () => choose[btn.dataset.status]());
+  }
+  draw();
+}

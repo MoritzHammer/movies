@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../../kit/design.mjs';
 
-import { addButton, fakePosters, pick, row } from './helpers.mjs';
+import { addButton, card, fakePosters, pick, row } from './helpers.mjs';
 
 test.beforeEach(({ page }) => fakePosters(page));
 
 test('Film suchen, eintragen, ändern, löschen und zurückholen', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await expect(page.getByText('Noch nichts eingetragen')).toBeVisible();
   const dialog = await pick(page, 'heat');
   await expect(dialog).toContainText('Heat');
@@ -17,7 +17,7 @@ test('Film suchen, eintragen, ändern, löschen und zurückholen', async ({ page
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'März 2025' })).toBeVisible();
-  await expect(row(page)).toContainText('1995 · TMDB 7,9');
+  await expect(row(page)).toContainText('1995 · 170 Min. · TMDB 7,9');
   await expect(row(page)).toContainText('3,5 ★');
   await expect(row(page).locator('img')).toHaveAttribute('src', 'https://image.tmdb.org/t/p/w154/949.jpg');
 
@@ -50,7 +50,7 @@ test('Rückgängig geht auch auf einer anderen Seite', async ({ page }) => {
   const restored = page.waitForResponse('**/restore');
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await restored;
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await expect(row(page)).toHaveCount(1);
   await expect(page.locator('.toast')).toHaveCount(0);
 });
@@ -76,6 +76,9 @@ test('Gefährliche und überlange Titel ohne Plakat bleiben Text', async ({ page
   await expect(row(page)).not.toContainText('TMDB');
   await pick(page, 'donau');
   await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(card(page).first()).toContainText('<img src=x onerror=alert(1)>');
+  await expect(card(page).first().locator('.poster-empty')).toContainText('<img src=x');
+  await page.goto('/#/tagebuch');
   await expect(row(page).first()).toContainText('<img src=x onerror=alert(1)>');
   await expect(row(page).first().locator('.poster-empty')).toHaveText('<');
 });
@@ -116,13 +119,13 @@ test('Späte Treffer überschreiben die neue Suche nicht', async ({ page }) => {
 
 test('Ohne Plakat-Server steht der Anfangsbuchstabe da', async ({ page }) => {
   await page.route('https://image.tmdb.org/**', (r) => r.abort());
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await expect(row(page).last().locator('img')).toHaveCount(0);
   await expect(row(page).last().locator('.poster-empty')).toHaveText('H');
 });
 
 test('Dialog hält den Fokus und gibt ihn zurück', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await addButton(page).click();
   await expect(page.getByRole('searchbox')).toBeFocused();
   for (let i = 0; i < 6; i++) {
@@ -135,7 +138,7 @@ test('Dialog hält den Fokus und gibt ihn zurück', async ({ page }) => {
 });
 
 test('Abbrechen beim Eintragen führt zurück zu den Treffern', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await pick(page, 'heat');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Film oder Serie' })).toBeVisible();
@@ -162,7 +165,7 @@ test('Späte Antwort überschreibt die neue Ansicht nicht', async ({ page }) => 
   let release;
   const wait = new Promise((r) => { release = r; });
   await page.route('**/api/diary', async (route) => { await wait; await route.continue().catch(() => {}); });
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await page.goto('/#/mehr');
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
   release();
@@ -172,7 +175,7 @@ test('Späte Antwort überschreibt die neue Ansicht nicht', async ({ page }) => 
 
 test('Fehler steht auf der Seite und lässt sich wiederholen', async ({ page }) => {
   await page.route('**/api/diary', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await expect(page.getByRole('alert')).toContainText('Kaputt.');
   await page.unroute('**/api/diary');
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
@@ -181,7 +184,7 @@ test('Fehler steht auf der Seite und lässt sich wiederholen', async ({ page }) 
 
 test('Abgelaufene Sitzung zeigt das Banner', async ({ page }) => {
   await page.route('**/api/diary', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await expect(page.getByRole('button', { name: 'Neu anmelden' })).toBeVisible();
 });
 
@@ -200,7 +203,7 @@ test('Darstellung bleibt nach dem Neuladen, System folgt dem Gerät', async ({ p
 });
 
 test('Offline: Seite und erlaubte Daten bleiben lesbar', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.reload();
@@ -213,7 +216,7 @@ test('Offline: Seite und erlaubte Daten bleiben lesbar', async ({ page, context 
 });
 
 test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.reload();
   const cached = () => page.evaluate(async () => (await (await caches.open('kit-data')).keys()).map((r) => new URL(r.url).pathname));
@@ -223,4 +226,4 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
-designTests(test, expect, ['#/', '#/watchlist', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/gibt-es-nicht'], { prepare: fakePosters });
+designTests(test, expect, ['#/', '#/?status=watchlist', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/gibt-es-nicht'], { prepare: fakePosters });
