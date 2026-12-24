@@ -37,7 +37,7 @@ struct NewItem {
 async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Item>>> {
     let rows = sqlx::query_as(
         "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
-            t.tmdb_rating, t.tmdb_votes, t.seasons
+            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime
          FROM watchlist w JOIN titles t ON t.id = w.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = w.user_id
          WHERE w.user_id = ? AND w.deleted_at IS NULL ORDER BY w.created_at DESC, w.id DESC",
@@ -139,6 +139,7 @@ mod tests {
         let (_, entry) = call(&app, "bob", "POST", "/api/diary", Some(seen)).await;
         assert_eq!(entry["watchlist_id"], Value::Null);
         assert_eq!(titles(&app, "alice").await, ["Heat"]);
+        assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1[0]["runtime"], 170);
     }
 
     #[tokio::test]

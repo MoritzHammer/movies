@@ -37,3 +37,8 @@
 .import-help { list-style: disc; padding-left: var(--space-5); }
 .import-count { flex: none; min-width: 60px; font-size: var(--title-sm); }
 .import-summary { display: list-item; list-style-position: inside; padding-block: var(--space-3); font-weight: 700; }
+
+.sort-select { flex: 0 1 auto; width: auto; }
+
+.provider { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; }
+.provider img { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-md); }
