@@ -12,6 +12,8 @@ bauhaus-kit = { path = "kit/rust" }
 csv = "1"
 # Einziger Weg zu TMDB. rustls statt OpenSSL, damit das Image ohne weitere Pakete auskommt.
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
+# Liest den Feed von Letterboxd. Klein, ohne eigene Abhängigkeiten und ohne das Nachladen fremder Inhalte.
+roxmltree = "0.21"
 rust-embed = "8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

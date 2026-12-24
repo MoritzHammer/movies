@@ -27,6 +27,7 @@ use crate::{
     Movies,
 };
 use lookup::Match;
+pub use parse::date;
 use parse::{Name, Parsed, Row, Source};
 
 const MAX_UPLOAD: usize = 20 * 1024 * 1024;

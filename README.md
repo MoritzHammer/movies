@@ -10,6 +10,8 @@ Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` ei
 
 Unter „Mehr“ lassen sich Bewertungen von IMDb (CSV) und Letterboxd (ZIP) importieren und alle Daten als CSV sichern.
 
+Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem öffentlichen Letterboxd-Tagebuch stündlich übernommen. Der Feed enthält nur die letzten rund zehn, ältere holt der Import. Eigene Einträge in Movies bleiben, wie sie sind. Der Server muss dafür `letterboxd.com` erreichen.
+
 Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
 
 Mit `JELLYFIN_URL` und `JELLYFIN_API_KEY` in der `.env` erscheint, was du in Jellyfin fertig geschaut hast, als Vorschlag über der Sammlung. Du gibst nur noch Sterne. Die App liest dort nur. Jeder sieht nur das Konto, das so heißt wie er selbst, Abweichungen stehen in `JELLYFIN_USERS`. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer.

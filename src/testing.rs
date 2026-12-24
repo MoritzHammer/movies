@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, tmdb::Tmdb, Movies};
+use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, tmdb::Tmdb, Movies};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -135,7 +135,7 @@ pub async fn fake_jellyfin() -> String {
     serve(Router::new().route("/Users", get(users)).route("/Items", get(items))).await
 }
 
-async fn serve(router: Router) -> String {
+pub async fn serve(router: Router) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await });
@@ -160,5 +160,5 @@ pub async fn app(name: &'static str) -> (Movies, Router) {
 pub async fn app_with(name: &'static str, tmdb: String) -> (Movies, Router) {
     let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
     let jellyfin = Jellyfin::new(&fake_jellyfin().await, "richtig".into(), "").unwrap();
-    crate::build(config(name), tmdb, Some(Jellyseerr::new("https://anfragen.example")), Some(jellyfin)).await.unwrap()
+    crate::build(config(name), tmdb, Some(Jellyseerr::new("https://anfragen.example")), Some(jellyfin), Letterboxd::new(UNREACHABLE.into()).unwrap()).await.unwrap()
 }
