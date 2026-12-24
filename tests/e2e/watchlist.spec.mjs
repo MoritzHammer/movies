@@ -175,3 +175,18 @@ test('„Wo läuft es?“ zeigt Anbieter mit Quelle, auch bei Fehlern bleibt die
   await expect(box).toContainText('lassen sich gerade nicht laden');
   await expect(page.getByRole('button', { name: 'Gesehen', exact: true })).toBeEnabled();
 });
+
+test('Knopf führt zum selben Titel in Jellyseerr, ohne Einstellung fehlt er', async ({ page }) => {
+  const link = page.getByRole('link', { name: 'In Jellyseerr anfragen' });
+  await page.goto('/#/titel/film/949');
+  await expect(link).toHaveAttribute('href', 'https://anfragen.example/movie/949');
+  await page.goto('/#/titel/serie/1396');
+  await expect(link).toHaveAttribute('href', 'https://anfragen.example/tv/1396');
+  await page.route('**/api/titles/film/603', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), jellyseerr: null } });
+  });
+  await page.goto('/#/titel/film/603');
+  await expect(page.getByRole('heading', { name: 'Wo läuft es?' })).toBeVisible();
+  await expect(link).toHaveCount(0);
+});

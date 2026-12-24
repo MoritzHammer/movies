@@ -11,6 +11,8 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:?IP des Reverse Proxys in .env setzen}
       # Ohne Schlüssel startet die App trotzdem, nur die Suche meldet dann, was fehlt.
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      # Leer heißt: kein Knopf „In Jellyseerr anfragen“.
+      JELLYSEERR_URL: ${JELLYSEERR_URL:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

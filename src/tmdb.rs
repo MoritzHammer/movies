@@ -30,7 +30,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn path(self) -> &'static str {
+    /// So heißt die Art in Adressen bei TMDB und Jellyseerr.
+    pub fn path(self) -> &'static str {
         match self {
             Self::Film => "movie",
             Self::Serie => "tv",

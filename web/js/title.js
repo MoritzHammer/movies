@@ -59,7 +59,8 @@ export async function titleView({ root, params, signal }) {
             <button type="button" class="btn" data-watchlist>${listed ? 'Von der Watchlist nehmen' : 'Auf die Watchlist'}</button>
             <button type="button" class="btn" data-posters>Plakat wählen</button>
           </div>
-          <section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2><div class="stack" data-providers></div></section>
+          <section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2><div class="stack" data-providers></div>
+            ${film.jellyseerr ? html`<div><a class="btn" href="${film.jellyseerr}" target="_blank" rel="noopener">In Jellyseerr anfragen</a></div>` : ''}</section>
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Bewertung</h2><ul class="list">${ratingRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}

@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{tmdb::Tmdb, Movies};
+use crate::{jellyseerr::Jellyseerr, tmdb::Tmdb, Movies};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -116,5 +116,5 @@ pub async fn app(name: &'static str) -> (Movies, Router) {
 }
 
 pub async fn app_with(name: &'static str, tmdb: String) -> (Movies, Router) {
-    crate::build(config(name), Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap()).await.unwrap()
+    crate::build(config(name), Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap(), Some(Jellyseerr::new("https://anfragen.example"))).await.unwrap()
 }
