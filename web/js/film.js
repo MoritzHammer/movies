@@ -80,12 +80,12 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
         ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season)}</select></div>` : ''}
         <div class="field"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${film.watched_on ?? today()}"></div>
         <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
-        <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="1000" autocomplete="off" value="${film.note ?? ''}"></div>
+        <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
         <div class="form-actions">
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
           ${isNew && offerWatchlist && isShow ? html`<button type="button" class="btn" data-start>Schaue ich gerade</button>` : ''}
-          ${isNew && !isShow ? html`<button class="btn" data-letterboxd title="Hier speichern und gleich in Letterboxd eintragen">Speichern + Letterboxd</button>` : ''}
+          ${isNew && !isShow ? html`<button type="button" class="btn" data-letterboxd title="Hier speichern und gleich in Letterboxd eintragen">Speichern + Letterboxd</button>` : ''}
           <button class="btn btn--primary">Speichern</button>
         </div>
       </form>`,
@@ -112,16 +112,18 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
     modal.close(true);
     await onChanged(what);
   };
-  $('form', modal.el).addEventListener('submit', (e) => {
-    e.preventDefault();
+  const save = (letterboxd) => {
     const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
-    const letterboxd = e.submitter?.matches('[data-letterboxd]');
     run('saved', async () => {
       if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
       await logViewing(film, body, onChanged);
       if (letterboxd) openLetterboxd(film, body);
     });
-  });
+  };
+  const form = $('form', modal.el);
+  form.addEventListener('submit', (e) => { e.preventDefault(); save(false); });
+  // Kein Absenden-Knopf: Die Eingabetaste nähme sonst den ersten im Formular, und das wäre dieser.
+  $('[data-letterboxd]', modal.el)?.addEventListener('click', () => { if (form.reportValidity()) save(true); });
   $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, note: $('#note', modal.el).value.trim(), season: Number(season?.value) || null }));
   $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));
   $('[data-start]', modal.el)?.addEventListener('click', () => run('watchlist', () => setStarted(film, true)));

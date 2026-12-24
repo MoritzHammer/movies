@@ -18,6 +18,8 @@ const FILMS = [
   film(976893, 'Perfect Days', 'Perfect Days', '2023-12-21'),
   film(1, TRICKY, TRICKY, '', null),
   show(1396, 'Breaking Bad', '2008-01-20', 5),
+  film(701, 'Zwilling', 'Zwilling', '2017-06-01'),
+  show(702, 'Zwilling', '2017-12-01', 1),
   show(70523, 'Dark', '2017-12-01', 3),
   ...Array.from({ length: 25 }, (_, i) => film(1000 + i, `Serienfilm ${i + 1}`, `Serienfilm ${i + 1}`, `${1990 + i}-01-01`)),
 ];
@@ -56,6 +58,10 @@ createServer((req, res) => {
   if (pathname === '/search/movie') {
     const q = searchParams.get('query').toLowerCase();
     return send(200, { page: 1, total_pages: 1, results: FILMS.filter((f) => f.kind === 'movie' && f.original_title.toLowerCase().includes(q)) });
+  }
+  if (pathname === '/search/tv') {
+    const q = searchParams.get('query').toLowerCase();
+    return send(200, { page: 1, total_pages: 1, results: FILMS.filter((f) => f.kind === 'tv' && f.name.toLowerCase().includes(q)) });
   }
   if (pathname.startsWith('/find/')) {
     const hit = FILMS.find((f) => pathname === `/find/${IMDB[f.id]}`);

@@ -1,7 +1,8 @@
 //! Entscheidet, was ein Import ändert. Vorschau und Übernahme nutzen denselben Weg.
 //!
 //! Regeln: Was schon da ist, bleibt. Letterboxd ersetzt nur, was von IMDb kam. IMDb legt nur an,
-//! was noch gar nicht im Tagebuch steht. Von Hand Eingetragenes wird nie geändert.
+//! was noch gar nicht im Tagebuch steht. Kommen die Dateien von Letterboxd nacheinander, ergänzt jede,
+//! was den Einträgen von dort noch fehlt. Von Hand Eingetragenes wird nie geändert.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -16,11 +17,16 @@ struct Existing {
     title_id: i64,
     watched_on: String,
     rating: Option<i64>,
+    note: Option<String>,
     source: Option<String>,
     import_key: Option<String>,
 }
 
 impl Existing {
+    fn from_letterboxd(&self) -> bool {
+        self.source.as_deref().is_some_and(|s| s.starts_with("letterboxd"))
+    }
+
     /// Was Letterboxd ersetzen darf: IMDb immer, die eigene Bewertung ohne Tag nur durch einen Tagebucheintrag.
     fn replaceable(&self, by_viewing: bool) -> bool {
         match self.source.as_deref() {
@@ -36,6 +42,7 @@ pub struct Insert {
     pub title_id: i64,
     pub date: String,
     pub rating: Option<i64>,
+    pub note: Option<String>,
     pub source: &'static str,
     pub key: String,
 }
@@ -47,21 +54,32 @@ pub struct Replaced {
     pub after: Option<i64>,
 }
 
+/// Sterne oder Notiz, die einem Eintrag von Letterboxd noch fehlen.
+#[derive(Debug)]
+pub struct Fill {
+    id: i64,
+    rating: Option<i64>,
+    note: Option<String>,
+}
+
 #[derive(Debug, Default)]
 pub struct Plan {
     pub insert: Vec<Insert>,
+    pub fill: Vec<Fill>,
     pub remove: Vec<i64>,
     pub replaced: Vec<Replaced>,
     pub watchlist: Vec<(i64, String)>,
+    /// Titel, die von der Watchlist gehen, weil sie seit dem Vormerken gesehen wurden.
+    pub seen: Vec<i64>,
     pub present: usize,
 }
 
-pub async fn plan(db: &mut SqliteConnection, user_id: i64, source: Source, rows: &[(i64, &Row)]) -> AppResult<Plan> {
-    let existing: Vec<Existing> = sqlx::query_as("SELECT id, title_id, watched_on, rating, source, import_key FROM viewings WHERE user_id = ? AND deleted_at IS NULL")
+pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)]) -> AppResult<Plan> {
+    let existing: Vec<Existing> = sqlx::query_as("SELECT id, title_id, watched_on, rating, note, source, import_key FROM viewings WHERE user_id = ? AND deleted_at IS NULL")
         .bind(user_id)
         .fetch_all(&mut *db)
         .await?;
-    let listed: Vec<i64> = sqlx::query_scalar("SELECT title_id FROM watchlist WHERE user_id = ? AND deleted_at IS NULL").bind(user_id).fetch_all(&mut *db).await?;
+    let listed: Vec<(i64, String, bool)> = sqlx::query_as("SELECT title_id, substr(created_at, 1, 10), started_at IS NOT NULL FROM watchlist WHERE user_id = ? AND deleted_at IS NULL").bind(user_id).fetch_all(&mut *db).await?;
 
     let mut by_title: HashMap<i64, Vec<Existing>> = HashMap::new();
     for e in existing {
@@ -74,12 +92,25 @@ pub async fn plan(db: &mut SqliteConnection, user_id: i64, source: Source, rows:
     let mut plan = Plan::default();
     for (&title_id, rows) in &groups {
         let have = by_title.get(&title_id).map_or(&[][..], Vec::as_slice);
-        match source {
-            Source::Imdb => imdb(&mut plan, title_id, rows, have),
-            Source::Letterboxd => letterboxd(&mut plan, title_id, rows, have),
+        let (from_imdb, from_letterboxd): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|r| r.source == Source::Imdb);
+        if from_letterboxd.is_empty() {
+            imdb(&mut plan, title_id, &from_imdb, have);
+        } else if let (true, Some(row)) = (have.is_empty(), from_imdb.first()) {
+            // Beide Dateien auf einmal wirken wie erst IMDb, dann Letterboxd.
+            let first = Existing { id: 0, title_id, watched_on: row.date.clone(), rating: row.rating, note: None, source: Some("imdb".into()), import_key: None };
+            letterboxd(&mut plan, title_id, &from_letterboxd, &[first]);
+            plan.remove.retain(|&id| id != 0);
+        } else {
+            plan.present += from_imdb.len();
+            letterboxd(&mut plan, title_id, &from_letterboxd, have);
         }
     }
-    let mut listed: HashSet<i64> = listed.into_iter().collect();
+    for (title_id, since, started) in &listed {
+        if !started && plan.insert.iter().any(|i| i.title_id == *title_id && i.date >= *since) {
+            plan.seen.push(*title_id);
+        }
+    }
+    let mut listed: HashSet<i64> = listed.into_iter().map(|(title_id, ..)| title_id).collect();
     for (title_id, row) in rows.iter().filter(|(_, r)| r.what == What::Watchlist) {
         let seen = by_title.contains_key(title_id) || groups.contains_key(title_id);
         if seen || !listed.insert(*title_id) {
@@ -96,7 +127,7 @@ fn imdb(plan: &mut Plan, title_id: i64, rows: &[&Row], have: &[Existing]) {
     plan.present += rows.len();
     if let (true, Some(row)) = (have.is_empty(), rows.first()) {
         plan.present -= 1;
-        plan.insert.push(Insert { title_id, date: row.date.clone(), rating: row.rating, source: "imdb", key: row.key.clone() });
+        plan.insert.push(Insert { title_id, date: row.date.clone(), rating: row.rating, note: None, source: "imdb", key: row.key.clone() });
     }
 }
 
@@ -104,28 +135,35 @@ fn letterboxd(plan: &mut Plan, title_id: i64, rows: &[&Row], have: &[Existing]) 
     let viewings: Vec<&&Row> = rows.iter().filter(|r| r.what == What::Viewing).collect();
     let by_viewing = !viewings.is_empty();
     let (old, kept): (Vec<&Existing>, Vec<&Existing>) = have.iter().partition(|e| e.replaceable(by_viewing));
-    let has_key = |row: &Row| have.iter().any(|e| e.import_key.as_deref() == Some(&row.key));
     let from = plan.insert.len();
 
     if by_viewing {
         let mut keys = HashSet::new();
         for row in viewings {
-            let same_day = kept.iter().any(|e| e.watched_on == row.date);
-            if has_key(row) || same_day || !keys.insert(&row.key) {
+            let same = have.iter().find(|e| e.import_key.as_deref() == Some(&row.key)).or_else(|| kept.iter().copied().find(|e| e.watched_on == row.date));
+            if let Some(entry) = same {
+                plan.fill(entry, row.rating, row.note.as_ref());
+            } else if !keys.insert(&row.key) {
                 plan.present += 1;
             } else {
-                plan.insert.push(Insert { title_id, date: row.date.clone(), rating: row.rating, source: "letterboxd", key: row.key.clone() });
+                plan.insert.push(Insert { title_id, date: row.date.clone(), rating: row.rating, note: row.note.clone(), source: "letterboxd", key: row.key.clone() });
             }
         }
         // Zwei Namen für denselben Film: Die Bewertung ohne Tag bringt nichts Neues.
         plan.present += rows.iter().filter(|r| r.what == What::Marked).count();
     } else if let Some(row) = rows.first() {
-        plan.present += rows.len();
-        if !has_key(row) && kept.is_empty() {
-            plan.present -= 1;
+        plan.present += rows.len() - 1;
+        let latest = kept.iter().filter(|e| e.from_letterboxd()).max_by(|a, b| a.watched_on.cmp(&b.watched_on));
+        if let Some(last) = latest {
+            let rating = row.rating.filter(|_| kept.iter().all(|e| e.rating.is_none()));
+            let note = row.note.as_ref().filter(|_| kept.iter().all(|e| e.note != row.note));
+            plan.fill(last, rating, note);
+        } else if !kept.is_empty() {
+            plan.present += 1;
+        } else {
             // Ein echtes Sehdatum fehlt auf beiden Seiten. Das frühere liegt näher daran.
             let date = old.iter().map(|e| &e.watched_on).chain([&row.date]).min().unwrap_or(&row.date).clone();
-            plan.insert.push(Insert { title_id, date, rating: row.rating, source: "letterboxd-film", key: row.key.clone() });
+            plan.insert.push(Insert { title_id, date, rating: row.rating, note: row.note.clone(), source: "letterboxd-film", key: row.key.clone() });
         }
     }
 
@@ -140,12 +178,33 @@ fn letterboxd(plan: &mut Plan, title_id: i64, rows: &[&Row], have: &[Existing]) 
             last.rating = before;
         }
     }
+    let note = old.iter().find_map(|e| e.note.clone());
+    if note.is_some() && new.iter().all(|i| i.note.is_none()) {
+        if let Some(last) = new.iter_mut().max_by(|a, b| a.date.cmp(&b.date)) {
+            last.note = note;
+        }
+    }
     let after = new.iter().filter(|i| i.rating.is_some()).max_by(|a, b| a.date.cmp(&b.date)).and_then(|i| i.rating);
     plan.replaced.push(Replaced { title_id, before, after });
     plan.remove.extend(old.iter().map(|e| e.id));
 }
 
 impl Plan {
+    /// Trägt nach, was fehlt. Ein von Hand geänderter Eintrag bleibt, wie er ist.
+    fn fill(&mut self, entry: &Existing, rating: Option<i64>, note: Option<&String>) {
+        let rating = rating.filter(|_| entry.rating.is_none());
+        let note = note.filter(|_| entry.note.is_none()).cloned();
+        if entry.from_letterboxd() && (rating.is_some() || note.is_some()) {
+            self.fill.push(Fill { id: entry.id, rating, note });
+        } else {
+            self.present += 1;
+        }
+    }
+
+    pub fn notes(&self) -> usize {
+        self.insert.iter().filter(|i| i.note.is_some()).count() + self.fill.iter().filter(|f| f.note.is_some()).count()
+    }
+
     pub async fn apply(&self, db: &mut SqliteConnection, user_id: i64) -> AppResult<()> {
         for id in &self.remove {
             sqlx::query("UPDATE viewings SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ? AND user_id = ?")
@@ -154,17 +213,34 @@ impl Plan {
                 .execute(&mut *db)
                 .await?;
         }
+        for fill in &self.fill {
+            sqlx::query("UPDATE viewings SET rating = COALESCE(rating, ?), note = COALESCE(note, ?) WHERE id = ? AND user_id = ?")
+                .bind(fill.rating)
+                .bind(&fill.note)
+                .bind(fill.id)
+                .bind(user_id)
+                .execute(&mut *db)
+                .await?;
+        }
+        for title_id in &self.seen {
+            sqlx::query("UPDATE watchlist SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE user_id = ? AND title_id = ? AND deleted_at IS NULL")
+                .bind(user_id)
+                .bind(title_id)
+                .execute(&mut *db)
+                .await?;
+        }
         for new in &self.insert {
             // Gleiche Kennung gibt es hier nur bei Gelöschtem. Es kommt mit dem Stand aus der Datei zurück.
             sqlx::query(
-                "INSERT INTO viewings (user_id, title_id, watched_on, rating, source, import_key) VALUES (?, ?, ?, ?, ?, ?)
+                "INSERT INTO viewings (user_id, title_id, watched_on, rating, note, source, import_key) VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (user_id, import_key) WHERE import_key IS NOT NULL DO UPDATE SET deleted_at = NULL, title_id = excluded.title_id,
-                    watched_on = excluded.watched_on, rating = excluded.rating, source = excluded.source",
+                    watched_on = excluded.watched_on, rating = excluded.rating, note = excluded.note, source = excluded.source",
             )
             .bind(user_id)
             .bind(new.title_id)
             .bind(&new.date)
             .bind(new.rating)
+            .bind(&new.note)
             .bind(new.source)
             .bind(&new.key)
             .execute(&mut *db)

@@ -93,6 +93,16 @@ async fn search_films(Query(query): Query<HashMap<String, String>>) -> Json<Valu
     Json(json!({ "page": 1, "total_pages": 1, "results": results }))
 }
 
+/// Serien, wie der Import sie sucht. „Twin“ heißt auch eine Serie.
+async fn search_shows(Query(query): Query<HashMap<String, String>>) -> Json<Value> {
+    let results = match query["query"].as_str() {
+        "Breaking Bad" => vec![breaking_bad()],
+        "Twin" => vec![with(breaking_bad(), json!({ "name": "Twin", "original_name": "Twin", "first_air_date": "2000-03-01" }))],
+        _ => vec![],
+    };
+    Json(json!({ "page": 1, "total_pages": 1, "results": results }))
+}
+
 /// ZIP-Datei wie der Export von Letterboxd.
 pub fn zip_file(files: &[(&str, &str)]) -> Vec<u8> {
     use std::io::Write as _;
@@ -145,6 +155,7 @@ pub async fn serve(router: Router) -> String {
 pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search))
         .route("/search/movie", get(search_films))
+        .route("/search/tv", get(search_shows))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
         .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))

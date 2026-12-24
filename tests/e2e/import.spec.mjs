@@ -40,7 +40,8 @@ function zip(name, text) {
   return Buffer.concat([local, central, Buffer.from('PK\x05\x06'), end]);
 }
 
-const upload = (page, name, buffer) => page.locator('[data-file]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(buffer) });
+const file = (name, buffer) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(buffer) });
+const upload = (page, name, buffer) => page.locator('[data-file]').setInputFiles(file(name, buffer));
 
 test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -56,11 +57,11 @@ test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async
   await expect(page.getByText('Import fertig: 2 neue Einträge.')).toBeVisible();
 
   await upload(page, 'letterboxd.zip', zip('diary.csv', DIARY));
-  await expect(page.getByText('Titel ersetzt die Angaben von IMDb')).toBeVisible();
+  await expect(page.getByText('Titel bekommt die Angaben von Letterboxd')).toBeVisible();
   await page.getByText('Was sich ändert (1)').click();
   await expect(row(page).filter({ hasText: 'Heat' })).toHaveText(/4 ★\s*wird\s*4,5 ★/);
   await page.reload(); // Die Vorschau bleibt, bis man sie übernimmt oder verwirft.
-  await page.getByLabel('Blade (1982)').selectOption({ label: 'Blade Runner (1982) · TMDB 7,9' });
+  await page.getByLabel('Blade (1982)').selectOption({ label: 'Blade Runner (1982) · Film · TMDB 7,9' });
   expect(await designProblems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByText('Import fertig: 1 neuer Eintrag, 1 ersetzt.')).toBeVisible();
@@ -73,13 +74,45 @@ test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async
   await expect(row(page)).toHaveCount(1);
   await expect(row(page)).toHaveText(/^2\s*schon vorhanden, bleiben$/);
   await page.getByRole('button', { name: 'Verwerfen' }).click();
-  await expect(page.getByRole('button', { name: 'Datei auswählen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dateien auswählen' })).toBeVisible();
+});
+
+test('Mehrere einzelne Dateien, Kritik, IMDb-Watchlist und Serie', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/import');
+  await page.locator('[data-file]').setInputFiles([
+    file('diary.csv', `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
+2025-03-02,Heat,1995,https://boxd.it/a,4.5,,,2025-03-01
+2025-04-02,Breaking Bad,2008,https://boxd.it/b,5,,,2025-04-01
+2025-05-02,Zwilling,2017,https://boxd.it/d,4,,,2025-05-01
+`),
+    file('reviews.csv', `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
+2025-03-02,Heat,1995,https://boxd.it/a,4.5,,"<i>Kaffee</i>, Größe",,2025-03-01
+`),
+    file('comments.csv', 'Date,Content,Comment\n2025-01-01,https://boxd.it/x,Hallo\n'),
+    file('WATCHLIST.csv', `Position,Const,Created,Modified,Description,Title,Title Type,Year,Your Rating,Date Rated
+1,tt0083658,2024-05-01,2024-05-01,,Blade Runner,Movie,1982,,
+`),
+  ]);
+  const area = page.locator('[data-import]');
+  await expect(area).toContainText('Vorschau für IMDb und Letterboxd');
+  await expect(area).toContainText('Kritik wird zur Notiz');
+  await expect(area).toContainText('Dafür gibt es in Movies keinen Platz: Kommentare.');
+  expect(await designProblems(page)).toEqual([]);
+  await page.getByLabel('Zwilling (2017)').selectOption({ label: 'Zwilling (2017) · Serie · TMDB 8,9' });
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.getByText('Import fertig: 3 neue Einträge, 1 vorgemerkt.')).toBeVisible();
+  await page.goto('/#/tagebuch');
+  await expect(row(page)).toHaveCount(3);
+  await expect(row(page).filter({ hasText: 'Zwilling' })).toContainText('Serie');
+  await page.goto('/#/titel/film/949');
+  await expect(row(page)).toContainText('Kaffee, Größe');
 });
 
 test('Falsche Datei wird erklärt', async ({ page }) => {
   await page.goto('/#/import');
   await upload(page, 'foto.csv', 'Hallo');
-  await expect(page.getByRole('alert')).toContainText('weder das ZIP von Letterboxd');
+  await expect(page.getByRole('alert')).toContainText('weder ein Export von Letterboxd');
   expect(await designProblems(page)).toEqual([]);
 });
 

@@ -78,7 +78,7 @@ export async function titleView({ root, params, signal, onLeave }) {
       </section>
       <div class="title-mine">
         <div class="title-status" data-mine></div>
-        ${entry ? html`<div class="field title-note"><label for="title-note">Notiz</label><input class="input" id="title-note" maxlength="1000" autocomplete="off" enterkeyhint="done" value="${entry.note ?? ''}"></div>` : ''}
+        ${entry ? html`<div class="field title-note"><label for="title-note">Notiz</label><input class="input" id="title-note" maxlength="5000" autocomplete="off" enterkeyhint="done" value="${entry.note ?? ''}"></div>` : ''}
         <div class="row title-actions">
           ${film.trailer ? html`<a class="btn" href="https://www.youtube.com/watch?v=${film.trailer}" target="_blank" rel="noopener">Trailer</a>` : ''}
           ${shared ? html`<button type="button" class="btn" data-share>Teilen</button>` : ''}

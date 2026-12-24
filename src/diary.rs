@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{titles, tmdb::Kind, watchlist, Movies};
 
-const MAX_NOTE: usize = 1000;
+/// Reicht auch für lange Kritiken aus Letterboxd.
+pub const MAX_NOTE: usize = 5000;
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -61,7 +62,7 @@ impl Viewing {
     async fn check(&mut self, kit: &Kit) -> AppResult<()> {
         self.note = self.note.take().map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
         if self.note.as_ref().is_some_and(|n| n.chars().count() > MAX_NOTE) {
-            return Err(AppError::bad("Die Notiz hat höchstens 1000 Zeichen."));
+            return Err(AppError::bad("Die Notiz hat höchstens 5000 Zeichen."));
         }
         if self.season.is_some_and(|s| s < 1) {
             return Err(AppError::bad("Diese Staffel gibt es nicht."));
@@ -243,7 +244,7 @@ mod tests {
         }
         let unknown = Some(json!({ "kind": "film", "tmdb_id": 5, "watched_on": "2026-01-02" }));
         assert_eq!(call(&app, "alice", "POST", "/api/diary", unknown).await.0, 404);
-        for extra in [json!({ "season": 1 }), json!({ "kind": "serie", "tmdb_id": 1396, "season": 0 }), json!({ "note": "x".repeat(1001) })] {
+        for extra in [json!({ "season": 1 }), json!({ "kind": "serie", "tmdb_id": 1396, "season": 0 }), json!({ "note": "x".repeat(super::MAX_NOTE + 1) })] {
             let mut body = heat("2026-01-02", None).unwrap();
             body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             assert_eq!(call(&app, "alice", "POST", "/api/diary", Some(body)).await.0, 400, "{extra}");
