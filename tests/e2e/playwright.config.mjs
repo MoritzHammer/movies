@@ -14,6 +14,6 @@ export default defineConfig({
     command: `node fake-tmdb.mjs ${TMDB_PORT}`, url: `http://127.0.0.1:${TMDB_PORT}/`, reuseExistingServer: false,
   }, {
     command: 'cargo run', cwd: '../..', url: `http://127.0.0.1:${PORT}/health`, timeout: 600_000, reuseExistingServer: false,
-    env: { AUTH_MODE: 'none', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_IMAGE_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', BIND_ADDR: `127.0.0.1:${PORT}`, DATA_DIR: process.env.TEST_DATA_DIR || mkdtempSync(join(tmpdir(), 'movies-')) },
+    env: { AUTH_MODE: 'none', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_IMAGE_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', JELLYSEERR_URL: 'https://anfragen.example', BIND_ADDR: `127.0.0.1:${PORT}`, DATA_DIR: process.env.TEST_DATA_DIR || mkdtempSync(join(tmpdir(), 'movies-')) },
   }],
 });

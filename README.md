@@ -10,4 +10,6 @@ Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` ei
 
 Unter „Mehr“ lassen sich Bewertungen von IMDb (CSV) und Letterboxd (ZIP) importieren und alle Daten als CSV sichern.
 
+Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf. Fällt TMDB aus, bleiben Tagebuch und Watchlist lesbar.

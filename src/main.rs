@@ -1,6 +1,7 @@
 mod diary;
 mod export;
 mod import;
+mod jellyseerr;
 mod posters;
 mod search;
 #[cfg(test)]
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use bauhaus_kit::{app, serve, server::init_logging, Kit, KitConfig};
 use sqlx::migrate::Migrator;
 
+use jellyseerr::Jellyseerr;
 use tmdb::Tmdb;
 
 #[derive(rust_embed::RustEmbed)]
@@ -27,11 +29,12 @@ pub struct Movies {
     pub kit: Kit,
     pub tmdb: Arc<Tmdb>,
     pub imports: import::Imports,
+    pub jellyseerr: Option<Jellyseerr>,
 }
 
-async fn build(mut config: KitConfig, tmdb: Tmdb) -> anyhow::Result<(Movies, axum::Router)> {
+async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>) -> anyhow::Result<(Movies, axum::Router)> {
     config.img_sources.push(tmdb::IMAGE_HOST);
-    let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb), imports: import::Imports::default() };
+    let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb), imports: import::Imports::default(), jellyseerr };
     let api = diary::routes(movies.clone())
         .merge(export::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
@@ -46,7 +49,7 @@ async fn build(mut config: KitConfig, tmdb: Tmdb) -> anyhow::Result<(Movies, axu
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     init_logging();
-    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?).await?;
+    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env()).await?;
     tokio::spawn(titles::refresh_daily(movies.clone()));
     serve(&movies.kit, router).await
 }

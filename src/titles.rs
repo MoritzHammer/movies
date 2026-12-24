@@ -31,6 +31,8 @@ struct Details {
     #[serde(flatten)]
     title: Title,
     watchlist_id: Option<i64>,
+    /// Seite des Titels bei Jellyseerr, wenn es eingerichtet ist.
+    jellyseerr: Option<String>,
     viewings: Vec<Entry>,
 }
 
@@ -40,6 +42,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
     Ok(Json(Details {
         title,
         watchlist_id: watchlist::active_id(&app, &user, kind, tmdb_id).await?,
+        jellyseerr: app.jellyseerr.as_ref().map(|j| j.link(kind, tmdb_id)),
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
 }
@@ -223,6 +226,7 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!((&page["title"], &page["seasons"], &page["tmdb_rating"], &page["tmdb_votes"]), (&json!("Breaking Bad"), &json!(5), &json!(8.9), &json!(15000)));
         assert_eq!(page["runtime"], 47);
+        assert_eq!(page["jellyseerr"], "https://anfragen.example/tv/1396");
         assert_eq!(page["watchlist_id"], Value::Null);
         assert_eq!(page["viewings"].as_array().unwrap().len(), 2);
         assert_eq!((&page["viewings"][1]["season"], &page["viewings"][1]["note"]), (&json!(2), &json!("mit Bob")));
