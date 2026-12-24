@@ -76,10 +76,11 @@ async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
     file("movies.csv", &head, cells, csv::Writer::from_writer(vec![]))
 }
 
-/// Nur Filme, und nur, was nicht von dort kam. Notizen bleiben hier, sie wären dort öffentlich.
+/// Nur Filme, und nur, was dort noch nicht steht. Notizen bleiben hier, sie wären dort öffentlich.
 async fn letterboxd(State(app): State<Movies>, user: CurrentUser) -> AppResult<Response> {
     let rows: Vec<(i64, Option<String>, String, Option<i64>, Option<i64>, String, bool)> = sqlx::query_as(
         "SELECT t.tmdb_id, t.imdb_id, t.original_title, t.year, v.rating, v.watched_on, COALESCE(v.source LIKE 'letterboxd%', FALSE)
+            OR EXISTS (SELECT 1 FROM letterboxd_entries e WHERE e.viewing_id = v.id AND e.user_id = v.user_id)
          FROM viewings v JOIN titles t ON t.id = v.title_id
          WHERE v.user_id = ? AND v.deleted_at IS NULL AND t.kind = 'film' ORDER BY v.watched_on, v.id",
     )

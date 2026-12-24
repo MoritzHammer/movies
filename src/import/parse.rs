@@ -84,7 +84,7 @@ fn get<'a>(record: &'a Record, column: &str) -> &'a str {
 }
 
 /// Nur JJJJ-MM-TT, wie beide Dienste es schreiben.
-fn date(value: &str) -> Option<String> {
+pub fn date(value: &str) -> Option<String> {
     let parts: Vec<&str> = value.get(..10)?.split('-').collect();
     let [y, m, d] = parts[..] else { return None };
     let number = |s: &str, len: usize| if s.len() == len { s.parse::<u32>().ok() } else { None };

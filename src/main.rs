@@ -3,6 +3,7 @@ mod export;
 mod import;
 mod jellyfin;
 mod jellyseerr;
+mod letterboxd;
 mod news;
 mod posters;
 mod search;
@@ -19,6 +20,7 @@ use sqlx::migrate::Migrator;
 
 use jellyfin::Jellyfin;
 use jellyseerr::Jellyseerr;
+use letterboxd::Letterboxd;
 use tmdb::Tmdb;
 
 #[derive(rust_embed::RustEmbed)]
@@ -34,9 +36,10 @@ pub struct Movies {
     pub imports: import::Imports,
     pub jellyseerr: Option<Jellyseerr>,
     pub jellyfin: Option<Arc<Jellyfin>>,
+    pub letterboxd: Arc<Letterboxd>,
 }
 
-async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>, jellyfin: Option<Jellyfin>) -> anyhow::Result<(Movies, axum::Router)> {
+async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>, jellyfin: Option<Jellyfin>, letterboxd: Letterboxd) -> anyhow::Result<(Movies, axum::Router)> {
     config.img_sources.push(tmdb::IMAGE_HOST);
     let movies = Movies {
         kit: Kit::init(config, &MIGRATIONS).await?,
@@ -44,10 +47,12 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
         imports: import::Imports::default(),
         jellyseerr,
         jellyfin: jellyfin.map(Arc::new),
+        letterboxd: Arc::new(letterboxd),
     };
     let api = diary::routes(movies.clone())
         .merge(export::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
+        .merge(letterboxd::routes(movies.clone()))
         .merge(news::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
@@ -60,7 +65,8 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     init_logging();
-    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env(), Jellyfin::from_env()?).await?;
+    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env(), Jellyfin::from_env()?, Letterboxd::from_env()?).await?;
     tokio::spawn(titles::refresh_daily(movies.clone()));
+    tokio::spawn(letterboxd::sync_hourly(movies.clone()));
     serve(&movies.kit, router).await
 }
