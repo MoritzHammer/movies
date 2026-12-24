@@ -7,7 +7,8 @@ const PORT = process.env.TEST_PORT || '4190';
 const TMDB_PORT = process.env.TEST_TMDB_PORT || '4191';
 const JELLYFIN_PORT = process.env.TEST_JELLYFIN_PORT || '4192';
 const LETTERBOXD_PORT = process.env.TEST_LETTERBOXD_PORT || '4193';
-// Testet das echte Programm mit leerer Datenbank. Nachgebaut sind nur TMDB, Jellyfin und Letterboxd.
+const OMDB_PORT = process.env.TEST_OMDB_PORT || '4194';
+// Testet das echte Programm mit leerer Datenbank. Nachgebaut sind nur TMDB, Jellyfin, Letterboxd und OMDb.
 export default defineConfig({
   testDir: '.',
   workers: 1,
@@ -19,7 +20,9 @@ export default defineConfig({
   }, {
     command: `node fake-letterboxd.mjs ${LETTERBOXD_PORT}`, url: `http://127.0.0.1:${LETTERBOXD_PORT}/`, reuseExistingServer: false,
   }, {
+    command: `node fake-omdb.mjs ${OMDB_PORT}`, url: `http://127.0.0.1:${OMDB_PORT}/`, reuseExistingServer: false,
+  }, {
     command: 'cargo run', cwd: '../..', url: `http://127.0.0.1:${PORT}/health`, timeout: 600_000, reuseExistingServer: false,
-    env: { AUTH_MODE: 'none', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_IMAGE_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', JELLYSEERR_URL: 'https://anfragen.example', JELLYFIN_URL: `http://127.0.0.1:${JELLYFIN_PORT}`, JELLYFIN_API_KEY: 'test', JELLYFIN_CACHE_SECONDS: '0', LETTERBOXD_URL: `http://127.0.0.1:${LETTERBOXD_PORT}`, BIND_ADDR: `127.0.0.1:${PORT}`, DATA_DIR: process.env.TEST_DATA_DIR || mkdtempSync(join(tmpdir(), 'movies-')) },
+    env: { AUTH_MODE: 'none', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_IMAGE_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', JELLYSEERR_URL: 'https://anfragen.example', JELLYFIN_URL: `http://127.0.0.1:${JELLYFIN_PORT}`, JELLYFIN_API_KEY: 'test', JELLYFIN_CACHE_SECONDS: '0', LETTERBOXD_URL: `http://127.0.0.1:${LETTERBOXD_PORT}`, OMDB_API_URL: `http://127.0.0.1:${OMDB_PORT}`, OMDB_API_KEY: 'test', BIND_ADDR: `127.0.0.1:${PORT}`, DATA_DIR: process.env.TEST_DATA_DIR || mkdtempSync(join(tmpdir(), 'movies-')) },
   }],
 });

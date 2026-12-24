@@ -16,4 +16,6 @@ Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein
 
 Mit `JELLYFIN_URL` und `JELLYFIN_API_KEY` in der `.env` erscheint, was du in Jellyfin fertig geschaut hast, als Vorschlag über der Sammlung. Du gibst nur noch Sterne. Die App liest dort nur. Jeder sieht nur das Konto, das so heißt wie er selbst, Abweichungen stehen in `JELLYFIN_USERS`. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer.
 
+Mit `OMDB_API_KEY` in der `.env` stehen auf jeder Titelseite auch die Bewertungen von IMDb und Rotten Tomatoes. Den kostenlosen Schlüssel gibt es auf [omdbapi.com](https://www.omdbapi.com/apikey.aspx), er reicht für 1.000 Anfragen am Tag und nur für private Nutzung. Der Server fragt je Titel höchstens einmal täglich, erst beim Öffnen der Seite. Für Serien fehlt der Wert von Rotten Tomatoes oft.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

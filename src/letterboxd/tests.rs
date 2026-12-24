@@ -50,7 +50,7 @@ async fn app_with(name: &'static str, tmdb: String) -> (Feed, Movies, Router) {
     };
     let base = serve(Router::new().route("/{name}/rss/", get(answer)).with_state(feed.clone())).await;
     let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
-    let (movies, app) = crate::build(config(name), tmdb, None, None, Letterboxd::new(base).unwrap()).await.unwrap();
+    let (movies, app) = crate::build(config(name), tmdb, None, None, Letterboxd::new(base).unwrap(), None).await.unwrap();
     (feed, movies, app)
 }
 
