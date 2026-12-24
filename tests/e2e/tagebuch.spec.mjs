@@ -82,6 +82,31 @@ test('Teilen: Bild mit Plakat und Sternen als Datei', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('heat.jpg');
 });
 
+test('Teilen: Die Notiz steht im Bild, sobald es eine gibt', async ({ page }) => {
+  await page.goto('/#/titel/film/949');
+  await row(page).click();
+  const inked = async () => {
+    await page.getByRole('button', { name: 'Teilen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Teilen' });
+    await expect(dialog.locator('[data-share]')).toBeEnabled();
+    const found = await page.locator('canvas').evaluate((c) => {
+      const { data } = c.getContext('2d').getImageData(80, 1130, 920, 150);
+      return data.some((v, i) => i % 4 === 0 && v < 60);
+    });
+    // Bei jeder Länge bleibt der Rand unten frei.
+    const free = await page.locator('canvas').evaluate((c) => new Set(c.getContext('2d').getImageData(0, 1300, 1080, 50).data).size);
+    expect(free).toBeLessThanOrEqual(4);
+    await dialog.getByRole('button', { name: 'Dialog schließen' }).click();
+    return found;
+  };
+  await page.getByLabel('Notiz').fill('Mit Anna im Kino. '.repeat(50));
+  expect(await inked()).toBe(true);
+  // Der zweite Tipp auf 4,5 Sterne entfernt die Bewertung. Ohne Sterne und Notiz ist der Bereich leer.
+  await page.getByLabel('Notiz').fill('');
+  await page.locator('[data-star="5"]').click();
+  expect(await inked()).toBe(false);
+});
+
 test('Teilen am Handy übergibt die Datei, auch ohne Plakat', async ({ page, request }) => {
   await log(request, { tmdb_id: 1 });
   await page.addInitScript(() => {

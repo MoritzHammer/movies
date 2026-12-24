@@ -23,6 +23,24 @@ const viewingRow = (v) => html`
     ${starsText(v.rating)}
   </button></li>`;
 
+/** Neuester Eintrag mit Sternen, sonst der neueste überhaupt. season null heißt ganze Serie. */
+const latest = (viewings, season) => {
+  const own = viewings.filter((v) => v.season === season);
+  return own.find((v) => v.rating) ?? own[0];
+};
+
+/** Bewertung der ganzen Serie und jeder Staffel. Antippen bewertet oder ändert. */
+const ratingRows = ({ viewings, seasons }) => {
+  const last = Math.max(seasons ?? 0, ...viewings.map((v) => v.season ?? 0));
+  return [null, ...Array.from({ length: last }, (_, i) => i + 1)].map((season) => {
+    const entry = latest(viewings, season);
+    return html`<li><button type="button" class="list-row" data-rate="${season ?? 0}">
+      <span class="grow film-main"><span class="list-row-title">${season ? `Staffel ${season}` : 'Ganze Serie'}</span>${entry ? html`<span class="meta-label">Gesehen am ${date(entry.watched_on)}</span>` : ''}</span>
+      ${entry?.rating ? starsText(entry.rating) : html`<span class="meta-label">Bewerten</span>`}
+    </button></li>`;
+  });
+};
+
 export async function titleView({ root, params, signal }) {
   const load = async () => {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
@@ -40,6 +58,7 @@ export async function titleView({ root, params, signal }) {
             <button type="button" class="btn" data-watchlist>${listed ? 'Von der Watchlist nehmen' : 'Auf die Watchlist'}</button>
             <button type="button" class="btn" data-posters>Plakat wählen</button>
           </div>
+          ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Bewertung</h2><ul class="list">${ratingRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}
           </section>
@@ -61,6 +80,13 @@ export async function titleView({ root, params, signal }) {
       await load();
       $('[data-watchlist]', root)?.focus({ preventScroll: true });
     });
+    for (const btn of root.querySelectorAll('[data-rate]')) {
+      const season = Number(btn.dataset.rate) || null;
+      btn.addEventListener('click', () => openViewing({
+        film: latest(viewings, season) ?? { ...film, id: null, season },
+        onChanged: async () => { await load(); $(`[data-rate="${season ?? 0}"]`, root)?.focus({ preventScroll: true }); },
+      }));
+    }
     for (const btn of root.querySelectorAll('[data-id]')) {
       const entry = viewings.find((v) => v.id === Number(btn.dataset.id));
       btn.addEventListener('click', () => openViewing({
