@@ -4,7 +4,7 @@ services:
     image: ghcr.io/moritzhammer/movies:${APP_VERSION:?APP_VERSION in .env setzen}
     container_name: movies
     restart: unless-stopped
-    ports: ["${BIND_IP:-127.0.0.1}:${PORT:-8090}:8080"]
+    ports: ["${BIND_IP:-127.0.0.1}:${PORT:-8100}:8080"]
     environment:
       TZ: Europe/Berlin
       AUTH_MODE: authelia
