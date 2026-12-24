@@ -227,3 +227,12 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
 });
 
 designTests(test, expect, ['#/', '#/?status=watchlist', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/gibt-es-nicht'], { prepare: fakePosters });
+
+test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Seite liefert', async ({ page }) => {
+  const plain = [];
+  page.on('request', (r) => { if (/\.(js|css)$/.test(new URL(r.url()).pathname) && !/\?v=[0-9a-f]{16}$/.test(r.url())) plain.push(r.url()); });
+  await page.goto('/');
+  await expect(page.locator('#main h1')).toHaveCount(1);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  expect(plain).toEqual([]);
+});

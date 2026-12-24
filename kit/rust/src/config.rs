@@ -21,6 +21,8 @@ pub struct KitConfig {
     pub default_user: String,
     /// Weitere erlaubte Bildquellen für die CSP, z. B. `https://image.example.org`.
     pub img_sources: Vec<&'static str>,
+    /// Für Bestandsapps: Die Tabelle `users` legt eine Migration der App an, das Kit legt sie dann nicht vorher an.
+    pub own_users_table: bool,
 }
 
 /// Umgebungsvariable ohne Leerraum; leer zählt als nicht gesetzt.
@@ -64,6 +66,7 @@ impl KitConfig {
             trusted_proxies,
             default_user: var("DEFAULT_USER").unwrap_or_else(|| "local".into()),
             img_sources: Vec::new(),
+            own_users_table: false,
         })
     }
 

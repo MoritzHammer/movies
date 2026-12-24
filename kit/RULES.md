@@ -43,7 +43,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 | Problem dort | Regel hier | Umgesetzt in |
 | --- | --- | --- |
 | Späte Antworten überschrieben die neue Ansicht | Ansichten schreiben nur in ihr `root` und geben `signal` an `api.get` weiter | `router.js` |
-| Nach Updates liefen alte und neue Skripte gemischt | Version und Dateiliste kommen aus dem Inhalt der Dateien | `assets.rs`, `sw-core.js` |
+| Nach Updates liefen alte und neue Skripte gemischt | Version und Dateiliste kommen aus dem Inhalt der Dateien. Der Server hängt die Version an jede Adresse von `.js` und `.css`, auch in `import`. Adressen deshalb ausgeschrieben in Anführungszeichen, nicht zusammengesetzt | `assets.rs`, `sw-core.js` |
 | Geschützte Daten lagen im Offline-Speicher | Nur Pfade in `apiCache`, geleert bei 401, 403 und Nutzerwechsel | `sw-core.js` |
 | Zugriff auf fremde Daten | `/api` liegt immer hinter der Anmeldung, jede Abfrage filtert nach `user.id`, jeder Bereich hat den Test mit zwei Nutzern | `auth.rs`, `testing.rs` |
 | HTTP 500 bei gleichzeitigem Schreiben | Schreibtransaktionen nur mit `begin_write`. **Geprüft.** | `db.rs` |

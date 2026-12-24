@@ -20,6 +20,7 @@ pub fn config(app: &'static str) -> KitConfig {
         trusted_proxies: vec!["127.0.0.1/32".parse().expect("Netz")],
         default_user: "local".into(),
         img_sources: vec![],
+        own_users_table: false,
     }
 }
 
