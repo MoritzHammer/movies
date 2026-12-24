@@ -12,18 +12,19 @@ import { titleView } from './title.js';
 
 initShell();
 const router = startRouter({
+  // Ohne title an den Seiten steht im Browser-Tab immer nur „Movies“, so will es Moritz.
   appName: 'Movies',
   routes: [
-    { path: '/', tab: 'sammlung', title: 'Sammlung', view: collectionView },
-    { path: '/tagebuch', tab: 'tagebuch', title: 'Tagebuch', view: diaryView },
+    { path: '/', tab: 'sammlung', view: collectionView },
+    { path: '/tagebuch', tab: 'tagebuch', view: diaryView },
     // Alte Lesezeichen aus 0.1.0.
-    { path: '/watchlist', tab: 'sammlung', title: 'Watchlist', view: () => location.replace('#/?status=watchlist') },
-    { path: '/suche', tab: 'suche', title: 'Suche', view: searchView },
-    { path: '/titel/:kind/:id', title: 'Titel', view: titleView },
-    { path: '/neu', tab: 'sammlung', title: 'Neu für dich', view: newsView },
-    { path: '/statistik', tab: 'mehr', title: 'Statistik', view: statsView },
-    { path: '/import', tab: 'mehr', title: 'Import und Export', view: importView },
-    { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView },
+    { path: '/watchlist', tab: 'sammlung', view: () => location.replace('#/?status=watchlist') },
+    { path: '/suche', tab: 'suche', view: searchView },
+    { path: '/titel/:kind/:id', view: titleView },
+    { path: '/neu', tab: 'sammlung', view: newsView },
+    { path: '/statistik', tab: 'mehr', view: statsView },
+    { path: '/import', tab: 'mehr', view: importView },
+    { path: '/mehr', tab: 'mehr', view: moreView },
   ],
 });
 

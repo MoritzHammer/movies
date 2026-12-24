@@ -185,7 +185,7 @@ test.describe('Ohne Service Worker', () => {
 
   test('Eingetragenes bleibt in der Sammlung, Fehler beim Bewerten werden gemeldet', async ({ page }) => {
     await page.goto('/');
-    await (await pick(page, 'heat')).getByRole('button', { name: 'Speichern' }).click();
+    await (await pick(page, 'heat')).getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(card(page, 'Heat')).toBeVisible();
     await card(page, 'Heat').click();
     await page.route('**/api/diary/*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
@@ -193,4 +193,13 @@ test.describe('Ohne Service Worker', () => {
     await expect(page.locator('.toast--error')).toContainText('Kaputt.');
     await expect.poll(() => stars(page.locator('[data-mine]'))).toBe(0);
   });
+});
+
+test('Im Browser-Tab steht auf jeder Seite nur „Movies“', async ({ page, request }) => {
+  await log(request, { tmdb_id: 949 });
+  for (const path of ['', 'tagebuch', 'watchlist', 'suche', 'neu', 'statistik', 'import', 'mehr', 'titel/film/949']) {
+    await page.goto(`/#/${path}`);
+    await expect(page.locator('#main h1')).toHaveCount(1);
+    await expect(page).toHaveTitle('Movies');
+  }
 });

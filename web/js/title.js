@@ -4,6 +4,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
 import { filmInfo, openViewing, poster } from './film.js';
+import { openLetterboxd } from './log-letterboxd.js';
 import { openPosters } from './posters.js';
 import { mountProviders } from './providers.js';
 import { openShare } from './share.js';
@@ -55,7 +56,6 @@ export async function titleView({ root, params, signal, onLeave }) {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
     const film = await api.get(`/api/titles/${params.kind}/${params.id}`, { signal })
       .catch((err) => { if (signal.aborted || ![0, 503].includes(err.status)) throw err; return fromDiary(params, signal, err); });
-    document.title = `${film.title} · Movies`;
     const { viewings } = film;
     const entry = viewings.find((v) => v.season === null);
     const shared = latest(viewings) ?? viewings[0];
@@ -80,6 +80,7 @@ export async function titleView({ root, params, signal, onLeave }) {
           ${film.trailer ? html`<a class="btn" href="https://www.youtube.com/watch?v=${film.trailer}" target="_blank" rel="noopener">Trailer</a>` : ''}
           ${shared ? html`<button type="button" class="btn" data-share>Teilen</button>` : ''}
           <button type="button" class="btn" data-posters>Plakat wählen</button>
+          ${film.kind === 'film' && entry ? html`<button type="button" class="btn" data-letterboxd>In Letterboxd eintragen</button>` : ''}
         </div>
       </div>
       <div class="title-more">
@@ -96,6 +97,7 @@ export async function titleView({ root, params, signal, onLeave }) {
     mountStatus($('[data-mine]', root), { film, refresh: load });
     mountProviders($('[data-providers]', root), film, signal);
     $('[data-posters]', root).addEventListener('click', () => openPosters({ film, onChanged: load }));
+    $('[data-letterboxd]', root)?.addEventListener('click', () => openLetterboxd(film, entry));
     $('[data-share]', root)?.addEventListener('click', () => openShare({ ...film, ...shared }));
 
     const note = $('#title-note', root);

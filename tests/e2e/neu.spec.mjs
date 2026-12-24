@@ -29,7 +29,7 @@ test('Jellyfin: Vorschlag bewerten, Rückgängig und ausblenden', async ({ page,
   await expect(dialog.getByLabel('Gesehen am')).toHaveValue('2026-02-02');
   await expect(dialog.getByLabel('Was hast du gesehen?')).toHaveValue('1');
   await dialog.locator('[data-star="5"]').click();
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(row(page)).toHaveCount(2);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(row(page)).toHaveCount(3);
@@ -50,7 +50,7 @@ test('Jellyfin: Vorschlag bewerten, Rückgängig und ausblenden', async ({ page,
   await expect(hint).toContainText('Am 1. April in Jellyfin');
   await hint.getByRole('button', { name: 'Bewerten' }).click();
   await page.getByRole('dialog').locator('[data-star="4"]').click();
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(card(page, 'Heat')).toContainText('4 ★');
   await expect(hint).toHaveCount(0);
 });
@@ -92,7 +92,7 @@ test('„Schaue ich“ von der Suche bis zur letzten Staffel', async ({ page }) 
     await page.getByRole('button', { name: 'Gesehen', exact: true }).click();
     const select = page.getByLabel('Was hast du gesehen?');
     await expect(select).toHaveValue(`${season}`);
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.locator('[data-id]')).toHaveCount(season);
   }
   await expect(watching(page)).toHaveAttribute('aria-pressed', 'false');

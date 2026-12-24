@@ -3,6 +3,7 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { mountStars } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
+import { openLetterboxd } from './log-letterboxd.js';
 import { openShare } from './share.js';
 
 /** size ist eine Breite von TMDB: w154 für Listen, w342 für Wand und Dialog, w500 für die Seite. text steht da, wenn das Bild fehlt. */
@@ -82,6 +83,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
           ${isNew && offerWatchlist && isShow ? html`<button type="button" class="btn" data-start>Schaue ich gerade</button>` : ''}
+          ${isNew && !isShow ? html`<button class="btn" data-letterboxd title="Hier speichern und gleich in Letterboxd eintragen">Speichern + Letterboxd</button>` : ''}
           <button class="btn btn--primary">Speichern</button>
         </div>
       </form>`,
@@ -111,7 +113,12 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
   $('form', modal.el).addEventListener('submit', (e) => {
     e.preventDefault();
     const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
-    run('saved', () => (isNew ? logViewing(film, body, onChanged) : api.put(`/api/diary/${film.id}`, body)));
+    const letterboxd = e.submitter?.matches('[data-letterboxd]');
+    run('saved', async () => {
+      if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
+      await logViewing(film, body, onChanged);
+      if (letterboxd) openLetterboxd(film, body);
+    });
   });
   $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, note: $('#note', modal.el).value.trim(), season: Number(season?.value) || null }));
   $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));

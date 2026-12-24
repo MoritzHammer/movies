@@ -15,6 +15,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/import/`: Datei lesen (`parse`), Titel zuordnen (`lookup`), Änderungen planen (`plan`). Vorschau und Übernahme nutzen denselben Plan. `viewings.source` ist leer bei allem, was von Hand kommt oder geändert wurde, das rührt kein Import an.
 - `web/js/stats.js`: Statistik, rechnet im Browser aus Tagebuch und Watchlist und geht deshalb offline.
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht. Startseite ist die Sammlung (`collection.js`): jeder Titel einmal, im Browser aus Tagebuch und Watchlist zusammengesetzt, damit sie offline geht.
+- `web/js/log-letterboxd.js`: „In Letterboxd eintragen“ für Filme. Auf iPhone und iPad ein Link in die App mit Titel, Tag und Sternen, sonst die Filmseite. Nie mit Notiz.
 - `web/js/status.js`: Sterne und Status eines Titels, einmal für seine Seite und fürs Plakat unter der Maus. Sterne gelten der neuesten Sichtung.
 - `migrations/`: nur ergänzen, nie ändern.
 
