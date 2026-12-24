@@ -16,14 +16,16 @@ export const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits:
 /** Durchschnitt bei TMDB, von 0 bis 10. Ohne Stimmen gibt es keinen. */
 export const tmdbRating = (film) => (film.tmdb_votes > 0 ? `TMDB ${decimal(film.tmdb_rating)}` : '');
 
-/** Staffel oder „Serie“, Jahr, abweichender Originaltitel, Laufzeit und Bewertung bei TMDB. */
-export const filmInfo = (film) => [
+/** Staffel oder „Serie“, Jahr, abweichender Originaltitel und Laufzeit. */
+export const filmFacts = (film) => [
   film.season ? `Staffel ${film.season}` : film.kind === 'serie' && 'Serie',
   film.year,
   film.original_title !== film.title && film.original_title,
   film.runtime && `${film.runtime} Min.${film.kind === 'serie' ? ' je Folge' : ''}`,
-  tmdbRating(film),
 ].filter(Boolean).join(' · ');
+
+/** Dasselbe mit der Bewertung bei TMDB. */
+export const filmInfo = (film) => [filmFacts(film), tmdbRating(film)].filter(Boolean).join(' · ');
 
 export const filmLink = (film) => `#/titel/${film.kind}/${film.tmdb_id}`;
 

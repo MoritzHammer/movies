@@ -162,6 +162,10 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
     .bind(MAX_AGE)
     .execute(&app.kit.db)
     .await?;
+    sqlx::query("DELETE FROM outside_ratings WHERE fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1) AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.imdb_id = outside_ratings.imdb_id)")
+        .bind(MAX_AGE)
+        .execute(&app.kit.db)
+        .await?;
     Ok(())
 }
 

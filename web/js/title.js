@@ -3,10 +3,11 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
-import { filmInfo, openViewing, poster } from './film.js';
+import { filmFacts, openViewing, poster } from './film.js';
 import { openLetterboxd } from './log-letterboxd.js';
 import { openPosters } from './posters.js';
 import { mountProviders } from './providers.js';
+import { loadRatings, ratingsLine } from './ratings.js';
 import { openShare } from './share.js';
 import { latest, mountStatus, nextSeason, saveEntry } from './status.js';
 
@@ -51,6 +52,7 @@ function keepFocus(root) {
 
 export async function titleView({ root, params, signal, onLeave }) {
   let saveNote = async () => {};
+  let outside;
 
   const load = async () => {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
@@ -67,7 +69,8 @@ export async function titleView({ root, params, signal, onLeave }) {
           <div class="title-poster">${poster(film, 'w500')}</div>
           <div class="hero-info">
             <h1 class="serif-heading">${film.title}</h1>
-            <p class="hero-meta">${filmInfo(film)}</p>
+            <p class="hero-meta">${filmFacts(film)}</p>
+            <div class="hero-meta hero-ratings" data-ratings>${ratingsLine(film)}</div>
             ${film.genres ? html`<p class="hero-meta">${film.genres}</p>` : ''}
             ${film.overview ? html`<p class="hero-text only-desktop">${film.overview}</p>` : ''}
           </div>
@@ -95,6 +98,10 @@ export async function titleView({ root, params, signal, onLeave }) {
     // Ohne Szenenbild bleibt der dunkle Grund stehen.
     $('.hero-image', root)?.addEventListener('error', (e) => e.target.remove());
     mountStatus($('[data-mine]', root), { film, refresh: load });
+    // Nur einmal je Besuch, auch wenn die Seite nach jeder Änderung neu gezeichnet wird.
+    const ratingsEl = $('[data-ratings]', root);
+    outside ??= loadRatings(film, signal);
+    outside.then((found) => render(ratingsEl, ratingsLine(film, found)));
     mountProviders($('[data-providers]', root), film, signal);
     $('[data-posters]', root).addEventListener('click', () => openPosters({ film, onChanged: load }));
     $('[data-letterboxd]', root)?.addEventListener('click', () => openLetterboxd(film, entry));
