@@ -2,6 +2,7 @@ import { $ } from '/kit/js/dom.js';
 import { startRouter } from '/kit/js/router.js';
 import { initShell } from '/kit/js/shell.js';
 import { diaryView } from './diary.js';
+import { importView } from './import.js';
 import { moreView } from './more.js';
 import { openAddFilm, searchView } from './search.js';
 import { titleView } from './title.js';
@@ -15,6 +16,7 @@ const router = startRouter({
     { path: '/watchlist', tab: 'watchlist', title: 'Watchlist', view: watchlistView },
     { path: '/suche', tab: 'suche', title: 'Suche', view: searchView },
     { path: '/titel/:kind/:id', title: 'Titel', view: titleView },
+    { path: '/import', tab: 'mehr', title: 'Import und Export', view: importView },
     { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView },
   ],
 });

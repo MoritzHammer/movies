@@ -21,6 +21,7 @@ const FILMS = [
   show(70523, 'Dark', '2017-12-01', 3),
   ...Array.from({ length: 25 }, (_, i) => film(1000 + i, `Serienfilm ${i + 1}`, `Serienfilm ${i + 1}`, `${1990 + i}-01-01`)),
 ];
+const IMDB = { 949: 'tt0113277', 603: 'tt0133093', 78: 'tt0083658', 1396: 'tt0903747' };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGMQ8d0MRAwoFABARwZ5jbb2EQAAAABJRU5ErkJggg==', 'base64');
 const PER_PAGE = 20;
 
@@ -41,8 +42,16 @@ createServer((req, res) => {
     const all = FILMS.filter((f) => `${f.title ?? f.name} ${f.original_title ?? ''}`.toLowerCase().includes(q)).map(({ kind, number_of_seasons, ...f }) => ({ ...f, media_type: kind }));
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE), total_results: all.length });
   }
+  if (pathname === '/search/movie') {
+    const q = searchParams.get('query').toLowerCase();
+    return send(200, { page: 1, total_pages: 1, results: FILMS.filter((f) => f.kind === 'movie' && f.original_title.toLowerCase().includes(q)) });
+  }
+  if (pathname.startsWith('/find/')) {
+    const hit = FILMS.find((f) => pathname === `/find/${IMDB[f.id]}`);
+    return send(200, { movie_results: hit?.kind === 'movie' ? [hit] : [], tv_results: hit?.kind === 'tv' ? [hit] : [] });
+  }
   const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
   if (images) return send(200, { posters: images.poster_path ? ['', '-2', '-3'].map((n) => ({ file_path: `/${images.id}${n}.jpg` })) : [] });
   const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
-  return found ? send(200, found) : send(404, { status_code: 34, success: false });
+  return found ? send(200, { ...found, external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
 }).listen(Number(process.argv[2]), '127.0.0.1');

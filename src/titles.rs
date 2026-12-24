@@ -114,8 +114,24 @@ pub async fn refresh_daily(app: Movies) {
     }
 }
 
+/// Titel, die ein Import geholt und dann niemand übernommen hat.
+async fn forget_unused(app: &Movies) -> AppResult<()> {
+    sqlx::query(
+        "DELETE FROM titles WHERE fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
+            AND NOT EXISTS (SELECT 1 FROM viewings WHERE title_id = titles.id)
+            AND NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
+            AND NOT EXISTS (SELECT 1 FROM poster_choices WHERE title_id = titles.id)
+            AND NOT EXISTS (SELECT 1 FROM import_matches WHERE title_id = titles.id)",
+    )
+    .bind(MAX_AGE)
+    .execute(&app.kit.db)
+    .await?;
+    Ok(())
+}
+
 /// Holt alte Filmdaten neu. Was sich nicht holen lässt, bleibt stehen und ist morgen wieder dran.
 async fn refresh_old(app: &Movies) -> AppResult<u32> {
+    forget_unused(app).await?;
     let old: Vec<(Kind, i64)> = sqlx::query_as(
         "SELECT kind, tmdb_id FROM titles WHERE tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) ORDER BY fetched_at",
     )
@@ -158,6 +174,8 @@ mod tests {
         .execute(&app.kit.db)
         .await
         .unwrap();
+        sqlx::query("INSERT OR IGNORE INTO users (id, username) VALUES (1, 'alice')").execute(&app.kit.db).await.unwrap();
+        sqlx::query("INSERT INTO watchlist (user_id, title_id) SELECT 1, id FROM titles WHERE tmdb_id = ?").bind(tmdb_id).execute(&app.kit.db).await.unwrap();
     }
 
     async fn names(app: &Movies) -> Vec<String> {
@@ -171,6 +189,11 @@ mod tests {
         add_old(&app, 999_999).await; // gibt es bei TMDB nicht mehr
         assert_eq!(refresh_old(&app).await.unwrap(), 1);
         assert_eq!(names(&app).await, ["Heat", "Alter Name"]);
+
+        // Was niemand braucht, verschwindet nach einem Monat.
+        sqlx::query("DELETE FROM watchlist").execute(&app.kit.db).await.unwrap();
+        refresh_old(&app).await.unwrap();
+        assert_eq!(names(&app).await, ["Heat"]);
     }
 
     #[tokio::test]

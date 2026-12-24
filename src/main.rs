@@ -1,4 +1,6 @@
 mod diary;
+mod export;
+mod import;
 mod posters;
 mod search;
 #[cfg(test)]
@@ -24,12 +26,15 @@ static MIGRATIONS: Migrator = sqlx::migrate!();
 pub struct Movies {
     pub kit: Kit,
     pub tmdb: Arc<Tmdb>,
+    pub imports: import::Imports,
 }
 
 async fn build(mut config: KitConfig, tmdb: Tmdb) -> anyhow::Result<(Movies, axum::Router)> {
     config.img_sources.push(tmdb::IMAGE_HOST);
-    let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb) };
+    let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb), imports: import::Imports::default() };
     let api = diary::routes(movies.clone())
+        .merge(export::routes(movies.clone()))
+        .merge(import::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
