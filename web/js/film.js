@@ -5,9 +5,9 @@ import { mountStars } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
 import { openShare } from './share.js';
 
-/** size ist eine Breite von TMDB: w154 für Listen, w342 für den Dialog, w500 für die Seite. */
-export const poster = (film, size = 'w154') => html`
-  <span class="poster" aria-hidden="true"><span class="poster-empty">${[...film.title][0]}</span>${film.poster
+/** size ist eine Breite von TMDB: w154 für Listen, w342 für Wand und Dialog, w500 für die Seite. text steht da, wenn das Bild fehlt. */
+export const poster = (film, size = 'w154', text = [...film.title][0]) => html`
+  <span class="poster" aria-hidden="true"><span class="poster-empty">${text}</span>${film.poster
     ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
 
 export const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -26,7 +26,7 @@ export const filmInfo = (film) => [
 
 export const filmLink = (film) => `#/titel/${film.kind}/${film.tmdb_id}`;
 
-const today = () => {
+export const today = () => {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
@@ -44,6 +44,21 @@ export async function setStarted(film, started) {
 
 const seasonOptions = (count, selected) => html`<option value="">Ganze Serie</option>${Array.from({ length: Math.max(count ?? 0, selected ?? 0) }, (_, i) => html`
   <option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>Staffel ${i + 1}</option>`)}`;
+
+/** Trägt eine Sichtung ein. „Rückgängig“ stellt auch die Watchlist wieder her. */
+export async function logViewing(film, body, onChanged) {
+  const saved = await api.post('/api/diary', { ...body, kind: film.kind, tmdb_id: film.tmdb_id });
+  toast(`„${film.title}“ steht im Tagebuch.`, {
+    kind: 'ok',
+    actionLabel: 'Rückgängig',
+    onAction: async () => {
+      if (saved.watchlist_id) await api.post(`/api/watchlist/${saved.watchlist_id}/restore`);
+      await api.del(`/api/diary/${saved.id}`);
+      await onChanged('undone');
+    },
+  });
+  return saved;
+}
 
 /**
  * Neue Sichtung oder vorhandener Eintrag (film mit id). offerWatchlist zeigt zusätzlich „Auf die Watchlist“.
@@ -96,19 +111,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
   $('form', modal.el).addEventListener('submit', (e) => {
     e.preventDefault();
     const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
-    run('saved', async () => {
-      if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
-      const saved = await api.post('/api/diary', { ...body, kind: film.kind, tmdb_id: film.tmdb_id });
-      toast(`„${film.title}“ steht im Tagebuch.`, {
-        kind: 'ok',
-        actionLabel: 'Rückgängig',
-        onAction: async () => {
-          if (saved.watchlist_id) await api.post(`/api/watchlist/${saved.watchlist_id}/restore`);
-          await api.del(`/api/diary/${saved.id}`);
-          await onChanged('undone');
-        },
-      });
-    });
+    run('saved', () => (isNew ? logViewing(film, body, onChanged) : api.put(`/api/diary/${film.id}`, body)));
   });
   $('[data-share]', modal.el)?.addEventListener('click', () => openShare({ ...film, rating, note: $('#note', modal.el).value.trim(), season: Number(season?.value) || null }));
   $('[data-later]', modal.el)?.addEventListener('click', () => run('watchlist', () => addToWatchlist(film)));

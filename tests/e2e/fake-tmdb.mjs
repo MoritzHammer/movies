@@ -28,6 +28,11 @@ const OFFERS = { link: 'https://www.themoviedb.org/movie/949/watch?locale=DE', f
 // Breaking Bad hat fünf alte Staffeln. Bei Dark ist die dritte erst 2026 erschienen, mit zwei Folgen je Staffel.
 const DAYS = { 1396: ['2008-01-20', '2009-03-08', '2010-03-21', '2011-07-17', '2012-07-15'], 70523: ['2017-12-01', '2019-06-21', '2026-02-01'] };
 const seasons = (id) => (DAYS[id] ? { seasons: DAYS[id].map((air_date, i) => ({ season_number: i + 1, air_date, episode_count: 2 })), next_episode_to_air: null } : {});
+const about = (id, overview, genres) => ({ [id]: { backdrop_path: `/${id}-szene.jpg`, overview, genres: genres.map((name) => ({ name })), videos: { results: [{ key: `trailer-${id}`, site: 'YouTube', type: 'Trailer', iso_639_1: 'de', official: true }] } } });
+const ABOUT = {
+  ...about(949, 'Ein Kommissar jagt in Los Angeles einen Dieb, der ihm ähnlicher ist, als beiden lieb ist.', ['Krimi', 'Drama']),
+  ...about(1396, 'Ein Chemielehrer erfährt, dass er schwer krank ist, und steigt mit einem früheren Schüler ins Drogengeschäft ein.', ['Drama', 'Krimi']),
+};
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGMQ8d0MRAwoFABARwZ5jbb2EQAAAABJRU5ErkJggg==', 'base64');
 const PER_PAGE = 20;
 
@@ -64,5 +69,5 @@ createServer((req, res) => {
   const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
   if (images) return send(200, { posters: images.poster_path ? ['', '-2', '-3'].map((n) => ({ file_path: `/${images.id}${n}.jpg` })) : [] });
   const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
-  return found ? send(200, { ...found, ...RUNTIME[found.id], ...seasons(found.id), external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
+  return found ? send(200, { ...found, ...ABOUT[found.id], ...RUNTIME[found.id], ...seasons(found.id), external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
 }).listen(Number(process.argv[2]), '127.0.0.1');

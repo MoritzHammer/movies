@@ -12,6 +12,6 @@ Unter „Mehr“ lassen sich Bewertungen von IMDb (CSV) und Letterboxd (ZIP) imp
 
 Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
 
-Mit `JELLYFIN_URL` und `JELLYFIN_API_KEY` in der `.env` erscheint, was du in Jellyfin fertig geschaut hast, als Vorschlag im Tagebuch. Du gibst nur noch Sterne. Die App liest dort nur. Jeder sieht nur das Konto, das so heißt wie er selbst, Abweichungen stehen in `JELLYFIN_USERS`. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer.
+Mit `JELLYFIN_URL` und `JELLYFIN_API_KEY` in der `.env` erscheint, was du in Jellyfin fertig geschaut hast, als Vorschlag über der Sammlung. Du gibst nur noch Sterne. Die App liest dort nur. Jeder sieht nur das Konto, das so heißt wie er selbst, Abweichungen stehen in `JELLYFIN_USERS`. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer.
 
-Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Tagebuch und Watchlist lesbar.
+Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

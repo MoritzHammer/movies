@@ -33,6 +33,7 @@ pub struct Entry {
     tmdb_rating: Option<f64>,
     tmdb_votes: Option<i64>,
     seasons: Option<i64>,
+    runtime: Option<i64>,
     season: Option<i64>,
     watched_on: String,
     rating: Option<i64>,
@@ -90,7 +91,7 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
 /// Eigene Einträge, neueste zuerst, auf Wunsch nur zu einem Titel.
 pub async fn entries(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>) -> AppResult<Vec<Entry>> {
     let rows = sqlx::query_as(
-        "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster, t.tmdb_rating, t.tmdb_votes, t.seasons,
+        "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster, t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime,
             v.season, v.watched_on, v.rating, v.note
          FROM viewings v JOIN titles t ON t.id = v.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = v.user_id
@@ -209,7 +210,7 @@ mod tests {
         assert_eq!(
             list,
             json!([{ "id": entry["id"], "kind": "film", "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg",
-                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null }])
+                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": 170, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null }])
         );
     }
 

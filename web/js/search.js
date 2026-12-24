@@ -83,6 +83,8 @@ export function searchView({ root, query, onLeave }) {
     onQuery: (q) => history.replaceState(null, '', q ? `#/suche?${new URLSearchParams({ q })}` : '#/suche'),
     onPick: (film) => { location.hash = filmLink(film); },
   }));
+  // Am Rechner kommt man über das Suchfeld in der Kopfzeile und tippt gleich weiter.
+  if (matchMedia('(min-width: 961px) and (pointer: fine)').matches) $('[data-query]', root).focus();
 }
 
 /** „+ Film“: suchen, antippen, eintragen oder vormerken. Abbrechen beim Eintragen führt zurück zu den Treffern. */

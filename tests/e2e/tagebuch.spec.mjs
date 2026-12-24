@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test('Filter wirken zusammen und bleiben beim Zurückgehen', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await expect(row(page)).toHaveCount(3);
   const filter = async (choices) => {
     await page.getByRole('button', { name: /^Filter/ }).click();
@@ -37,7 +37,7 @@ test('Filter wirken zusammen und bleiben beim Zurückgehen', async ({ page }) =>
 
 test('Plakatansicht bleibt nach dem Neuladen und hält die Designregeln ein', async ({ page, request }) => {
   for (const tmdb_id of [1, 19, 78, 129, 348, 582, 832]) await log(request, { tmdb_id });
-  await page.goto('/');
+  await page.goto('/#/tagebuch');
   await page.getByRole('button', { name: 'Plakate' }).click();
   await page.reload();
   await expect(page.locator('.poster-card')).toHaveCount(10);
@@ -57,11 +57,11 @@ test('Anderes Plakat wählen und zurücknehmen', async ({ page }) => {
   expect(await designProblems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Plakat 3', exact: true }).click();
   await expect(shown).toHaveAttribute('src', /\/949-3\.jpg$/);
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await expect(row(page).first().locator('img')).toHaveAttribute('src', /\/949-3\.jpg$/);
   await page.goto('/#/titel/film/949');
   await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await expect(row(page).first().locator('img')).toHaveAttribute('src', /\/949\.jpg$/);
 });
 
@@ -72,7 +72,7 @@ test('Teilen: Bild mit Plakat und Sternen als Datei', async ({ page }) => {
   await page.addInitScript(() => { navigator.canShare = () => false; });
   await page.goto('/#/titel/film/949');
   await row(page).click();
-  await page.getByRole('button', { name: 'Teilen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Teilen' }).click();
   const save = page.getByRole('button', { name: 'Bild speichern' });
   await expect(save).toBeEnabled();
   expect(await pixel(page, 540, 500)).toEqual([20, 77, 179]); // das blaue Plakat
@@ -86,7 +86,7 @@ test('Teilen: Die Notiz steht im Bild, sobald es eine gibt', async ({ page }) =>
   await page.goto('/#/titel/film/949');
   await row(page).click();
   const inked = async () => {
-    await page.getByRole('button', { name: 'Teilen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Teilen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Teilen' });
     await expect(dialog.locator('[data-share]')).toBeEnabled();
     const found = await page.locator('canvas').evaluate((c) => {
@@ -99,11 +99,11 @@ test('Teilen: Die Notiz steht im Bild, sobald es eine gibt', async ({ page }) =>
     await dialog.getByRole('button', { name: 'Dialog schließen' }).click();
     return found;
   };
-  await page.getByLabel('Notiz').fill('Mit Anna im Kino. '.repeat(50));
+  await page.getByRole('dialog').getByLabel('Notiz').fill('Mit Anna im Kino. '.repeat(50));
   expect(await inked()).toBe(true);
   // Der zweite Tipp auf 4,5 Sterne entfernt die Bewertung. Ohne Sterne und Notiz ist der Bereich leer.
-  await page.getByLabel('Notiz').fill('');
-  await page.locator('[data-star="5"]').click();
+  await page.getByRole('dialog').getByLabel('Notiz').fill('');
+  await page.getByRole('dialog').locator('[data-star="5"]').click();
   expect(await inked()).toBe(false);
 });
 
@@ -117,7 +117,7 @@ test('Teilen am Handy übergibt die Datei, auch ohne Plakat', async ({ page, req
   await page.goto('/#/titel/film/1');
   await row(page).click();
   expect(await designProblems(page)).toEqual([]);
-  await page.getByRole('button', { name: 'Teilen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Teilen' }).click();
   const share = page.getByRole('dialog', { name: 'Teilen' }).getByRole('button', { name: 'Teilen' });
   await expect(share).toBeEnabled();
   expect(await designProblems(page)).toEqual([]);

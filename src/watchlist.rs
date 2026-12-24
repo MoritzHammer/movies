@@ -30,6 +30,8 @@ struct Item {
     started: bool,
     /// Die Staffel nach der letzten eingetragenen, solange es eine gibt.
     next_season: Option<i64>,
+    /// Tag, an dem der Titel dazukam oder angefangen wurde.
+    added_on: String,
 }
 
 #[derive(Deserialize)]
@@ -45,7 +47,8 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
         "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
             t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, w.started_at IS NOT NULL AS started,
             (SELECT MAX(v.season) + 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = w.user_id AND v.deleted_at IS NULL
-                HAVING MAX(v.season) < t.seasons) AS next_season
+                HAVING MAX(v.season) < t.seasons) AS next_season,
+            date(COALESCE(w.started_at, w.created_at)) AS added_on
          FROM watchlist w JOIN titles t ON t.id = w.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = w.user_id
          WHERE w.user_id = ? AND w.deleted_at IS NULL ORDER BY w.created_at DESC, w.id DESC",
