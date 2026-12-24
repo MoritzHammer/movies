@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use bauhaus_kit::{AppError, AppResult, CurrentUser};
+use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::Serialize;
 
 use crate::{
@@ -18,6 +18,8 @@ use crate::{
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
 const MAX_AGE: &str = "-1 month";
+/// Serien, die jemand schaut oder vorgemerkt hat, öfter: Neue Staffeln sollen bald auffallen.
+const MAX_AGE_SHOW: &str = "-7 days";
 /// So viele Fehler hintereinander heißen: TMDB ist weg, morgen weiter.
 const GIVE_UP_AFTER: u32 = 5;
 
@@ -31,6 +33,8 @@ struct Details {
     #[serde(flatten)]
     title: Title,
     watchlist_id: Option<i64>,
+    /// „Schaue ich gerade“
+    started: bool,
     /// Seite des Titels bei Jellyseerr, wenn es eingerichtet ist.
     jellyseerr: Option<String>,
     viewings: Vec<Entry>,
@@ -39,9 +43,11 @@ struct Details {
 async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
     let mut title = current(&app, kind, tmdb_id).await?;
     title.poster = posters::chosen(&app, &user, kind, tmdb_id).await?.or(title.poster);
+    let listed = watchlist::active(&app, &user, kind, tmdb_id).await?;
     Ok(Json(Details {
         title,
-        watchlist_id: watchlist::active_id(&app, &user, kind, tmdb_id).await?,
+        watchlist_id: listed.map(|(id, _)| id),
+        started: listed.is_some_and(|(_, started)| started),
         jellyseerr: app.jellyseerr.as_ref().map(|j| j.link(kind, tmdb_id)),
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
@@ -54,7 +60,7 @@ async fn providers(State(app): State<Movies>, _: CurrentUser, Path((kind, tmdb_i
 
 /// Angaben zum Titel. Gespeicherte, die älter als ein Tag sind, werden erneuert, etwa für neue Staffeln.
 /// Ist TMDB weg, gelten die gespeicherten. Nur Angesehenes wird nicht gespeichert.
-async fn current(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<Title> {
+pub async fn current(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<Title> {
     let known: Option<(bool,)> = sqlx::query_as("SELECT tmdb_votes IS NOT NULL AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day') FROM titles WHERE kind = ? AND tmdb_id = ?")
         .bind(kind)
         .bind(tmdb_id)
@@ -87,7 +93,8 @@ pub async fn title_id(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> 
 }
 
 async fn save(app: &Movies, title: Title) -> AppResult<i64> {
-    let id = sqlx::query_scalar(
+    let mut tx = begin_write(&app.kit.db).await?;
+    let id: i64 = sqlx::query_scalar(
         "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons, runtime)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = excluded.imdb_id, title = excluded.title,
@@ -107,8 +114,21 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     .bind(title.tmdb_votes)
     .bind(title.seasons)
     .bind(title.runtime)
-    .fetch_one(&app.kit.db)
+    .fetch_one(&mut *tx)
     .await?;
+    sqlx::query("DELETE FROM title_seasons WHERE title_id = ?").bind(id).execute(&mut *tx).await?;
+    for season in title.season_list {
+        // date() macht aus einem unlesbaren Datum ein leeres. Eine doppelte Staffel zählt einmal.
+        sqlx::query("INSERT OR REPLACE INTO title_seasons (title_id, season, air_date, episodes, complete) VALUES (?, ?, date(?), ?, ?)")
+            .bind(id)
+            .bind(season.number)
+            .bind(season.air_date)
+            .bind(season.episodes)
+            .bind(season.complete)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     Ok(id)
 }
 
@@ -143,9 +163,13 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
 async fn refresh_old(app: &Movies) -> AppResult<u32> {
     forget_unused(app).await?;
     let old: Vec<(Kind, i64)> = sqlx::query_as(
-        "SELECT kind, tmdb_id FROM titles WHERE tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) ORDER BY fetched_at",
+        "SELECT kind, tmdb_id FROM titles t WHERE tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
+            OR (kind = 'serie' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2)
+                AND (EXISTS (SELECT 1 FROM viewings WHERE title_id = t.id) OR EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id)))
+         ORDER BY fetched_at",
     )
     .bind(MAX_AGE)
+    .bind(MAX_AGE_SHOW)
     .fetch_all(&app.kit.db)
     .await?;
     let (mut done, mut failed) = (0, 0);

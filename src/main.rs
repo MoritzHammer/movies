@@ -1,7 +1,9 @@
 mod diary;
 mod export;
 mod import;
+mod jellyfin;
 mod jellyseerr;
+mod news;
 mod posters;
 mod search;
 #[cfg(test)]
@@ -15,6 +17,7 @@ use std::sync::Arc;
 use bauhaus_kit::{app, serve, server::init_logging, Kit, KitConfig};
 use sqlx::migrate::Migrator;
 
+use jellyfin::Jellyfin;
 use jellyseerr::Jellyseerr;
 use tmdb::Tmdb;
 
@@ -30,14 +33,22 @@ pub struct Movies {
     pub tmdb: Arc<Tmdb>,
     pub imports: import::Imports,
     pub jellyseerr: Option<Jellyseerr>,
+    pub jellyfin: Option<Arc<Jellyfin>>,
 }
 
-async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>) -> anyhow::Result<(Movies, axum::Router)> {
+async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>, jellyfin: Option<Jellyfin>) -> anyhow::Result<(Movies, axum::Router)> {
     config.img_sources.push(tmdb::IMAGE_HOST);
-    let movies = Movies { kit: Kit::init(config, &MIGRATIONS).await?, tmdb: Arc::new(tmdb), imports: import::Imports::default(), jellyseerr };
+    let movies = Movies {
+        kit: Kit::init(config, &MIGRATIONS).await?,
+        tmdb: Arc::new(tmdb),
+        imports: import::Imports::default(),
+        jellyseerr,
+        jellyfin: jellyfin.map(Arc::new),
+    };
     let api = diary::routes(movies.clone())
         .merge(export::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
+        .merge(news::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
@@ -49,7 +60,7 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     init_logging();
-    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env()).await?;
+    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env(), Jellyfin::from_env()?).await?;
     tokio::spawn(titles::refresh_daily(movies.clone()));
     serve(&movies.kit, router).await
 }

@@ -1,0 +1,73 @@
+// „Neu für dich“: in Jellyfin fertig Geschautes zum Bewerten und neue Staffeln.
+import { api } from '/kit/js/api.js';
+import { $, html, render } from '/kit/js/dom.js';
+import { toast } from '/kit/js/ui.js';
+import { filmInfo, filmLink, openViewing, poster } from './film.js';
+
+const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
+
+/** Zeile über dem Tagebuch. Ohne Neues oder ohne Antwort bleibt der Platz leer. */
+export function mountNewsHint(el, news) {
+  const parts = [
+    news?.seen.length && (news.seen.length === 1 ? '1 Vorschlag aus Jellyfin' : `${news.more ? 'Über ' : ''}${news.seen.length} Vorschläge aus Jellyfin`),
+    news?.seasons.length && (news.seasons.length === 1 ? `Neue Staffel: ${news.seasons[0].title}` : `Neue Staffeln bei ${news.seasons.length} Serien`),
+  ].filter(Boolean);
+  render(el, parts.length ? html`<a class="news-hint" href="#/neu"><strong>Neu für dich</strong><span>${parts.join(' · ')}</span></a>` : html``);
+}
+
+const seasonText = (s) => `${s.first_season === s.last_season ? `Staffel ${s.last_season}` : `Staffel ${s.first_season} bis ${s.last_season}`}, seit ${date(s.air_date)}`;
+
+const seenRow = (s, i) => html`
+  <li class="list-row">
+    <button type="button" class="grow film-link" data-log="${i}">${poster(s)}<span class="grow film-main"><span class="list-row-title">${s.title}</span>
+      <span class="meta-label">${filmInfo(s)}</span><span class="meta-label">Gesehen am ${date(s.watched_on)}</span></span></button>
+    <button type="button" class="icon-btn" data-hide-seen="${i}" aria-label="„${s.title}“ ausblenden" title="Ausblenden"><span aria-hidden="true">✕</span></button>
+  </li>`;
+
+const seasonRow = (s, i) => html`
+  <li class="list-row">
+    <a class="grow film-link" href="${filmLink(s)}">${poster(s)}<span class="grow film-main"><span class="list-row-title">${s.title}</span><span class="meta-label">${seasonText(s)}</span></span></a>
+    <button type="button" class="icon-btn" data-hide-season="${i}" aria-label="„${s.title}“ ausblenden" title="Ausblenden"><span aria-hidden="true">✕</span></button>
+  </li>`;
+
+export async function newsView({ root, signal }) {
+  const load = async () => {
+    if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
+    const { seasons, seen, more, jellyfin, problem } = await api.get('/api/news', { signal });
+    render(root, html`
+      <div class="page-head"><h1 class="section-title" tabindex="-1">Neu für dich</h1></div>
+      <div class="stack stack--loose">
+        ${problem ? html`<div class="alert-box" role="alert">${problem}</div>` : ''}
+        ${seen.length ? html`<section class="stack stack--tight">
+          <div class="row row--between"><h2 class="shelf-title">Aus Jellyfin</h2><button type="button" class="btn" data-hide-all>Alle ausblenden</button></div>
+          <p class="body-copy">Tippe auf einen Titel und gib Sterne.${more ? ' Danach rücken weitere nach.' : ''}</p>
+          <ul class="list">${seen.map(seenRow)}</ul></section>` : ''}
+        ${seasons.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Neue Staffeln</h2><ul class="list">${seasons.map(seasonRow)}</ul></section>` : ''}
+        ${!seen.length && !seasons.length && !problem ? html`<div class="state-box"><h2 class="panel-title">Nichts Neues</h2>
+          <p class="body-copy">Hier stehen neue Staffeln deiner Serien${jellyfin ? ' und was du in Jellyfin fertig geschaut hast' : ''}.</p></div>` : ''}
+      </div>`);
+
+    const reload = async () => { await load(); $('h1', root)?.focus({ preventScroll: true }); };
+    const hide = (btn, url, body) => btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const gone = await api.post(url, body);
+        toast('Ausgeblendet.', { actionLabel: 'Rückgängig', onAction: async () => { await api.post('/api/news/restore', gone); await load(); } });
+      } catch (err) {
+        toast(err.message, { kind: 'error' });
+      }
+      await reload();
+    });
+    for (const btn of root.querySelectorAll('[data-log]')) btn.addEventListener('click', () => openViewing({ film: seen[btn.dataset.log], onChanged: reload }));
+    for (const btn of root.querySelectorAll('[data-hide-seen]')) {
+      const { kind, tmdb_id, season, watched_on } = seen[btn.dataset.hideSeen];
+      hide(btn, '/api/news/dismiss', { source: 'jellyfin', kind, tmdb_id, season, watched_on });
+    }
+    for (const btn of root.querySelectorAll('[data-hide-season]')) {
+      const { kind, tmdb_id, last_season: season } = seasons[btn.dataset.hideSeason];
+      hide(btn, '/api/news/dismiss', { source: 'staffel', kind, tmdb_id, season });
+    }
+    if (seen.length) hide($('[data-hide-all]', root), '/api/news/dismiss-seen');
+  };
+  await load();
+}

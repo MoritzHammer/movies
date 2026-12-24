@@ -3,6 +3,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { openModal } from '/kit/js/ui.js';
 import { filmInfo, filmLink, poster } from './film.js';
+import { mountNewsHint } from './news.js';
 
 const VIEW_KEY = 'movies.ansicht';
 const format = (iso, options) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', options);
@@ -67,6 +68,8 @@ export async function diaryView({ root, query, signal }) {
   const all = await api.get('/api/diary', { signal });
   let active = Object.fromEntries(FILTERS.map(({ key }) => [key, query.get(key)]).filter(([, v]) => v));
 
+  let news = null;
+
   const draw = () => {
     const grid = localStorage.getItem(VIEW_KEY) === 'plakate';
     const count = Object.keys(active).length;
@@ -74,10 +77,11 @@ export async function diaryView({ root, query, signal }) {
     const total = all.length === 1 ? '1 Eintrag' : `${all.length} Einträge`;
     render(root, html`
       <div class="page-head"><h1 class="section-title">Tagebuch</h1><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span></div>
+      <div data-news></div>
       ${all.length ? html`<div class="stack stack--loose">
         <div class="row row--between">
           <div class="seg-group" role="group" aria-label="Ansicht">
-            <button type="button" data-view="liste" aria-pressed="${!grid}">Liste</button><button type="button" data-view="plakate" aria-pressed="${grid}">Plakate</button>
+            <button type="button" data-view="liste" aria-pressed="${String(!grid)}">Liste</button><button type="button" data-view="plakate" aria-pressed="${String(grid)}">Plakate</button>
           </div>
           <button type="button" class="btn" data-filter>${count ? `Filter (${count})` : 'Filter'}</button>
         </div>
@@ -87,6 +91,7 @@ export async function diaryView({ root, query, signal }) {
       </div>` : html`
         <div class="state-box"><h2 class="panel-title">Noch nichts eingetragen</h2><p class="body-copy">Mit „+ Film“ trägst du ein, was du gesehen hast.</p></div>`}`);
 
+    mountNewsHint($('[data-news]', root), news);
     for (const btn of root.querySelectorAll('[data-view]')) {
       btn.addEventListener('click', () => { localStorage.setItem(VIEW_KEY, btn.dataset.view); draw(); $(`[data-view="${btn.dataset.view}"]`, root).focus(); });
     }
@@ -101,4 +106,6 @@ export async function diaryView({ root, query, signal }) {
     $('[data-clear]', root)?.addEventListener('click', () => apply({}));
   };
   draw();
+  // Kommt nach, damit das Tagebuch nicht auf Jellyfin wartet. Ohne Antwort fehlt nur der Hinweis.
+  api.get('/api/news', { signal }).then((found) => { news = found; mountNewsHint($('[data-news]', root), news); }).catch(() => {});
 }

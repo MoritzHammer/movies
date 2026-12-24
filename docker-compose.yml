@@ -13,6 +13,10 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       # Leer heißt: kein Knopf „In Jellyseerr anfragen“.
       JELLYSEERR_URL: ${JELLYSEERR_URL:-}
+      # Leer heißt: keine Vorschläge aus Jellyfin.
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
+      JELLYFIN_USERS: ${JELLYFIN_USERS:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

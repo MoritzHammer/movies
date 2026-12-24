@@ -6,7 +6,7 @@ use axum::{
     routing::{delete, get, post},
     Json, Router,
 };
-use bauhaus_kit::{AppResult, CurrentUser};
+use bauhaus_kit::{AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, Transaction};
 
@@ -26,18 +26,26 @@ struct Item {
     #[serde(flatten)]
     #[sqlx(flatten)]
     title: Title,
+    /// „Schaue ich gerade“ statt nur vorgemerkt.
+    started: bool,
+    /// Die Staffel nach der letzten eingetragenen, solange es eine gibt.
+    next_season: Option<i64>,
 }
 
 #[derive(Deserialize)]
 struct NewItem {
     kind: Kind,
     tmdb_id: i64,
+    /// Ohne Angabe bleibt, was schon gilt.
+    started: Option<bool>,
 }
 
 async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Item>>> {
     let rows = sqlx::query_as(
         "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
-            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime
+            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, w.started_at IS NOT NULL AS started,
+            (SELECT MAX(v.season) + 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = w.user_id AND v.deleted_at IS NULL
+                HAVING MAX(v.season) < t.seasons) AS next_season
          FROM watchlist w JOIN titles t ON t.id = w.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = w.user_id
          WHERE w.user_id = ? AND w.deleted_at IS NULL ORDER BY w.created_at DESC, w.id DESC",
@@ -48,17 +56,23 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
     Ok(Json(rows))
 }
 
-/// Steht der Titel schon auf der Liste, bleibt er an seinem Platz.
+/// Steht der Titel schon auf der Liste, bleibt er an seinem Platz. Mit started wechselt er zwischen
+/// „vorgemerkt“ und „Schaue ich gerade“.
 async fn add(State(app): State<Movies>, user: CurrentUser, Json(input): Json<NewItem>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
+    if input.kind == Kind::Film && input.started == Some(true) {
+        return Err(AppError::bad("„Schaue ich gerade“ gibt es nur bei Serien."));
+    }
     let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO watchlist (user_id, title_id) VALUES (?, ?)
+        "INSERT INTO watchlist (user_id, title_id, started_at) VALUES (?1, ?2, CASE WHEN ?3 THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END)
          ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL,
-            created_at = CASE WHEN deleted_at IS NULL THEN created_at ELSE excluded.created_at END
+            created_at = CASE WHEN deleted_at IS NULL THEN created_at ELSE excluded.created_at END,
+            started_at = CASE WHEN deleted_at IS NULL AND COALESCE(?3, TRUE) THEN COALESCE(started_at, excluded.started_at) ELSE excluded.started_at END
          RETURNING id",
     )
     .bind(user.id)
     .bind(title_id)
+    .bind(input.started)
     .fetch_one(&app.kit.db)
     .await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))))
@@ -91,9 +105,25 @@ pub async fn take_off(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser,
     Ok(id)
 }
 
-pub async fn active_id(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Option<i64>> {
-    let id = sqlx::query_scalar(
-        "SELECT w.id FROM watchlist w JOIN titles t ON t.id = w.title_id
+/// Beendet „Schaue ich gerade“ mit der letzten erschienenen Staffel. Nur Vorgemerktes bleibt stehen.
+pub async fn finish(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64, season: i64) -> AppResult<Option<i64>> {
+    let done: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM watchlist WHERE user_id = ?1 AND title_id = ?2 AND started_at IS NOT NULL)
+            AND ?3 >= COALESCE((SELECT MAX(season) FROM title_seasons WHERE title_id = ?2 AND air_date <= date('now')),
+                (SELECT seasons FROM titles WHERE id = ?2), ?3 + 1)",
+    )
+    .bind(user.id)
+    .bind(title_id)
+    .bind(season)
+    .fetch_one(&mut **tx)
+    .await?;
+    if done { take_off(tx, user, title_id).await } else { Ok(None) }
+}
+
+/// Zeile auf der Liste und ob die Serie schon angefangen ist.
+pub async fn active(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Option<(i64, bool)>> {
+    let row = sqlx::query_as(
+        "SELECT w.id, w.started_at IS NOT NULL FROM watchlist w JOIN titles t ON t.id = w.title_id
          WHERE w.user_id = ? AND w.deleted_at IS NULL AND t.kind = ? AND t.tmdb_id = ?",
     )
     .bind(user.id)
@@ -101,7 +131,7 @@ pub async fn active_id(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i6
     .bind(tmdb_id)
     .fetch_optional(&app.kit.db)
     .await?;
-    Ok(id)
+    Ok(row)
 }
 
 #[cfg(test)]
@@ -166,5 +196,40 @@ mod tests {
         show["season"] = Value::Null;
         call(&app, "alice", "POST", "/api/diary", Some(show)).await;
         assert!(titles(&app, "alice").await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn schaue_ich_gerade_bis_zur_letzten_staffel() {
+        let (_, app) = app("watchlist-angefangen").await;
+        let film = json!({ "kind": "film", "tmdb_id": 949, "started": true });
+        assert_eq!(call(&app, "alice", "POST", "/api/watchlist", Some(film)).await.0, 400);
+
+        let first = async || call(&app, "alice", "GET", "/api/watchlist", None).await.1[0].clone();
+        let id = add(&app, "alice", "serie", 1396).await;
+        assert_eq!((&first().await["started"], &first().await["next_season"]), (&json!(false), &Value::Null));
+        for (started, expected) in [(json!(true), true), (Value::Null, true), (json!(false), false), (json!(true), true)] {
+            let body = json!({ "kind": "serie", "tmdb_id": 1396, "started": started });
+            assert_eq!(call(&app, "alice", "POST", "/api/watchlist", Some(body)).await.1["id"], id);
+            assert_eq!(first().await["started"], expected);
+        }
+        assert_eq!(call(&app, "alice", "GET", "/api/titles/serie/1396", None).await.1["started"], true);
+        assert_eq!(call(&app, "bob", "GET", "/api/titles/serie/1396", None).await.1["started"], false);
+
+        let log = async |season: i64| {
+            let body = json!({ "kind": "serie", "tmdb_id": 1396, "season": season, "watched_on": "2026-01-02" });
+            call(&app, "alice", "POST", "/api/diary", Some(body)).await.1["watchlist_id"].clone()
+        };
+        assert_eq!(log(1).await, Value::Null);
+        assert_eq!(first().await["next_season"], 2);
+        // Staffel 5 ist die letzte erschienene. „Rückgängig“ bringt den alten Stand zurück.
+        assert_eq!(log(5).await, id);
+        assert!(titles(&app, "alice").await.is_empty());
+        call(&app, "alice", "POST", &format!("/api/watchlist/{id}/restore"), None).await;
+        assert_eq!(first().await["started"], true);
+
+        // Neu hinzugefügt ist sie wieder nur vorgemerkt.
+        call(&app, "alice", "DELETE", &format!("/api/watchlist/{id}"), None).await;
+        add(&app, "alice", "serie", 1396).await;
+        assert_eq!(first().await["started"], false);
     }
 }

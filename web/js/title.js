@@ -3,7 +3,7 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
-import { addToWatchlist, filmInfo, openViewing, poster } from './film.js';
+import { addToWatchlist, filmInfo, openViewing, poster, setStarted } from './film.js';
 import { openPosters } from './posters.js';
 import { mountProviders } from './providers.js';
 
@@ -13,7 +13,7 @@ const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dat
 async function fromDiary({ kind, id }, signal, err) {
   const viewings = (await api.get('/api/diary', { signal })).filter((e) => e.kind === kind && e.tmdb_id === Number(id));
   if (!viewings.length) throw err;
-  return { ...viewings[0], id: null, season: null, watchlist_id: null, viewings };
+  return { ...viewings[0], id: null, season: null, watchlist_id: null, started: false, viewings };
 }
 
 const viewingRow = (v) => html`
@@ -57,6 +57,7 @@ export async function titleView({ root, params, signal }) {
           <div class="row">
             <button type="button" class="btn btn--primary" data-seen>Gesehen</button>
             <button type="button" class="btn" data-watchlist>${listed ? 'Von der Watchlist nehmen' : 'Auf die Watchlist'}</button>
+            ${film.kind === 'serie' ? html`<button type="button" class="btn" data-started aria-pressed="${String(film.started)}">Schaue ich gerade</button>` : ''}
             <button type="button" class="btn" data-posters>Plakat wählen</button>
           </div>
           <section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2><div class="stack" data-providers></div>
@@ -71,6 +72,12 @@ export async function titleView({ root, params, signal }) {
     mountProviders($('[data-providers]', root), film, signal);
     $('[data-seen]', root).addEventListener('click', () => openViewing({ film: { ...film, id: null }, onChanged: load }));
     $('[data-posters]', root).addEventListener('click', () => openPosters({ film, onChanged: load }));
+    $('[data-started]', root)?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { await setStarted(film, !film.started); } catch (err) { toast(err.message, { kind: 'error' }); }
+      await load();
+      $('[data-started]', root)?.focus({ preventScroll: true });
+    });
     $('[data-watchlist]', root).addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
       try {
