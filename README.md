@@ -6,7 +6,7 @@ Filme und Serien loggen, bewerten und vormerken. Selbst gehostete App auf Basis 
 TMDB_API_KEY=… AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
 ```
 
-Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` eintragen, `docker compose up -d`. Der Reverse Proxy leitet mit Authelia weiter und muss `Remote-User` selbst setzen. Für `/api/` sollte er bei abgelaufener Sitzung 401 antworten statt umzuleiten.
+Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` eintragen, `docker compose up -d`. Die App liegt dann auf Port 8100, änderbar über `PORT` in der `.env`. Der Reverse Proxy leitet mit Authelia weiter und muss `Remote-User` selbst setzen. Für `/api/` sollte er bei abgelaufener Sitzung 401 antworten statt umzuleiten.
 
 Unter „Mehr“ lassen sich Bewertungen von IMDb (CSV) und Letterboxd (ZIP) importieren und alle Daten als CSV sichern.
 
