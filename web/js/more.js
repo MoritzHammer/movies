@@ -26,6 +26,7 @@ export function moreView({ root }) {
       <h2 class="panel-title" id="source-title">Datenquelle</h2>
       <p class="body-copy">Filmdaten, Plakate und Durchschnittswerte kommen von <a class="text-link" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p>
       <p class="body-copy">Wo ein Titel läuft, stammt von <a class="text-link" href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>.</p>
+      <p class="body-copy">Bewertungen von IMDb und Rotten Tomatoes kommen über OMDb (omdbapi.com), Lizenz CC BY-NC 4.0.</p>
       <img class="tmdb-logo" src="/icons/tmdb.svg" alt="The Movie Database (TMDB)">
       <p class="hint" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section></div>`);

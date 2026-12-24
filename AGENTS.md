@@ -10,6 +10,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/jellyseerr.rs`: nur ein Link aus `JELLYSEERR_URL`, kein Zugriff auf Jellyseerr.
 - `src/jellyfin.rs`: einziger Weg zu Jellyfin, nur lesend. Für den Schlüssel gilt dasselbe wie bei TMDB, und niemand darf ein fremdes Konto wählen können.
 - `src/letterboxd/`: liest stündlich den öffentlichen Feed (`feed`) und übernimmt Neues ins Tagebuch. Sonst wird bei Letterboxd nichts gelesen. `letterboxd_entries` hält fest, welcher Eintrag dort zu welcher Sichtung hier gehört, damit nichts doppelt oder nach dem Löschen wiederkommt.
+- `src/omdb.rs`: einziger Weg zu OMDb, für IMDb und Rotten Tomatoes. Für den Schlüssel gilt dasselbe wie bei TMDB. Lädt erst beim Öffnen einer Titelseite, ohne Schlüssel oder Antwort fehlen die Werte einfach.
 - `src/news.rs`: „Neu für dich“, neue Staffeln und Vorschläge aus Jellyfin. Wird berechnet, gespeichert ist nur Ausgeblendetes (`dismissals`).
 - `src/titles.rs`: Daten zu Filmen und Serien, gemeinsam für alle Nutzer. Eindeutig sind erst Art (`film`, `serie`) und TMDB-Nummer zusammen.
 - Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie), `watchlist` (mit `started_at` heißt „Schaue ich gerade“), `poster_choices` und `dismissals`. Wer ein Plakat ausgibt, nimmt `COALESCE(p.path, t.poster)`.
@@ -28,13 +29,14 @@ cargo test
 (cd tests/e2e && npm ci && npm test)
 ```
 
-Lokal starten, ohne Schlüssel und mit nachgebautem TMDB, Jellyfin und Letterboxd:
+Lokal starten, ohne Schlüssel und mit nachgebautem TMDB, Jellyfin, Letterboxd und OMDb:
 
 ```bash
 node tests/e2e/fake-tmdb.mjs 4191 &
 node tests/e2e/fake-jellyfin.mjs 4192 &
 node tests/e2e/fake-letterboxd.mjs 4193 &
-TMDB_API_URL=http://127.0.0.1:4191 TMDB_IMAGE_URL=http://127.0.0.1:4191 TMDB_API_KEY=test JELLYFIN_URL=http://127.0.0.1:4192 JELLYFIN_API_KEY=test LETTERBOXD_URL=http://127.0.0.1:4193 AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
+node tests/e2e/fake-omdb.mjs 4194 &
+TMDB_API_URL=http://127.0.0.1:4191 TMDB_IMAGE_URL=http://127.0.0.1:4191 TMDB_API_KEY=test JELLYFIN_URL=http://127.0.0.1:4192 JELLYFIN_API_KEY=test LETTERBOXD_URL=http://127.0.0.1:4193 OMDB_API_URL=http://127.0.0.1:4194 OMDB_API_KEY=test AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
 ```
 
 ## Neue Ansicht

@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, tmdb::Tmdb, Movies};
+use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, omdb::Omdb, tmdb::Tmdb, Movies};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -158,7 +158,30 @@ pub async fn app(name: &'static str) -> (Movies, Router) {
 }
 
 pub async fn app_with(name: &'static str, tmdb: String) -> (Movies, Router) {
+    build(name, tmdb, Some(Omdb::new(fake_omdb().await, "test".into()).unwrap())).await
+}
+
+pub async fn app_with_omdb(name: &'static str, omdb: Option<Omdb>) -> (Movies, Router) {
+    build(name, fake_tmdb().await, omdb).await
+}
+
+async fn build(name: &'static str, tmdb: String, omdb: Option<Omdb>) -> (Movies, Router) {
     let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
     let jellyfin = Jellyfin::new(&fake_jellyfin().await, "richtig".into(), "").unwrap();
-    crate::build(config(name), tmdb, Some(Jellyseerr::new("https://anfragen.example")), Some(jellyfin), Letterboxd::new(UNREACHABLE.into()).unwrap()).await.unwrap()
+    crate::build(config(name), tmdb, Some(Jellyseerr::new("https://anfragen.example")), Some(jellyfin), Letterboxd::new(UNREACHABLE.into()).unwrap(), omdb).await.unwrap()
+}
+
+/// OMDb kennt „Heat“ und „Breaking Bad“. Mit dem Schlüssel „limit“ ist das Tageslimit erreicht.
+pub async fn fake_omdb() -> String {
+    let show = |Query(query): Query<HashMap<String, String>>| async move {
+        let error = |text: &str| (StatusCode::UNAUTHORIZED, Json(json!({ "Response": "False", "Error": text })));
+        match (query["apikey"].as_str(), query["i"].as_str()) {
+            ("limit", _) => error("Request limit reached!"),
+            ("test", "tt0113277") => (StatusCode::OK, Json(json!({ "Title": "Heat", "imdbRating": "8.3", "imdbVotes": "800,000", "Response": "True",
+                "Ratings": [{ "Source": "Internet Movie Database", "Value": "8.3/10" }, { "Source": "Rotten Tomatoes", "Value": "84%" }] }))),
+            ("test", _) => (StatusCode::OK, Json(json!({ "Title": "Breaking Bad", "imdbRating": "9.5", "Response": "True", "Ratings": [] }))),
+            _ => error("Invalid API key!"),
+        }
+    };
+    serve(Router::new().route("/", get(show))).await
 }
