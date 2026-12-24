@@ -78,7 +78,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
         ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season)}</select></div>` : ''}
         <div class="field"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${film.watched_on ?? today()}"></div>
         <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
-        <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="1000" autocomplete="off" value="${film.note ?? ''}"></div>
+        <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
         <div class="form-actions">
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}

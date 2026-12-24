@@ -13,16 +13,16 @@ const withYear = (t) => (t.year ? `${t.name ?? t.title} (${t.year})` : t.name ??
 const stars = (rating) => (rating ? starsText(rating) : html`<span class="meta-label">ohne Sterne</span>`);
 
 const start = (error) => html`
-  <p class="body-copy">Hast du beides, nimm zuerst IMDb, dann Letterboxd: Bei Filmen in beiden gilt Letterboxd. Serien und was du selbst eingetragen hast, bleiben unverändert.</p>
+  <p class="body-copy">Du kannst mehrere Dateien auf einmal auswählen, auch von beiden Diensten. Bei Titeln in beiden gilt Letterboxd. Was du selbst eingetragen hast, bleibt unverändert.</p>
   <ul class="import-help body-copy">
-    <li><strong>IMDb:</strong> „Your ratings“ öffnen, „Export“ antippen und die CSV-Datei laden.</li>
-    <li><strong>Letterboxd:</strong> Im Browser unter „Settings“, „Data“ exportieren. Die ZIP-Datei nicht entpacken.</li>
+    <li><strong>Letterboxd:</strong> Im Browser unter „Settings“, „Data“ exportieren. Es geht das ZIP oder jede CSV daraus: „diary“, „ratings“, „watched“, „watchlist“ und „reviews“. Kritiken werden zur Notiz.</li>
+    <li><strong>IMDb:</strong> „Your ratings“ und „Your watchlist“ öffnen, jeweils „Export“ antippen und die CSV laden.</li>
   </ul>
   ${error ? html`<div class="alert-box" role="alert">${error}</div>` : ''}
-  <div><input type="file" data-file hidden aria-label="Datei" accept=".zip,.csv,application/zip,text/csv"><button type="button" class="btn btn--primary" data-pick>Datei auswählen</button></div>`;
+  <div><input type="file" data-file hidden multiple aria-label="Dateien" accept=".zip,.csv,application/zip,text/csv"><button type="button" class="btn btn--primary" data-pick>Dateien auswählen</button></div>`;
 
 const running = ({ done, total }) => html`
-  <p class="body-copy" role="status">${total ? `${done} von ${total} Titeln zugeordnet …` : 'Datei wird gelesen …'}</p>
+  <p class="body-copy" role="status">${total ? `${done} von ${total} Titeln zugeordnet …` : 'Dateien werden gelesen …'}</p>
   <div class="progress" aria-hidden="true"><span></span></div>
   <div><button type="button" class="btn" data-discard>Abbrechen</button></div>`;
 
@@ -30,17 +30,21 @@ const preview = (p) => {
   const facts = [
     [p.new, 'neuer Eintrag', 'neue Einträge'],
     [p.watchlist, 'Titel für die Watchlist', 'Titel für die Watchlist'],
-    [p.replaced.length, 'Titel ersetzt die Angaben von IMDb', 'Titel ersetzen die Angaben von IMDb'],
+    [p.seen, 'Titel geht von der Watchlist, weil schon gesehen', 'Titel gehen von der Watchlist, weil schon gesehen'],
+    [p.replaced.length, 'Titel bekommt die Angaben von Letterboxd', 'Titel bekommen die Angaben von Letterboxd'],
+    [p.filled, 'Eintrag bekommt fehlende Sterne oder Notiz', 'Einträge bekommen fehlende Sterne oder Notiz'],
+    [p.notes, 'Kritik wird zur Notiz', 'Kritiken werden zur Notiz'],
     [p.present, 'schon vorhanden, bleibt', 'schon vorhanden, bleiben'],
     [p.skipped, 'ausgelassen, etwa eine einzelne Folge', 'ausgelassen, etwa einzelne Folgen'],
   ].filter(([n]) => n);
   return html`
-    <p class="body-copy">Vorschau für <strong>${NAMES[p.source]}</strong>. Noch ist nichts geändert.</p>
+    <p class="body-copy">Vorschau für <strong>${p.sources.map((s) => NAMES[s]).join(' und ')}</strong>. Noch ist nichts geändert.</p>
     <ul class="list">${facts.map(([n, one, many]) => html`<li class="list-row"><span class="import-count big-number">${n}</span><span class="grow">${n === 1 ? one : many}</span></li>`)}</ul>
+    ${p.ignored.length ? html`<p class="hint">Dafür gibt es in Movies keinen Platz: ${p.ignored.join(', ')}.</p>` : ''}
     ${p.unclear.length ? html`<section class="stack stack--tight"><h3 class="panel-title">Bitte bestätigen (${p.unclear.length})</h3>
-      <p class="hint">Hier passt kein Film eindeutig. Ohne Auswahl wird der Titel ausgelassen.</p>
+      <p class="hint">Hier passt kein Titel eindeutig. Ohne Auswahl wird der Titel ausgelassen.</p>
       <div class="stack">${p.unclear.map((u, i) => html`<div class="field"><label for="unclear-${i}">${withYear(u)}</label>
-        <select class="select" id="unclear-${i}" data-unclear="${i}"><option value="">Auslassen</option>${u.candidates.map((c) => html`<option value="${c.tmdb_id}">${[withYear(c), tmdbRating(c)].filter(Boolean).join(' · ')}</option>`)}</select></div>`)}</div></section>` : ''}
+        <select class="select" id="unclear-${i}" data-unclear="${i}"><option value="">Auslassen</option>${u.candidates.map((c) => html`<option value="${c.kind}/${c.tmdb_id}">${[withYear(c), c.kind === 'serie' ? 'Serie' : 'Film', tmdbRating(c)].filter(Boolean).join(' · ')}</option>`)}</select></div>`)}</div></section>` : ''}
     ${p.replaced.length ? html`<details><summary class="import-summary">Was sich ändert (${p.replaced.length})</summary><ul class="list">${p.replaced.map((r) => html`
       <li class="list-row"><span class="grow list-row-title">${r.title}</span><span class="row">${stars(r.before)}<span class="meta-label">wird</span>${stars(r.after)}</span></li>`)}</ul></details>` : ''}
     ${p.missing.length ? html`<details><summary class="import-summary">Bei TMDB nicht gefunden (${p.missing.length})</summary><ul class="list">${p.missing.map((m) => html`<li class="list-row">${withYear(m)}</li>`)}</ul></details>` : ''}
@@ -64,11 +68,13 @@ export async function importView({ root, signal, onLeave }) {
   const focus = () => $('#import-title', root).focus({ preventScroll: true });
   const fail = (err) => toast(err.message, { kind: 'error' });
 
-  const upload = async (file) => {
+  const upload = async (files) => {
     render(el, running({ total: 0 }));
     $('[data-discard]', el).remove();
     try {
-      await api.post('/api/import', file);
+      // Alle Dateien in einem Stück, dazu Name und Größe einer jeden.
+      const list = files.map(({ name, size }) => ({ name, size }));
+      await api.post(`/api/import?files=${encodeURIComponent(JSON.stringify(list))}`, new Blob(files));
     } catch (err) {
       if (!signal.aborted) show({ status: 'failed', message: err.message });
       return;
@@ -84,10 +90,10 @@ export async function importView({ root, signal, onLeave }) {
   const accept = async (state, btn) => {
     btn.disabled = true;
     const choices = [...el.querySelectorAll('[data-unclear]')].filter((s) => s.value)
-      .map((s) => { const { name, year } = state.unclear[s.dataset.unclear]; return { name, year, tmdb_id: Number(s.value) }; });
+      .map((s) => { const { name, year } = state.unclear[s.dataset.unclear]; const [kind, id] = s.value.split('/'); return { name, year, kind, tmdb_id: Number(id) }; });
     try {
       const done = await api.post('/api/import/confirm', { choices });
-      const parts = [count(done.new, 'neuer Eintrag', 'neue Einträge'), done.replaced && `${done.replaced} ersetzt`, done.watchlist && `${done.watchlist} vorgemerkt`].filter(Boolean);
+      const parts = [count(done.new, 'neuer Eintrag', 'neue Einträge'), done.replaced && `${done.replaced} ersetzt`, done.filled && `${done.filled} ergänzt`, done.watchlist && `${done.watchlist} vorgemerkt`].filter(Boolean);
       toast(`Import fertig: ${parts.join(', ')}.`, { kind: 'ok' });
       show({ status: 'none' });
       focus();
@@ -105,7 +111,7 @@ export async function importView({ root, signal, onLeave }) {
     } else render(el, state.status === 'ready' ? preview(state) : start(state.message));
     const input = $('[data-file]', el);
     $('[data-pick]', el)?.addEventListener('click', () => input.click());
-    input?.addEventListener('change', () => { if (input.files[0]) upload(input.files[0]); });
+    input?.addEventListener('change', () => { if (input.files.length) upload([...input.files]); });
     $('[data-discard]', el)?.addEventListener('click', discard);
     $('[data-confirm]', el)?.addEventListener('click', (e) => accept(state, e.currentTarget));
   }

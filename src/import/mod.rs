@@ -6,13 +6,13 @@ mod parse;
 mod plan;
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     sync::{Arc, Mutex, MutexGuard},
 };
 
 use axum::{
     body::Bytes,
-    extract::{DefaultBodyLimit, State},
+    extract::{DefaultBodyLimit, Query, State},
     http::StatusCode,
     routing::{get, post},
     Json, Router,
@@ -28,7 +28,7 @@ use crate::{
 };
 use lookup::Match;
 pub use parse::date;
-use parse::{Name, Parsed, Row, Source};
+use parse::{File, Name, Parsed, Row, Source};
 
 const MAX_UPLOAD: usize = 20 * 1024 * 1024;
 
@@ -93,9 +93,15 @@ enum Status {
 
 #[derive(Serialize)]
 struct Preview {
-    source: Source,
+    sources: BTreeSet<Source>,
     new: usize,
     watchlist: usize,
+    /// Gehen von der Watchlist, weil inzwischen gesehen.
+    seen: usize,
+    /// Vorhandene Einträge, die Sterne oder Notiz dazubekommen.
+    filled: usize,
+    notes: usize,
+    ignored: BTreeSet<&'static str>,
     present: usize,
     skipped: usize,
     replaced: Vec<Replaced>,
@@ -122,6 +128,7 @@ struct Unclear {
 struct Choice {
     name: String,
     year: Option<i64>,
+    kind: Kind,
     tmdb_id: i64,
 }
 
@@ -130,8 +137,36 @@ struct Confirm {
     choices: Vec<Choice>,
 }
 
-async fn upload(State(app): State<Movies>, user: CurrentUser, body: Bytes) -> AppResult<StatusCode> {
-    let parsed = tokio::task::spawn_blocking(move || parse::parse(&body)).await??;
+/// Mehrere Dateien kommen hintereinander in einem Stück. files nennt als JSON Name und Größe einer jeden,
+/// das spart ein eigenes Paket für Formulare. Ohne die Angabe ist alles eine Datei.
+#[derive(Deserialize)]
+struct Upload {
+    files: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Part {
+    name: String,
+    size: usize,
+}
+
+fn split<'a>(parts: &'a [Part], mut body: &'a [u8]) -> AppResult<Vec<File<'a>>> {
+    let broken = || AppError::bad("Die Dateien sind nicht vollständig angekommen. Bitte versuch es noch einmal.");
+    let mut files = vec![];
+    for part in parts {
+        let (bytes, rest) = body.split_at_checked(part.size).ok_or_else(broken)?;
+        files.push(File { name: &part.name, bytes });
+        body = rest;
+    }
+    if body.is_empty() && !files.is_empty() { Ok(files) } else { Err(broken()) }
+}
+
+async fn upload(State(app): State<Movies>, user: CurrentUser, Query(query): Query<Upload>, body: Bytes) -> AppResult<StatusCode> {
+    let parts: Vec<Part> = match &query.files {
+        Some(files) => serde_json::from_str(files).map_err(|_| AppError::bad("Die Angaben zu den Dateien lassen sich nicht lesen."))?,
+        None => vec![Part { name: String::new(), size: body.len() }],
+    };
+    let parsed = tokio::task::spawn_blocking(move || parse::parse(&split(&parts, &body)?)).await??;
     let mut names: Vec<Name> = vec![];
     let mut known = std::collections::HashSet::new();
     names.extend(parsed.rows.iter().map(|r| r.name.clone()).filter(|n| known.insert(n.clone())));
@@ -167,7 +202,7 @@ async fn status(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<
 
 async fn preview(app: &Movies, user: &CurrentUser, prepared: &Prepared) -> AppResult<Preview> {
     let mut db = app.kit.db.acquire().await.map_err(AppError::from)?;
-    let plan = plan::plan(&mut db, user.id, prepared.parsed.source, &prepared.rows(&HashMap::new())).await?;
+    let plan = plan::plan(&mut db, user.id, &prepared.rows(&HashMap::new())).await?;
     let mut replaced = vec![];
     for r in &plan.replaced {
         let title = sqlx::query_scalar("SELECT title FROM titles WHERE id = ?").bind(r.title_id).fetch_one(&mut *db).await?;
@@ -184,9 +219,13 @@ async fn preview(app: &Movies, user: &CurrentUser, prepared: &Prepared) -> AppRe
     unclear.sort_by(|a, b| (&a.name.name, a.name.year).cmp(&(&b.name.name, b.name.year)));
     missing.sort_by(|a, b| (&a.name, a.year).cmp(&(&b.name, b.year)));
     Ok(Preview {
-        source: prepared.parsed.source,
+        sources: prepared.parsed.rows.iter().map(|r| r.source).collect(),
         new: plan.insert.len() - replaced_inserts(&plan),
         watchlist: plan.watchlist.len(),
+        seen: plan.seen.len(),
+        filled: plan.fill.len(),
+        notes: plan.notes(),
+        ignored: prepared.parsed.ignored.clone(),
         present: plan.present,
         skipped: prepared.parsed.skipped,
         replaced,
@@ -218,31 +257,30 @@ async fn confirm(State(app): State<Movies>, user: CurrentUser, Json(input): Json
     let mut chosen = HashMap::new();
     for choice in &input.choices {
         let offered = prepared.matches.iter().find(|(name, found)| {
-            name.name == choice.name && name.year == choice.year && matches!(found, Match::Unclear(c) if c.iter().any(|t| t.tmdb_id == choice.tmdb_id))
+            name.name == choice.name && name.year == choice.year && matches!(found, Match::Unclear(c) if c.iter().any(|t| (t.kind, t.tmdb_id) == (choice.kind, choice.tmdb_id)))
         });
         let (name, _) = offered.ok_or_else(|| AppError::bad("Diese Auswahl gehört nicht zum Import."))?;
-        chosen.insert(name, titles::title_id(&app, Kind::Film, choice.tmdb_id).await?);
+        chosen.insert(name, titles::title_id(&app, choice.kind, choice.tmdb_id).await?);
     }
     let rows = prepared.rows(&chosen);
 
     let mut tx = begin_write(&app.kit.db).await?;
-    let plan = plan::plan(&mut tx, user.id, prepared.parsed.source, &rows).await?;
+    let plan = plan::plan(&mut tx, user.id, &rows).await?;
     plan.apply(&mut tx, user.id).await?;
-    if prepared.parsed.source == Source::Letterboxd {
-        for (title_id, row) in &rows {
-            sqlx::query("INSERT INTO import_matches (user_id, name, year, title_id) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, name, year) DO UPDATE SET title_id = excluded.title_id")
-                .bind(user.id)
-                .bind(&row.name.name)
-                .bind(row.name.year.unwrap_or(0))
-                .bind(title_id)
-                .execute(&mut *tx)
-                .await?;
-        }
+    // Titel von IMDb erkennt die nächste Datei an ihrer Nummer.
+    for (title_id, row) in rows.iter().filter(|(_, r)| r.name.imdb_id.is_none()) {
+        sqlx::query("INSERT INTO import_matches (user_id, name, year, title_id) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, name, year) DO UPDATE SET title_id = excluded.title_id")
+            .bind(user.id)
+            .bind(&row.name.name)
+            .bind(row.name.year.unwrap_or(0))
+            .bind(title_id)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     app.imports.remove(user.id);
     let replaced = replaced_inserts(&plan);
-    Ok(Json(serde_json::json!({ "new": plan.insert.len() - replaced, "replaced": plan.replaced.len(), "watchlist": plan.watchlist.len() })))
+    Ok(Json(serde_json::json!({ "new": plan.insert.len() - replaced, "replaced": plan.replaced.len(), "filled": plan.fill.len(), "watchlist": plan.watchlist.len() })))
 }
 
 async fn discard(State(app): State<Movies>, user: CurrentUser) -> StatusCode {

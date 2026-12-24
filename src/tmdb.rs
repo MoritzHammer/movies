@@ -338,6 +338,17 @@ impl Tmdb {
         Ok(found.results.into_iter().map(|raw| raw.into_title(Kind::Film)).collect())
     }
 
+    /// Serien mit englischen Titeln. Letterboxd führt einige Miniserien.
+    pub async fn search_shows(&self, name: &str, year: Option<i64>) -> AppResult<Vec<Title>> {
+        let year = year.map(|y| y.to_string()).unwrap_or_default();
+        let mut query = vec![("query", name), ("language", "en-US"), ("include_adult", "false")];
+        if !year.is_empty() {
+            query.push(("first_air_date_year", &year));
+        }
+        let found: RawPage = self.get("/search/tv", &query).await?;
+        Ok(found.results.into_iter().map(|raw| raw.into_title(Kind::Serie)).collect())
+    }
+
     /// Anbieter in Deutschland. Fehlt der Eintrag, läuft der Titel dort nirgends.
     pub async fn providers(&self, kind: Kind, id: i64) -> AppResult<Providers> {
         let mut found: ByCountry = self.get(&format!("/{}/{id}/watch/providers", kind.path()), &[]).await?;

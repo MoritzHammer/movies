@@ -1,6 +1,7 @@
 // „In Letterboxd eintragen“: auf iPhone und iPad gleich ins ausgefüllte Formular der App, sonst zur Filmseite.
 // Beschrieben in https://github.com/Letterboxd/letterboxd-ios-x-callback-url. Die Notiz geht nicht mit,
-// denn dort wäre sie öffentlich. Serien gibt es in Letterboxd nicht.
+// denn dort wäre sie öffentlich. Nur für Filme: Letterboxd führt zwar einige Miniserien,
+// aber welche, lässt sich ohne Zugang zu Letterboxd nicht erkennen.
 import { toast } from '/kit/js/ui.js';
 
 // Ein iPad meldet sich als Mac, hat aber einen Bildschirm zum Tippen.

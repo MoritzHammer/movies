@@ -8,7 +8,7 @@ TMDB_API_KEY=… AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8
 
 Auf dem Server: `.env.example` nach `.env` kopieren, anpassen, `TMDB_API_KEY` eintragen, `docker compose up -d`. Die App liegt dann auf Port 8100, änderbar über `PORT` in der `.env`. Der Reverse Proxy leitet mit Authelia weiter und muss `Remote-User` selbst setzen. Für `/api/` sollte er bei abgelaufener Sitzung 401 antworten statt umzuleiten.
 
-Unter „Mehr“ lassen sich Bewertungen von IMDb (CSV) und Letterboxd (ZIP) importieren und alle Daten als CSV sichern.
+Unter „Mehr“ lassen sich Bewertungen und Watchlist von IMDb (CSV) und Letterboxd (ZIP oder einzelne CSVs, auch mehrere auf einmal) importieren und alle Daten als CSV sichern.
 
 Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem öffentlichen Letterboxd-Tagebuch stündlich übernommen. Der Feed enthält nur die letzten rund zehn, ältere holt der Import. Eigene Einträge in Movies bleiben, wie sie sind. Der Server muss dafür `letterboxd.com` erreichen.
 

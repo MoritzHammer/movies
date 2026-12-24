@@ -19,7 +19,18 @@ fn letterboxd(diary: &str, ratings: &str) -> Vec<u8> {
 
 /// Lädt hoch und wartet auf die Vorschau.
 async fn upload(app: &Router, user: &str, file: impl Into<Vec<u8>>) -> Value {
-    let req = Request::post("/api/import").header("remote-user", user).body(Body::from(file.into())).unwrap();
+    upload_to(app, user, "/api/import", file.into()).await
+}
+
+/// Mehrere Dateien auf einmal, wie die Oberfläche sie schickt.
+async fn upload_files(app: &Router, user: &str, files: &[(&str, &str)]) -> Value {
+    let list = files.iter().map(|(name, text)| format!("%7B%22name%22:%22{name}%22,%22size%22:{}%7D", text.len())).collect::<Vec<_>>().join(",");
+    let body: String = files.iter().map(|(_, text)| *text).collect();
+    upload_to(app, user, &format!("/api/import?files=%5B{list}%5D"), body.into()).await
+}
+
+async fn upload_to(app: &Router, user: &str, path: &str, body: Vec<u8>) -> Value {
+    let req = Request::post(path).header("remote-user", user).body(Body::from(body)).unwrap();
     let (status, body) = send(app, req, "127.0.0.1").await;
     assert_eq!(status, 204, "{body}");
     for _ in 0..200 {
@@ -125,10 +136,10 @@ async fn unklares_wird_einmal_gefragt() {
     let (_, app) = app("import-unklar").await;
     let zip = letterboxd("2025-03-02,Twin,2000,https://boxd.it/t,4,,,2025-03-01\n", "");
     let preview = upload(&app, "alice", zip.clone()).await;
-    assert_eq!((&preview["new"], &preview["unclear"][0]["name"], preview["unclear"][0]["candidates"].as_array().unwrap().len()), (&json!(0), &json!("Twin"), 2));
-    let foreign = json!({ "choices": [{ "name": "Twin", "year": 2000, "tmdb_id": 1 }] });
+    assert_eq!((&preview["new"], &preview["unclear"][0]["name"], preview["unclear"][0]["candidates"].as_array().unwrap().len()), (&json!(0), &json!("Twin"), 3));
+    let foreign = json!({ "choices": [{ "name": "Twin", "year": 2000, "kind": "film", "tmdb_id": 1 }] });
     assert_eq!(call(&app, "alice", "POST", "/api/import/confirm", Some(foreign)).await.0, 400);
-    confirm(&app, "alice", json!([{ "name": "Twin", "year": 2000, "tmdb_id": 949 }])).await;
+    confirm(&app, "alice", json!([{ "name": "Twin", "year": 2000, "kind": "film", "tmdb_id": 949 }])).await;
     assert_eq!(diary(&app, "alice").await, [entry("Heat", "2025-03-01", 8)]);
     let preview = upload(&app, "alice", zip).await;
     assert_eq!((&preview["unclear"], &preview["present"]), (&json!([]), &json!(1)));
@@ -155,4 +166,96 @@ async fn ausfall_von_tmdb_aendert_nichts() {
     assert!(state["message"].as_str().unwrap().contains("nicht erreichbar"));
     assert_eq!(call(&app, "alice", "POST", "/api/import/confirm", Some(json!({ "choices": [] }))).await.0, 409);
     assert!(diary(&app, "alice").await.is_empty());
+}
+
+const FILMS_HEAD: &str = "Date,Name,Year,Letterboxd URI\n";
+
+#[tokio::test]
+async fn einzelne_dateien_nacheinander_ergaenzen_sich() {
+    let (_, app) = app("import-einzeln").await;
+    let watched = format!("{FILMS_HEAD}2025-03-02,Heat,1995,https://boxd.it/h\n");
+    let ratings = "Date,Name,Year,Letterboxd URI,Rating\n2025-03-02,Heat,1995,https://boxd.it/h,4.5\n";
+    let diary_file = format!("{DIARY_HEAD}2025-03-02,Heat,1995,https://boxd.it/a,,,,2025-03-01\n");
+    let reviews = "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n2025-03-02,Heat,1995,https://boxd.it/a,,,Gut,,2025-03-01\n";
+    let files = [("watchlist.csv", watched.as_str()), ("watched.csv", watched.as_str()), ("ratings.csv", ratings), ("diary.csv", diary_file.as_str()), ("reviews.csv", reviews)];
+    // In jeder Reihenfolge steht am Ende dasselbe da, auch wenn alles noch einmal kommt.
+    for (user, order) in [("alice", [0, 1, 2, 3, 4]), ("bob", [4, 3, 2, 1, 0]), ("carla", [2, 4, 0, 1, 3])] {
+        for i in order.into_iter().chain(order) {
+            upload_files(&app, user, &[files[i]]).await;
+            confirm(&app, user, json!([])).await;
+        }
+        let (_, list) = call(&app, user, "GET", "/api/diary", None).await;
+        assert_eq!(list.as_array().unwrap().len(), 1, "{user}");
+        assert_eq!((&list[0]["watched_on"], &list[0]["rating"], &list[0]["note"]), (&json!("2025-03-01"), &json!(9), &json!("Gut")), "{user}");
+        assert_eq!(call(&app, user, "GET", "/api/watchlist", None).await.1, json!([]), "{user}");
+    }
+}
+
+#[tokio::test]
+async fn beide_quellen_auf_einmal() {
+    let (_, app) = app("import-beide").await;
+    let diary_file = format!("{DIARY_HEAD}2025-03-02,Heat,1995,https://boxd.it/a,4.5,,,2025-03-01\n");
+    let files = [("imdb.csv", IMDB), ("diary.csv", diary_file.as_str())];
+    let preview = upload_files(&app, "alice", &files).await;
+    assert_eq!((&preview["sources"], &preview["new"]), (&json!(["imdb", "letterboxd"]), &json!(1)));
+    assert_eq!(preview["replaced"], json!([{ "title": "Heat", "before": 8, "after": 9 }]));
+    confirm(&app, "alice", json!([])).await;
+    let expected = [entry("Heat", "2025-03-01", 9), entry("Breaking Bad", "2021-01-01", 10)];
+    assert_eq!(diary(&app, "alice").await, expected);
+    let preview = upload_files(&app, "alice", &files).await;
+    assert_eq!((&preview["new"], &preview["replaced"]), (&json!(0), &json!([])));
+
+    // Unvollständig angekommen: nichts passiert.
+    let req = Request::post("/api/import?files=%5B%7B%22name%22:%22a%22,%22size%22:99%7D%5D").header("remote-user", "alice").body(Body::from("kurz")).unwrap();
+    assert_eq!(send(&app, req, "127.0.0.1").await.0, 400);
+}
+
+#[tokio::test]
+async fn kritik_aendert_nichts_von_hand_geaendertes() {
+    let (_, app) = app("import-kritik").await;
+    upload(&app, "alice", letterboxd("2025-03-02,Heat,1995,https://boxd.it/a,4.5,,,2025-03-01\n", "")).await;
+    confirm(&app, "alice", json!([])).await;
+    let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
+    let change = json!({ "watched_on": "2025-03-01", "rating": null, "note": null });
+    call(&app, "alice", "PUT", &format!("/api/diary/{}", list[0]["id"]), Some(change)).await;
+    let reviews = "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n2025-03-02,Heat,1995,https://boxd.it/a,4.5,,Gut,,2025-03-01\n";
+    let preview = upload_files(&app, "alice", &[("reviews.csv", reviews)]).await;
+    assert_eq!((&preview["filled"], &preview["present"], &preview["notes"]), (&json!(0), &json!(1), &json!(0)));
+}
+
+#[tokio::test]
+async fn serien_aus_letterboxd_kommen_nach_dem_auslassen_ohne_dubletten() {
+    let (_, app) = app("import-serien").await;
+    // Unklar und ausgelassen: Nur „Heat“ kommt an.
+    let zip = letterboxd("2025-03-02,Heat,1995,https://boxd.it/a,4,,,2025-03-01\n2025-04-02,Twin,2000,https://boxd.it/t,5,,,2025-04-01\n", "");
+    let preview = upload(&app, "alice", zip.clone()).await;
+    let kinds: Vec<&Value> = preview["unclear"][0]["candidates"].as_array().unwrap().iter().map(|c| &c["kind"]).collect();
+    assert!(kinds.contains(&&json!("film")) && kinds.contains(&&json!("serie")), "{kinds:?}");
+    confirm(&app, "alice", json!([])).await;
+    // Beim zweiten Mal als Serie bestätigt.
+    upload(&app, "alice", zip.clone()).await;
+    confirm(&app, "alice", json!([{ "name": "Twin", "year": 2000, "kind": "serie", "tmdb_id": 1396 }])).await;
+    let expected = [entry("Breaking Bad", "2025-04-01", 10), entry("Heat", "2025-03-01", 8)];
+    assert_eq!(diary(&app, "alice").await, expected);
+    let preview = upload(&app, "alice", zip).await;
+    assert_eq!((&preview["new"], &preview["present"], &preview["unclear"]), (&json!(0), &json!(2), &json!([])));
+    // Eine eindeutige Serie braucht keine Rückfrage.
+    upload(&app, "bob", letterboxd("", "2025-03-02,Breaking Bad,2008,https://boxd.it/b,5\n")).await;
+    confirm(&app, "bob", json!([])).await;
+    assert_eq!(diary(&app, "bob").await, [entry("Breaking Bad", "2025-03-02", 10)]);
+}
+
+#[tokio::test]
+async fn imdb_watchlist_und_was_seitdem_gesehen_wurde() {
+    let (_, app) = app("import-imdb-watchlist").await;
+    let list = "Position,Const,Created,Modified,Description,Title,Title Type,Year,Your Rating,Date Rated\n1,tt0113277,2024-05-01,2024-05-01,,Heat,Movie,1995,,\n2,tt0903747,2024-05-01,2024-05-01,,Breaking Bad,TV Series,2008,,\n";
+    assert_eq!(upload(&app, "alice", list).await["watchlist"], 2);
+    confirm(&app, "alice", json!([])).await;
+    assert_eq!(upload(&app, "alice", list).await["present"], 2);
+    // Vor dem Vormerken gesehen: Der Titel soll offenbar noch einmal drankommen. Danach: erledigt.
+    let ratings = "Const,Your Rating,Date Rated,Title,Title Type,Year\ntt0113277,8,2020-05-01,Heat,Movie,1995\ntt0903747,9,2025-01-01,Breaking Bad,TV Series,2008\n";
+    assert_eq!(upload(&app, "alice", ratings).await["seen"], 1);
+    confirm(&app, "alice", json!([])).await;
+    let (_, left) = call(&app, "alice", "GET", "/api/watchlist", None).await;
+    assert_eq!(left.as_array().unwrap().iter().map(|t| &t["title"]).collect::<Vec<_>>(), [&json!("Heat")]);
 }
