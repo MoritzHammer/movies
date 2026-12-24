@@ -26,7 +26,7 @@ test('Letterboxd verbinden: Neues kommt ins Tagebuch, Eigenes nicht doppelt', as
   await expect(panel).toContainText('Zuletzt abgeglichen');
   expect(await designProblems(page)).toEqual([]);
 
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await expect(row(page)).toHaveCount(2);
   await expect(row(page).first()).toContainText('Matrix');
   await expect(row(page).first()).toContainText('3,5 ★');
@@ -38,6 +38,6 @@ test('Letterboxd verbinden: Neues kommt ins Tagebuch, Eigenes nicht doppelt', as
   await expect(name).toBeVisible();
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(panel).toContainText('Verbunden mit moritz');
-  await page.goto('/#/');
+  await page.goto('/#/tagebuch');
   await expect(row(page)).toHaveCount(2);
 });
