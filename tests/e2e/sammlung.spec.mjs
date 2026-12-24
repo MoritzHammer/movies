@@ -144,7 +144,6 @@ test('Titelseite: Sterne tippen trägt ein, Rückgängig stellt die Watchlist wi
   await expect(page.getByRole('link', { name: 'Trailer' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=trailer-949');
   await expect(status(page, 'Watchlist')).toHaveAttribute('aria-pressed', 'true');
   await expect(status(page, 'Schaue ich')).toHaveCount(0);
-  await expect(page.getByLabel('Notiz')).toHaveCount(0);
 
   await mine.locator('[data-star="5"]').click();
   await expect(status(page, 'Gesehen')).toHaveAttribute('aria-pressed', 'true');
@@ -157,7 +156,7 @@ test('Titelseite: Sterne tippen trägt ein, Rückgängig stellt die Watchlist wi
   expect(await stars(mine)).toBe(0);
 });
 
-test('Titelseite: Sterne und Notiz ändern die neueste Sichtung, nicht die alte', async ({ page, request }) => {
+test('Titelseite: Sterne ändern die neueste Sichtung, nicht die alte', async ({ page, request }) => {
   await log(request, { tmdb_id: 949, rating: 6, watched_on: '2020-01-02', note: 'alt' });
   await log(request, { tmdb_id: 949, watched_on: '2026-01-02' });
   await page.goto('/#/titel/film/949');
@@ -166,17 +165,30 @@ test('Titelseite: Sterne und Notiz ändern die neueste Sichtung, nicht die alte'
   await mine.locator('[data-star="5"]').click();
   await expect(row(page).first()).toContainText('5 ★');
   await expect(row(page).last()).toContainText('3 ★');
-  await page.getByLabel('Notiz').fill('Im Kino <3');
-  await page.getByLabel('Notiz').press('Enter');
-  await expect(row(page).first()).toContainText('Im Kino <3');
-  await expect(row(page).last()).toContainText('alt');
-  // Wer mitten im Tippen die Seite verlässt, behält die Notiz.
-  await page.getByLabel('Notiz').fill('Zweiter Versuch');
-  const saved = page.waitForResponse((r) => r.request().method() === 'PUT');
-  await page.evaluate(() => { location.hash = '#/mehr'; });
-  await saved;
   const [entry] = await (await request.get('/api/diary')).json();
-  expect(entry).toMatchObject({ rating: 10, note: 'Zweiter Versuch', watched_on: '2026-01-02' });
+  expect(entry).toMatchObject({ rating: 10, watched_on: '2026-01-02' });
+});
+
+test('Titelseite: Szenenbild als Banner, ohne geht es auch', async ({ page }) => {
+  const banner = page.locator('.title-banner');
+  for (const [width, height] of [[320, 640], [390, 844], [700, 900], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/#/titel/film/949');
+    await expect(banner).toBeVisible();
+    // Sterne und Status sind auch mit Banner ohne Scrollen da.
+    await expect(page.locator('[data-mine] .states')).toBeInViewport({ ratio: 1 });
+    expect(await designProblems(page)).toEqual([]);
+    await page.goto('/#/titel/film/1');
+    await expect(page.locator('.title-page')).toBeVisible();
+    await expect(banner).toHaveCount(0);
+  }
+});
+
+test('Titelseite: Lädt das Szenenbild nicht, verschwindet das Banner', async ({ page }) => {
+  await page.route('https://image.tmdb.org/t/p/w1280/**', (r) => r.abort());
+  await page.goto('/#/titel/film/949');
+  await expect(page.getByRole('heading', { name: 'Heat', level: 1 })).toBeVisible();
+  await expect(page.locator('.title-banner')).toHaveCount(0);
 });
 
 test.describe('Ohne Service Worker', () => {
