@@ -9,6 +9,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 /// Plakate lädt der Browser direkt von dort.
 pub const IMAGE_HOST: &str = "https://image.tmdb.org";
 const API: &str = "https://api.themoviedb.org/3";
+const MAX_TRIES: u64 = 4;
 const MAX_POSTERS: usize = 60;
 const GERMAN: (&str, &str) = ("language", "de-DE");
 
@@ -91,6 +92,17 @@ struct Raw {
 }
 
 #[derive(Deserialize)]
+struct Found {
+    movie_results: Vec<Id>,
+    tv_results: Vec<Id>,
+}
+
+#[derive(Deserialize)]
+struct Id {
+    id: i64,
+}
+
+#[derive(Deserialize)]
 struct Images {
     posters: Vec<Image>,
 }
@@ -152,6 +164,24 @@ impl Tmdb {
         Ok(raw.into_title(kind))
     }
 
+    /// Art und Nummer zu einer Kennung von IMDb.
+    pub async fn find_imdb(&self, imdb_id: &str) -> AppResult<Option<(Kind, i64)>> {
+        let found: Found = self.get(&format!("/find/{imdb_id}"), &[("external_source", "imdb_id")]).await?;
+        let first = |list: &[Id], kind| list.first().map(|i| (kind, i.id));
+        Ok(first(&found.movie_results, Kind::Film).or_else(|| first(&found.tv_results, Kind::Serie)))
+    }
+
+    /// Nur Filme und mit englischen Titeln, denn so nennt Letterboxd sie.
+    pub async fn search_films(&self, name: &str, year: Option<i64>) -> AppResult<Vec<Title>> {
+        let year = year.map(|y| y.to_string()).unwrap_or_default();
+        let mut query = vec![("query", name), ("language", "en-US"), ("include_adult", "false")];
+        if !year.is_empty() {
+            query.push(("year", &year));
+        }
+        let found: RawPage = self.get("/search/movie", &query).await?;
+        Ok(found.results.into_iter().map(|raw| raw.into_title(Kind::Film)).collect())
+    }
+
     /// Plakate zum Auswählen: deutsche, englische und solche ohne Text, die beliebtesten zuerst.
     pub async fn posters(&self, kind: Kind, id: i64) -> AppResult<Vec<String>> {
         let found: Images = self.get(&format!("/{}/{id}/images", kind.path()), &[("include_image_language", "de,en,null")]).await?;
@@ -183,7 +213,17 @@ impl Tmdb {
             tracing::warn!(error = ?err.without_url(), path, "tmdb request failed");
             AppError::Upstream("TMDB ist gerade nicht erreichbar. Versuch es später noch einmal.".into())
         };
-        let resp = request.send().await.map_err(unreachable)?;
+        let mut tries = 0;
+        let resp = loop {
+            let again = request.try_clone().ok_or_else(|| anyhow::anyhow!("Anfrage lässt sich nicht wiederholen"))?;
+            let resp = again.send().await.map_err(unreachable)?;
+            tries += 1;
+            // Zu viele Anfragen auf einmal, etwa beim Import: kurz warten und noch einmal.
+            if resp.status() != StatusCode::TOO_MANY_REQUESTS || tries == MAX_TRIES {
+                break resp;
+            }
+            tokio::time::sleep(Duration::from_secs(tries)).await;
+        };
         match resp.status() {
             StatusCode::NOT_FOUND => Err(AppError::NotFound),
             StatusCode::UNAUTHORIZED => Err(AppError::Upstream("TMDB lehnt den Schlüssel ab. Bitte TMDB_API_KEY in der .env prüfen.".into())),

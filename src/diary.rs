@@ -130,9 +130,10 @@ async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): J
 
 async fn update(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>, Json(mut input): Json<Viewing>) -> AppResult<StatusCode> {
     input.check(&app.kit).await?;
+    // Geändertes gilt als von Hand eingetragen, damit kein Import es überschreibt.
     // Bei Filmen bleibt die Staffel leer, egal was ankommt.
     let done = sqlx::query(
-        "UPDATE viewings SET watched_on = ?, rating = ?, note = ?,
+        "UPDATE viewings SET watched_on = ?, rating = ?, note = ?, source = NULL,
             season = CASE WHEN (SELECT kind FROM titles WHERE id = title_id) = 'serie' THEN ? END
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
     )

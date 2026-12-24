@@ -58,8 +58,40 @@ async fn search(Query(query): Query<HashMap<String, String>>, headers: HeaderMap
     (StatusCode::OK, Json(json!({ "page": page, "total_pages": 2, "total_results": 4, "results": results })))
 }
 
+async fn find(Path(id): Path<String>) -> Json<Value> {
+    Json(match id.as_str() {
+        "tt0113277" => json!({ "movie_results": [heat()], "tv_results": [] }),
+        "tt0903747" => json!({ "movie_results": [], "tv_results": [breaking_bad()] }),
+        _ => json!({ "movie_results": [], "tv_results": [] }),
+    })
+}
+
+/// Englische Titel, wie der Import sie sucht. „Twin“ gibt es zweimal.
+async fn search_films(Query(query): Query<HashMap<String, String>>) -> Json<Value> {
+    let film = |id: i64, title: &str, date: &str| json!({ "id": id, "title": title, "release_date": date, "vote_count": 100 });
+    let results = match query["query"].as_str() {
+        "Heat" => vec![heat()],
+        "Twin" => vec![film(949, "Twin", "2000-01-01"), film(950, "Twin", "2000-05-01")],
+        _ => vec![],
+    };
+    Json(json!({ "page": 1, "total_pages": 1, "results": results }))
+}
+
+/// ZIP-Datei wie der Export von Letterboxd.
+pub fn zip_file(files: &[(&str, &str)]) -> Vec<u8> {
+    use std::io::Write as _;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    for (name, content) in files {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(content.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
 pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search))
+        .route("/search/movie", get(search_films))
+        .route("/find/{id}", get(find))
         .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))
         // Statt eines Bildes die Adresse, damit der Test sieht, was geholt wurde.
         .route("/t/p/{size}/{file}", get(|uri: axum::http::Uri| async move { Json(uri.path().to_string()) }));

@@ -8,6 +8,8 @@ publish = false
 anyhow = "1"
 axum = "0.8"
 bauhaus-kit = { path = "kit/rust" }
+# Import und Export: Anführungszeichen, Kommas und Zeilenumbrüche in Titeln sicher lesen und schreiben.
+csv = "1"
 # Einziger Weg zu TMDB. rustls statt OpenSSL, damit das Image ohne weitere Pakete auskommt.
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
 rust-embed = "8"
@@ -16,9 +18,12 @@ serde_json = "1"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
 tracing = "0.1"
+# Letterboxd liefert den Export als ZIP. Nur das Verfahren, das dort vorkommt.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
 bauhaus-kit = { path = "kit/rust", features = ["testing"] }
+tower = { version = "0.5", features = ["util"] }
 
 [profile.release]
 lto = "thin"

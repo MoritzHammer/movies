@@ -33,3 +33,7 @@
 .tmdb-logo { width: 64px; height: 64px; }
 /* Auf dem durchscheinenden Blatt reicht Rot sonst nicht für 4,5:1. */
 .form-actions .btn--danger { background: var(--paper); }
+
+.import-help { list-style: disc; padding-left: var(--space-5); }
+.import-count { flex: none; min-width: 60px; font-size: var(--title-sm); }
+.import-summary { display: list-item; list-style-position: inside; padding-block: var(--space-3); font-weight: 700; }

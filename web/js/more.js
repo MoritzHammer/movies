@@ -12,6 +12,11 @@ export function moreView({ root }) {
         <button type="button" data-theme="system">System</button>
       </div>
     </section>
+    <section class="panel stack" aria-labelledby="data-title">
+      <h2 class="panel-title" id="data-title">Deine Daten</h2>
+      <p class="body-copy">Bewertungen aus IMDb und Letterboxd übernehmen oder alles als CSV sichern.</p>
+      <div><a class="btn" href="#/import">Import und Export</a></div>
+    </section>
     <section class="panel stack" aria-labelledby="source-title">
       <h2 class="panel-title" id="source-title">Datenquelle</h2>
       <p class="body-copy">Filmdaten, Plakate und Durchschnittswerte kommen von <a class="text-link" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p>
