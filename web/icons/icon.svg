@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#F5F2EC"/><rect x="112" y="112" width="136" height="288" fill="#111111"/><circle cx="332" cy="180" r="68" fill="#F2B705"/><path d="M264 264h136v136z" fill="#C42222"/><path d="M264 264v136h136z" fill="#144DB3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <style>.b{fill:#F4F2EC}.s{fill:#131416}@media (prefers-color-scheme:dark){.b{fill:#131416}.s{fill:#F4F2EC}}</style>
+  <rect width="512" height="512" class="b"/>
+  <path d="M124.33 52H237.67V460H124.33ZM158.33 97.33V142.67H203.67V97.33ZM158.33 188V233.33H203.67V188ZM158.33 278.67V324H203.67V278.67ZM158.33 369.33V414.67H203.67V369.33Z" fill-rule="evenodd" class="s"/>
+  <path d="M261.67 52L387.67 115L261.67 178Z" fill="#E6231C"/>
+  <circle cx="324.67" cy="259" r="63" fill="#0A58EA"/>
+  <path d="M324.67 340.17L339.54 385.94L387.67 385.94L348.73 414.23L363.6 460L324.67 431.71L285.73 460L300.6 414.23L261.67 385.94L309.79 385.94Z" fill="#FBBF00"/>
+</svg>
