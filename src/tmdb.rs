@@ -62,10 +62,28 @@ pub struct Title {
     pub seasons: Option<i64>,
     /// Minuten, bei Serien je Folge. Auch nur in der Einzelabfrage.
     pub runtime: Option<i64>,
+    #[serde(flatten)]
+    #[sqlx(flatten)]
+    pub about: About,
     /// Auch nur in der Einzelabfrage, ohne Specials.
     #[serde(skip)]
     #[sqlx(skip)]
     pub season_list: Vec<Season>,
+}
+
+/// Nur für die Seite eines Titels, deshalb fehlen diese Angaben in Listen.
+#[derive(Debug, Clone, Default, Serialize, sqlx::FromRow)]
+#[sqlx(default)]
+pub struct About {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backdrop: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overview: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genres: Option<String>,
+    /// Kennung des Videos bei YouTube.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trailer: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -130,6 +148,40 @@ struct Raw {
     #[serde(default)]
     seasons: Vec<RawSeason>,
     external_ids: Option<ExternalIds>,
+    backdrop_path: Option<String>,
+    overview: Option<String>,
+    #[serde(default)]
+    genres: Vec<Genre>,
+    videos: Option<Videos>,
+}
+
+#[derive(Deserialize)]
+struct Genre {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Videos {
+    results: Vec<Video>,
+}
+
+#[derive(Deserialize)]
+struct Video {
+    key: String,
+    site: String,
+    #[serde(rename = "type")]
+    kind: String,
+    iso_639_1: Option<String>,
+    #[serde(default)]
+    official: bool,
+}
+
+/// Am liebsten auf Deutsch und vom Verleih. Die Kennung landet in einer Adresse, deshalb nur die Form von YouTube.
+fn trailer(videos: Vec<Video>) -> Option<String> {
+    let usable = |v: &Video| {
+        v.site == "YouTube" && v.kind == "Trailer" && !v.key.is_empty() && v.key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
+    videos.into_iter().filter(usable).min_by_key(|v| (v.iso_639_1.as_deref() != Some("de"), !v.official)).map(|v| v.key)
 }
 
 #[derive(Deserialize)]
@@ -210,7 +262,14 @@ impl Raw {
             episodes: s.episode_count.unwrap_or(0),
             complete: next.is_none_or(|n| s.season_number < n),
         };
+        let genres: Vec<String> = self.genres.into_iter().map(|g| g.name).collect();
         Title {
+            about: About {
+                backdrop: self.backdrop_path.filter(|p| is_image_path(p)),
+                overview: self.overview.map(|o| o.trim().to_string()).filter(|o| !o.is_empty()),
+                genres: (!genres.is_empty()).then(|| genres.join(", ")),
+                trailer: self.videos.and_then(|v| trailer(v.results)),
+            },
             season_list: self.seasons.into_iter().filter(|s| s.season_number > 0).map(season).collect(),
             kind,
             tmdb_id: self.id,
@@ -257,7 +316,7 @@ impl Tmdb {
     }
 
     pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
-        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", "external_ids"), GERMAN]).await?;
+        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", "external_ids,videos"), ("include_video_language", "de,en"), GERMAN]).await?;
         Ok(raw.into_title(kind))
     }
 
@@ -372,6 +431,15 @@ mod tests {
             assert!(text.contains(expected), "{text}");
             assert!(!text.contains("geheim"));
         }
+    }
+
+    #[test]
+    fn trailer_deutsch_zuerst_und_nur_von_youtube() {
+        let video = |key: &str, site: &str, kind: &str, lang: &str, official: bool| serde_json::from_value::<Video>(serde_json::json!({ "key": key, "site": site, "type": kind, "iso_639_1": lang, "official": official })).unwrap();
+        let en = || video("en_1", "YouTube", "Trailer", "en", true);
+        assert_eq!(trailer(vec![en(), video("de-1", "YouTube", "Trailer", "de", false), video("de-2", "YouTube", "Trailer", "de", true)]).as_deref(), Some("de-2"));
+        assert_eq!(trailer(vec![video("x", "Vimeo", "Trailer", "de", true), video("y", "YouTube", "Clip", "de", true), video("a&b=c", "YouTube", "Trailer", "de", true), en()]).as_deref(), Some("en_1"));
+        assert_eq!(trailer(vec![]), None);
     }
 
     #[test]

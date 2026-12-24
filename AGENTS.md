@@ -15,7 +15,8 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie), `watchlist` (mit `started_at` heißt „Schaue ich gerade“), `poster_choices` und `dismissals`. Wer ein Plakat ausgibt, nimmt `COALESCE(p.path, t.poster)`.
 - `src/import/`: Datei lesen (`parse`), Titel zuordnen (`lookup`), Änderungen planen (`plan`). Vorschau und Übernahme nutzen denselben Plan. `viewings.source` ist leer bei allem, was von Hand kommt oder geändert wurde, das rührt kein Import an.
 - `web/js/stats.js`: Statistik, rechnet im Browser aus Tagebuch und Watchlist und geht deshalb offline.
-- `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht.
+- `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht. Startseite ist die Sammlung (`collection.js`): jeder Titel einmal, im Browser aus Tagebuch und Watchlist zusammengesetzt, damit sie offline geht.
+- `web/js/status.js`: Sterne und Status eines Titels, einmal für seine Seite und fürs Plakat unter der Maus. Sterne gelten der neuesten Sichtung.
 - `migrations/`: nur ergänzen, nie ändern.
 
 ## Prüfen, vor jedem Commit

@@ -3,6 +3,8 @@ export const fakePosters = (page) => page.route('https://image.tmdb.org/**', (r)
 
 export const addButton = (page) => page.getByRole('button', { name: '+ Film' });
 export const row = (page) => page.locator('#main .list-row');
+/** Plakate der Sammlung, auf Wunsch nur das mit diesem Titel. */
+export const card = (page, title) => (title ? page.locator('.wall a').filter({ has: page.getByText(title, { exact: true }) }) : page.locator('.wall a'));
 
 /** Sucht über „+ Film“ und tippt den ersten Treffer an. Gibt den Dialog zum Eintragen zurück. */
 export async function pick(page, query) {

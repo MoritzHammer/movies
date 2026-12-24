@@ -23,7 +23,7 @@ fn heat() -> Value {
 
 fn breaking_bad() -> Value {
     json!({ "id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "first_air_date": "2008-01-20", "poster_path": "/bb.jpg",
-        "vote_average": 8.9, "vote_count": 15000 })
+        "vote_average": 8.9, "vote_count": 15000, "backdrop_path": "/bb-szene.jpg", "overview": " Ein Lehrer wird kriminell. " })
 }
 
 /// Specials, dann Staffel 1 bis 3 alt, 4 und 5 neuer, 6 angekündigt.
@@ -48,7 +48,8 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
     }
     match (kind.as_str(), id) {
         ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" } })))),
-        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
+        ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "genres": [{ "id": 18, "name": "Drama" }, { "id": 80, "name": "Krimi" }],
+            "videos": { "results": [{ "key": "abc-DE_1", "site": "YouTube", "type": "Trailer", "iso_639_1": "de", "official": true }] }, "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
 }

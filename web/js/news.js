@@ -6,13 +6,17 @@ import { filmInfo, filmLink, openViewing, poster } from './film.js';
 
 const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
-/** Zeile über dem Tagebuch. Ohne Neues oder ohne Antwort bleibt der Platz leer. */
-export function mountNewsHint(el, news) {
-  const parts = [
-    news?.seen.length && (news.seen.length === 1 ? '1 Vorschlag aus Jellyfin' : `${news.more ? 'Über ' : ''}${news.seen.length} Vorschläge aus Jellyfin`),
-    news?.seasons.length && (news.seasons.length === 1 ? `Neue Staffel: ${news.seasons[0].title}` : `Neue Staffeln bei ${news.seasons.length} Serien`),
-  ].filter(Boolean);
-  render(el, parts.length ? html`<a class="news-hint" href="#/neu"><strong>Neu für dich</strong><span>${parts.join(' · ')}</span></a>` : html``);
+/** Zeile über der Sammlung: der neueste Vorschlag zum Bewerten, sonst neue Staffeln. Ohne Neues bleibt der Platz leer. */
+export function mountNewsHint(el, news, onChanged) {
+  const film = news?.seen[0];
+  const show = news?.seasons[0];
+  if (!film && !show) { render(el, html``); return; }
+  const others = news.seen.length + news.seasons.length - 1;
+  const more = others > 0 && `${news.more ? 'über ' : ''}${others} ${others === 1 ? 'weiterer Hinweis' : 'weitere Hinweise'}`;
+  const [title, text] = film ? [`${film.title} gesehen?`, `Am ${new Date(`${film.watched_on}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} in Jellyfin`] : [`Neue Staffel: ${show.title}`, seasonText(show)];
+  render(el, html`<div class="news-hint"><a class="grow film-link" href="#/neu">${poster(film ?? show)}<span class="grow film-main"><strong>${title}</strong><span class="meta-label">${[text, more].filter(Boolean).join(' · ')}</span></span></a>
+    ${film ? html`<button type="button" class="btn" data-log-first>Bewerten</button>` : ''}</div>`);
+  $('[data-log-first]', el)?.addEventListener('click', () => openViewing({ film, onChanged }));
 }
 
 const seasonText = (s) => `${s.first_season === s.last_season ? `Staffel ${s.last_season}` : `Staffel ${s.first_season} bis ${s.last_season}`}, seit ${date(s.air_date)}`;
