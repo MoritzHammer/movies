@@ -13,9 +13,11 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/omdb.rs`: einziger Weg zu OMDb, für IMDb und Rotten Tomatoes. Für den Schlüssel gilt dasselbe wie bei TMDB. Lädt erst beim Öffnen einer Titelseite, ohne Schlüssel oder Antwort fehlen die Werte einfach.
 - `src/news.rs`: „Neu für dich“, neue Staffeln und Vorschläge aus Jellyfin. Wird berechnet, gespeichert ist nur Ausgeblendetes (`dismissals`).
 - `src/titles.rs`: Daten zu Filmen und Serien, gemeinsam für alle Nutzer. Eindeutig sind erst Art (`film`, `serie`) und TMDB-Nummer zusammen.
-- Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie), `watchlist` (mit `started_at` heißt „Schaue ich gerade“), `poster_choices` und `dismissals`. Wer ein Plakat ausgibt, nimmt `COALESCE(p.path, t.poster)`.
+- Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie), `watchlist` (mit `started_at` heißt „Schaue ich gerade“), `poster_choices`, `favorites` und `dismissals`. Wer ein Plakat ausgibt, nimmt `COALESCE(p.path, t.poster)`.
 - `src/import/`: Datei lesen (`parse`), Titel zuordnen (`lookup`), Änderungen planen (`plan`). Vorschau und Übernahme nutzen denselben Plan. Jede Letterboxd-CSV geht auch einzeln, und in jeder Reihenfolge muss dasselbe herauskommen. Letterboxd führt auch Miniserien; steht ihr ein gleichnamiger Film aus dem Jahr gegenüber, wird gefragt. `viewings.source` ist leer bei allem, was von Hand kommt oder geändert wurde, das rührt kein Import an.
+- `src/favorites.rs`, `web/js/favorites.js`: je vier Lieblingsfilme und Lieblingsserien. Gespeichert wird immer die ganze Reihe einer Art.
 - `web/js/stats.js`: Statistik, rechnet im Browser aus Tagebuch und Watchlist und geht deshalb offline.
+- `web/js/rated.js`: eigene Bewertungen nach Sternen und die Auswahl von Art und Jahr. Verteilung, Schnitt und Seite zählen gleich: jeder Titel und jede Staffel einmal, mit den neuesten Sternen.
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht. Startseite ist die Sammlung (`collection.js`): jeder Titel einmal, im Browser aus Tagebuch und Watchlist zusammengesetzt, damit sie offline geht.
 - `web/js/log-letterboxd.js`: „In Letterboxd eintragen“ für Filme. Auf iPhone und iPad ein Link in die App mit Titel, Tag und Sternen, sonst die Filmseite. Nie mit Notiz.
 - `web/js/status.js`: Sterne und Status eines Titels, einmal für seine Seite und fürs Plakat unter der Maus. Sterne gelten der neuesten Sichtung.

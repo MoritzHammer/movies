@@ -1,5 +1,6 @@
 mod diary;
 mod export;
+mod favorites;
 mod import;
 mod jellyfin;
 mod jellyseerr;
@@ -55,6 +56,7 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
     };
     let api = diary::routes(movies.clone())
         .merge(export::routes(movies.clone()))
+        .merge(favorites::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
         .merge(letterboxd::routes(movies.clone()))
         .merge(news::routes(movies.clone()))

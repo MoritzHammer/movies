@@ -6,6 +6,7 @@ import { diaryView } from './diary.js';
 import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
+import { ratedView } from './rated.js';
 import { openAddFilm, searchView } from './search.js';
 import { statsView } from './stats.js';
 import { titleView } from './title.js';
@@ -22,7 +23,8 @@ const router = startRouter({
     { path: '/suche', tab: 'suche', view: searchView },
     { path: '/titel/:kind/:id', view: titleView },
     { path: '/neu', tab: 'sammlung', view: newsView },
-    { path: '/statistik', tab: 'mehr', view: statsView },
+    { path: '/statistik', tab: 'statistik', view: statsView },
+    { path: '/bewertungen', tab: 'statistik', view: ratedView },
     { path: '/import', tab: 'mehr', view: importView },
     { path: '/mehr', tab: 'mehr', view: moreView },
   ],

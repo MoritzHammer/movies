@@ -1,18 +1,18 @@
 // Statistik aus Tagebuch und Watchlist, im Browser gerechnet. So geht sie auch offline.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { mountFavorites } from './favorites.js';
 import { decimal } from './film.js';
+import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
 
 const CELL = 14;
 const STEP = 17;
 const TOP = 16; // Platz für die Monatsnamen
 const MAX_YEARS = 12;
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const KINDS = [['', 'Alles'], ['film', 'Filme'], ['serie', 'Serien']];
 
 const iso = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 const longDate = (day) => new Date(`${day}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
-const count = (n, one, many) => `${n.toLocaleString('de-DE')} ${n === 1 ? one : many}`;
 const name = (e) => (e.season ? `${e.title}, Staffel ${e.season}` : e.title);
 
 function byDay(entries) {
@@ -73,7 +73,10 @@ function perYear(entries) {
   return older ? [{ label: 'vor', long: `Vor ${first}`, n: older }, ...bars] : bars;
 }
 
-const perStar = (rated) => Array.from({ length: 10 }, (_, i) => ({ label: `${((i + 1) / 2).toLocaleString('de-DE')}`, long: `${((i + 1) / 2).toLocaleString('de-DE')} Sterne`, n: rated.filter((e) => e.rating === i + 1).length }));
+const perStar = (rated) => Array.from({ length: 10 }, (_, i) => i + 1).map((r) => ({ label: stars(r), long: `${stars(r)} Sterne`, n: rated.filter((e) => e.rating === r).length }));
+
+/** Bei Gleichstand gewinnt die höhere Zahl. */
+const mostGiven = (rated) => perStar(rated).reduce((top, b) => (b.n >= top.n ? b : top)).label;
 
 /** Alles, was früher schon einmal im Tagebuch stand. all ist nach Datum sortiert, neueste zuerst. */
 function rewatched(all) {
@@ -85,21 +88,24 @@ function rewatched(all) {
 }
 
 export async function statsView({ root, query, signal }) {
-  const [all, listed] = await Promise.all([api.get('/api/diary', { signal }), api.get('/api/watchlist', { signal })]);
+  const [all, listed, favorites] = await Promise.all(['/api/diary', '/api/watchlist', '/api/favorites'].map((path) => api.get(path, { signal })));
+  render(root, html`<div class="page-head"><h1 class="section-title">Statistik</h1></div>
+    <div class="stack stack--loose"><div class="favorites-pair" data-favorites-pair></div><div class="stack stack--loose" data-stats></div></div>`);
+  mountFavorites($('[data-favorites-pair]', root), { favorites, entries: all });
+  const el = $('[data-stats]', root);
   if (!all.length) {
-    render(root, html`<div class="page-head"><h1 class="section-title">Statistik</h1></div>
-      <div class="state-box"><h2 class="panel-title">Noch keine Zahlen</h2><p class="body-copy">Sobald etwas im Tagebuch steht, siehst du hier deine Statistik.</p></div>`);
+    render(el, html`<div class="state-box"><h2 class="panel-title">Noch keine Zahlen</h2><p class="body-copy">Sobald etwas im Tagebuch steht, siehst du hier deine Statistik.</p></div>`);
     return;
   }
-  const years = [...new Set(all.map((e) => e.watched_on.slice(0, 4)))];
+  const years = yearsOf(all);
   const again = rewatched(all);
-  let year = years.includes(query.get('jahr')) ? query.get('jahr') : '';
-  let kind = KINDS.some(([k]) => k === query.get('art')) ? query.get('art') : '';
+  const period = readPeriod(query, years);
 
   const draw = () => {
-    const ofKind = all.filter((e) => !kind || e.kind === kind);
-    const entries = ofKind.filter((e) => e.watched_on.startsWith(year));
-    const rated = entries.filter((e) => e.rating);
+    const { jahr: year, art: kind } = period;
+    const ofKind = inPeriod(all, { jahr: '', art: kind });
+    const entries = inPeriod(all, period);
+    const rated = ratedTitles(entries);
     const days = byDay(ofKind);
     const cal = calendar(days, year && Number(year));
     const active = cal.cells.filter((c) => c.level).length;
@@ -113,20 +119,17 @@ export async function statsView({ root, query, signal }) {
     const list = listed.filter((f) => !kind || f.kind === kind);
     const panel = (title, body, sub = '') => html`<section class="panel stack"><div class="stack stack--tight"><h2 class="panel-title">${title}</h2>${sub ? html`<p class="meta-label">${sub}</p>` : ''}</div>${body}</section>`;
 
-    render(root, html`
-      <div class="page-head"><h1 class="section-title">Statistik</h1></div>
-      <div class="stack stack--loose">
-        <div class="row row--between">
-          <div class="seg-group" role="group" aria-label="Filme oder Serien">${KINDS.map(([key, label]) => html`<button type="button" data-kind="${key}" aria-pressed="${String(key === kind)}">${label}</button>`)}</div>
-          <select class="select sort-select" data-year aria-label="Jahr"><option value="">Alle Jahre</option>${years.map((y) => html`<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`)}</select>
-        </div>
+    render(el, html`
+        ${periodBar(period, years)}
+        ${panel('Deine Bewertungen', rated.length ? html`<div class="rating-columns" data-rating-columns>${columns(perStar(rated))}</div>
+          <div><a class="btn" href="${periodLink('#/bewertungen', period)}">Alle nach Sternen ansehen</a></div>` : html`<p class="body-copy">Noch keine Bewertung.</p>`,
+          rated.length ? `${count(rated.length, 'Titel', 'Titel')} mit Sternen, am häufigsten ${mostGiven(rated)} ★` : '')}
         <ul class="kpi-grid">${kpis.map(([color, value, label]) => html`<li class="kpi kpi--${color}"><span class="big-number">${value}</span><span class="meta-label">${label}</span></li>`)}</ul>
         ${panel(year ? `Kalender ${year}` : 'Letzte 12 Monate', html`
           <div class="heat-scroll" tabindex="0" role="group" aria-label="Kalender, seitlich verschiebbar">${calendarSvg(cal, `${count(active, 'Tag', 'Tage')} mit Eintrag`)}</div>
           <div class="row row--between"><p class="body-copy" role="status" data-day>Tippe auf einen Tag.</p>
             <span class="heat-legend meta-label" aria-hidden="true">Weniger${[0, 1, 2, 3, 4].map((n) => html`<svg class="heat" width="${CELL}" height="${CELL}"><rect class="heat-${n}" width="${CELL}" height="${CELL}" rx="2"/></svg>`)}Mehr</span></div>`)}
         <div class="stats-grid">
-          ${panel('Sterne', rated.length ? columns(perStar(rated)) : html`<p class="body-copy">Noch keine Bewertung.</p>`, count(rated.length, 'Bewertung', 'Bewertungen'))}
           ${year ? panel('Pro Monat', columns(perMonth(entries))) : panel('Pro Jahr', entries.length ? columns(perYear(entries)) : html`<p class="body-copy">Noch keine Einträge.</p>`)}
           ${panel('Was du siehst', barList([
             ['film', 'Filme', (e) => e.kind === 'film'],
@@ -138,11 +141,10 @@ export async function statsView({ root, query, signal }) {
             ...(kind === 'film' ? [] : [{ label: 'Schaue ich gerade', n: list.filter((f) => f.started).length }]),
             { label: 'Auf der Watchlist', n: list.filter((f) => !f.started).length },
           ]), 'Titel insgesamt, über alle Jahre')}
-        </div>
-      </div>`);
+        </div>`);
 
-    for (const el of root.querySelectorAll('[data-value]')) el.style.setProperty('--value', `${el.dataset.value}%`);
-    const scroll = $('.heat-scroll', root);
+    for (const bar of el.querySelectorAll('[data-value]')) bar.style.setProperty('--value', `${bar.dataset.value}%`);
+    const scroll = $('.heat-scroll', el);
     // Am Handy passt nicht alles hin: Das Neueste zuerst zeigen.
     if (!year || Number(year) === new Date().getFullYear()) {
       const now = cal.cells.findLast((c) => c.key <= iso(new Date()));
@@ -156,16 +158,15 @@ export async function statsView({ root, query, signal }) {
       if (!cell) return;
       $('.heat-picked', scroll)?.classList.remove('heat-picked');
       $(`[data-cell="${cal.cells.indexOf(cell)}"]`, scroll).classList.add('heat-picked');
-      $('[data-day]', root).textContent = cell.text;
+      $('[data-day]', el).textContent = cell.text;
     });
-    const apply = (focus) => {
-      const active = Object.entries({ jahr: year, art: kind }).filter(([, v]) => v);
-      history.replaceState(null, '', active.length ? `#/statistik?${new URLSearchParams(active)}` : '#/statistik');
-      draw();
-      $(focus, root).focus({ preventScroll: true });
-    };
-    for (const btn of root.querySelectorAll('[data-kind]')) btn.addEventListener('click', () => { kind = btn.dataset.kind; apply(`[data-kind="${kind}"]`); });
-    $('[data-year]', root).addEventListener('change', (e) => { year = e.target.value; apply('[data-year]'); });
+    // Abkürzung für Finger und Maus. Mit der Tastatur führt der Knopf darunter zur selben Seite.
+    $('[data-rating-columns]', el)?.addEventListener('click', (e) => {
+      const bars = [...el.querySelectorAll('[data-rating-columns] li')];
+      const rating = bars.indexOf(e.target.closest('li')) + 1;
+      if (rated.some((r) => r.rating === rating)) location.hash = periodLink('#/bewertungen', { ...period, sterne: rating });
+    });
+    bindPeriod(el, '#/statistik', period, draw);
   };
   draw();
 }

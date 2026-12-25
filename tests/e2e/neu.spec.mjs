@@ -129,8 +129,10 @@ test('Statistik zählt richtig, filtert, zeigt Tage und geht offline', async ({ 
   await page.reload();
   const kpis = () => page.locator('.kpi .big-number').allTextContents();
   const panel = (name) => page.locator('.panel').filter({ has: page.getByRole('heading', { name, exact: true }) });
-  await expect.poll(kpis).toEqual(['4', '4,5', '3', '1']);
-  await expect(panel('Sterne').locator('[aria-label="4,5 Sterne: 1"]')).toBeVisible();
+  await expect.poll(kpis).toEqual(['4', '4,8', '3', '1']);
+  // „Heat“ zählt einmal, mit der neuesten Bewertung.
+  await expect(panel('Deine Bewertungen').locator('[aria-label="4,5 Sterne: 1"]')).toBeVisible();
+  await expect(panel('Deine Bewertungen').locator('[aria-label="4 Sterne: 0"]')).toBeVisible();
   await expect(panel('Pro Jahr').locator('[aria-label="2026: 3"]')).toBeVisible();
   await expect(panel('Was du siehst')).toContainText('Einzelne Staffeln1');
   await expect(panel('Dein Stand')).toContainText('Gesehen3');
