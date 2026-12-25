@@ -91,7 +91,7 @@ mod tests {
                 "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": null, "seen": true, "watchlist": false })
         );
         assert_eq!(found["results"][1]["year"], json!(null));
-        // Die Person aus der Antwort fehlt, die Serie ist dabei.
+        // Filme und Serien kommen aus zwei Abfragen.
         assert_eq!(found["results"].as_array().unwrap().len(), 3);
         assert_eq!(found["results"][2]["kind"], "serie");
 
@@ -104,6 +104,18 @@ mod tests {
         }
         let (_, found) = call(&app, "bob", "GET", "/api/search?q=heat&page=2", None).await;
         assert_eq!(found["more"], false);
+    }
+
+    /// Es gibt viele Titel namens „Obsession“, der gesuchte heißt auf Deutsch auch noch anders.
+    #[tokio::test]
+    async fn gleiche_namen_stehen_vorn_und_das_jahr_grenzt_ein() {
+        let (_, app) = app("suche-obsession").await;
+        for (query, expected) in [("obsession", vec![4, 5, 3, 2]), ("obsession%202026", vec![4]), ("obsession%20(2026)", vec![4])] {
+            let (status, found) = call(&app, "alice", "GET", &format!("/api/search?q={query}"), None).await;
+            assert_eq!(status, 200);
+            let ids: Vec<i64> = found["results"].as_array().unwrap().iter().map(|hit| hit["tmdb_id"].as_i64().unwrap()).collect();
+            assert_eq!(ids, expected, "{query}");
+        }
     }
 
     #[tokio::test]

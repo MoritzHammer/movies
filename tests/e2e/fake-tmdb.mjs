@@ -48,20 +48,17 @@ createServer((req, res) => {
   }
   if (pathname === '/') return send(200, {});
   if (searchParams.get('api_key') !== 'test') return send(401, { status_code: 7, success: false });
-  if (pathname === '/search/multi') {
+  if (pathname === '/search/movie' || pathname === '/search/tv') {
+    const kind = pathname.slice('/search/'.length);
     const q = searchParams.get('query').toLowerCase();
     if (q === 'ausfall') return send(503, { status_code: 9, success: false });
-    const page = Number(searchParams.get('page'));
-    const all = FILMS.filter((f) => `${f.title ?? f.name} ${f.original_title ?? ''}`.toLowerCase().includes(q)).map(({ kind, number_of_seasons, ...f }) => ({ ...f, media_type: kind }));
+    const page = Number(searchParams.get('page') ?? 1);
+    const year = searchParams.get('year') ?? searchParams.get('first_air_date_year') ?? '';
+    // Der Import fragt auf Englisch, da zählt nur der Originaltitel.
+    const german = searchParams.get('language') === 'de-DE';
+    const name = (f) => `${german ? f.title ?? f.name : ''} ${f.original_title ?? f.original_name}`.toLowerCase();
+    const all = FILMS.filter((f) => f.kind === kind && name(f).includes(q) && (!german || (f.release_date ?? f.first_air_date).startsWith(year))).map(({ kind: _, number_of_seasons, ...f }) => f);
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE), total_results: all.length });
-  }
-  if (pathname === '/search/movie') {
-    const q = searchParams.get('query').toLowerCase();
-    return send(200, { page: 1, total_pages: 1, results: FILMS.filter((f) => f.kind === 'movie' && f.original_title.toLowerCase().includes(q)) });
-  }
-  if (pathname === '/search/tv') {
-    const q = searchParams.get('query').toLowerCase();
-    return send(200, { page: 1, total_pages: 1, results: FILMS.filter((f) => f.kind === 'tv' && f.name.toLowerCase().includes(q)) });
   }
   if (pathname.startsWith('/find/')) {
     const hit = FILMS.find((f) => pathname === `/find/${IMDB[f.id]}`);
