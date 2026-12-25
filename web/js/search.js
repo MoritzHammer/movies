@@ -1,21 +1,27 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { starsText } from '/kit/js/stars.js';
 import { openModal } from '/kit/js/ui.js';
 import { filmInfo, filmLink, openViewing, poster } from './film.js';
 
 const WAIT = 300; // Millisekunden nach dem letzten Buchstaben
 let nextId = 0;
 
-/** Suchfeld mit Treffern. Gibt eine Funktion zurück, die laufende Anfragen beendet. */
-function mountSearch(el, { query = '', onQuery, onPick }) {
+const LABELS = { film: 'Film', serie: 'Serie' };
+
+/**
+ * Suchfeld mit Treffern. Gibt eine Funktion zurück, die laufende Anfragen beendet.
+ * kind zeigt nur Filme oder nur Serien. suggestions stehen da, solange nichts gesucht wird.
+ */
+export function mountSearch(el, { query = '', kind = '', suggestions = [], hint = '', onQuery, onPick }) {
   const id = `film-search-${++nextId}`;
-  let films = [];
+  let films = suggestions;
   let page = 1;
   let timer;
   let controller = new AbortController();
 
   render(el, html`
-    <form class="field" role="search"><label for="${id}">Film oder Serie</label><input class="input" id="${id}" data-query type="search" enterkeyhint="search" autocomplete="off" maxlength="200" value="${query}"></form>
+    <form class="field" role="search"><label for="${id}">${LABELS[kind] ?? 'Film oder Serie'}</label><input class="input" id="${id}" data-query type="search" enterkeyhint="search" autocomplete="off" maxlength="200" value="${query}"></form>
     <p class="meta-label" role="status"></p>
     <div data-hits></div>`);
   const input = $('input', el);
@@ -23,14 +29,20 @@ function mountSearch(el, { query = '', onQuery, onPick }) {
   const hits = $('[data-hits]', el);
 
   const draw = (more) => {
-    render(hits, films.length ? html`
+    render(hits, films.length || more ? html`
       <ul class="list">${films.map((f, i) => html`
         <li><button type="button" class="list-row" data-film="${i}">
           ${poster(f)}
           <span class="grow film-main"><span class="list-row-title">${f.title}</span><span class="meta-label">${filmInfo(f)}</span></span>
-          ${f.seen ? html`<span class="badge badge--done">Gesehen</span>` : f.watchlist ? html`<span class="badge badge--active">Watchlist</span>` : ''}
+          ${f.rating ? starsText(f.rating) : f.seen ? html`<span class="badge badge--done">Gesehen</span>` : f.watchlist ? html`<span class="badge badge--active">Watchlist</span>` : ''}
         </button></li>`)}</ul>
       ${more ? html`<div class="form-actions"><button type="button" class="btn" data-more>Mehr Treffer</button></div>` : ''}` : html``);
+  };
+
+  const showSuggestions = () => {
+    films = suggestions;
+    status.textContent = films.length ? hint : '';
+    draw(false);
   };
 
   const load = async (nextPage) => {
@@ -40,17 +52,17 @@ function mountSearch(el, { query = '', onQuery, onPick }) {
     const { signal } = controller;
     const q = input.value.trim();
     onQuery?.(q);
-    if (!q) { films = []; status.textContent = ''; draw(false); return; }
+    if (!q) { showSuggestions(); return; }
     status.textContent = 'Suche läuft …';
     try {
       const found = await api.get(`/api/search?${new URLSearchParams({ q, page: nextPage })}`, { signal });
       if (signal.aborted) return;
       const from = nextPage === 1 ? 0 : films.length;
       page = nextPage;
-      films = [...films.slice(0, from), ...found.results];
-      status.textContent = films.length ? '' : `Nichts zu „${q}“ gefunden.`;
+      films = [...films.slice(0, from), ...found.results.filter((f) => !kind || f.kind === kind)];
+      status.textContent = films.length ? '' : found.more ? `Noch nichts zu „${q}“ dabei.` : `Nichts zu „${q}“ gefunden.`;
       draw(found.more);
-      if (from) $(`[data-film="${from}"]`, hits)?.focus({ preventScroll: true });
+      if (from && films.length > from) $(`[data-film="${from}"]`, hits)?.focus({ preventScroll: true });
     } catch (err) {
       if (signal.aborted) return;
       films = [];
@@ -71,7 +83,7 @@ function mountSearch(el, { query = '', onQuery, onPick }) {
     else if (e.target.closest('[data-more]')) load(page + 1);
     else if (e.target.closest('[data-retry]')) load(1);
   });
-  if (query) load(1);
+  if (query) load(1); else showSuggestions();
   return () => { clearTimeout(timer); controller.abort(); };
 }
 

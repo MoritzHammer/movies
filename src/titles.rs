@@ -157,6 +157,7 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
             AND NOT EXISTS (SELECT 1 FROM viewings WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM poster_choices WHERE title_id = titles.id)
+            AND NOT EXISTS (SELECT 1 FROM favorites WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM import_matches WHERE title_id = titles.id)",
     )
     .bind(MAX_AGE)
@@ -234,8 +235,14 @@ mod tests {
         assert_eq!(refresh_old(&app).await.unwrap(), 1);
         assert_eq!(names(&app).await, ["Heat", "Alter Name"]);
 
-        // Was niemand braucht, verschwindet nach einem Monat.
+        // Ein Liebling bleibt, auch wenn er sonst nirgends steht.
+        sqlx::query("INSERT INTO favorites (user_id, title_id, position) SELECT 1, id, 1 FROM titles WHERE tmdb_id = 999999").execute(&app.kit.db).await.unwrap();
         sqlx::query("DELETE FROM watchlist").execute(&app.kit.db).await.unwrap();
+        refresh_old(&app).await.unwrap();
+        assert_eq!(names(&app).await, ["Heat", "Alter Name"]);
+
+        // Was niemand braucht, verschwindet nach einem Monat.
+        sqlx::query("DELETE FROM favorites").execute(&app.kit.db).await.unwrap();
         refresh_old(&app).await.unwrap();
         assert_eq!(names(&app).await, ["Heat"]);
     }
