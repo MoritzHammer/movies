@@ -5,6 +5,7 @@ use std::{collections::HashMap, time::Duration};
 use bauhaus_kit::{config::var, AppError, AppResult};
 use reqwest::{redirect::Policy, Client, StatusCode};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::Value;
 
 /// Plakate lädt der Browser direkt von dort.
 pub const IMAGE_HOST: &str = "https://image.tmdb.org";
@@ -122,14 +123,20 @@ pub struct Page {
 struct RawPage {
     page: u32,
     total_pages: u32,
-    results: Vec<Raw>,
+    results: Vec<Value>,
+}
+
+impl RawPage {
+    /// Ein Treffer in unerwarteter Form fällt weg, statt die ganze Suche scheitern zu lassen.
+    fn rows(self) -> impl Iterator<Item = Raw> {
+        self.results.into_iter().filter_map(|row| Raw::deserialize(row).inspect_err(|err| tracing::warn!(error = %err, "tmdb result skipped")).ok())
+    }
 }
 
 /// Antwort von TMDB. Serien nennen die gleichen Angaben anders als Filme.
 #[derive(Deserialize)]
 struct Raw {
     id: i64,
-    media_type: Option<String>,
     #[serde(alias = "name")]
     title: String,
     #[serde(alias = "original_name")]
@@ -139,6 +146,7 @@ struct Raw {
     poster_path: Option<String>,
     vote_average: Option<f64>,
     vote_count: Option<i64>,
+    popularity: Option<f64>,
     number_of_seasons: Option<i64>,
     runtime: Option<i64>,
     #[serde(default)]
@@ -253,6 +261,14 @@ struct ExternalIds {
     imdb_id: Option<String>,
 }
 
+/// „Obsession 2026“ wird zu „Obsession“ und „2026“.
+fn split_year(query: &str) -> Option<(&str, &str)> {
+    let (name, year) = query.rsplit_once(' ')?;
+    let year = year.strip_prefix('(').and_then(|y| y.strip_suffix(')')).unwrap_or(year);
+    let valid = year.len() == 4 && year.parse().is_ok_and(|y: u32| (1870..2100).contains(&y));
+    (valid && !name.trim().is_empty()).then(|| (name.trim(), year))
+}
+
 impl Raw {
     fn into_title(self, kind: Kind) -> Title {
         let next = self.next_episode_to_air.and_then(|e| e.season_number);
@@ -303,16 +319,40 @@ impl Tmdb {
         Ok(Self { http, base, images, key })
     }
 
-    /// Filme und Serien gemischt. Personen, die TMDB mitliefert, fallen weg.
+    /// Filme und Serien gemischt. Mit Jahr am Ende („Obsession 2026“) sucht TMDB das Jahr im Titel.
+    /// Gibt es so nichts, gilt es als Erscheinungsjahr.
     pub async fn search(&self, query: &str, page: u32) -> AppResult<Page> {
-        let found: RawPage = self.get("/search/multi", &[("query", query), ("page", &page.to_string()), ("include_adult", "false"), GERMAN]).await?;
-        let titles = found.results.into_iter().filter_map(|raw| match raw.media_type.as_deref() {
-            Some("movie") => Some(raw.into_title(Kind::Film)),
-            Some("tv") => Some(raw.into_title(Kind::Serie)),
-            _ => None,
-        });
+        let found = self.search_both(query, None, page).await?;
+        match split_year(query) {
+            Some((name, year)) if found.titles.is_empty() => self.search_both(name, Some(year), page).await,
+            _ => Ok(found),
+        }
+    }
+
+    /// Zwei Abfragen statt `/search/multi`: Dort nehmen Personen und Filmreihen den Titeln die Plätze weg.
+    async fn search_both(&self, name: &str, year: Option<&str>, page: u32) -> AppResult<Page> {
+        let page = page.to_string();
+        let query = |year_key| {
+            let mut query = vec![("query", name), ("page", &page), ("include_adult", "false"), GERMAN];
+            query.extend(year.map(|y| (year_key, y)));
+            query
+        };
+        let (films, shows) = (query("year"), query("first_air_date_year"));
+        let (films, shows): (RawPage, RawPage) = tokio::try_join!(self.get("/search/movie", &films), self.get("/search/tv", &shows))?;
         // TMDB liefert höchstens 500 Seiten.
-        Ok(Page { titles: titles.collect(), more: found.page < found.total_pages.min(500) })
+        let more = [&films, &shows].iter().any(|found| found.page < found.total_pages.min(500));
+        let rows = films.rows().map(|raw| (Kind::Film, raw)).chain(shows.rows().map(|raw| (Kind::Serie, raw)));
+        let mut hits: Vec<(bool, f64, Title)> = rows
+            .map(|(kind, raw)| {
+                let popularity = raw.popularity.unwrap_or(0.0);
+                let title = raw.into_title(kind);
+                let exact = [&title.title, &title.original_title].iter().any(|t| t.to_lowercase() == name.to_lowercase());
+                (exact, popularity, title)
+            })
+            .collect();
+        // Wer genau so heißt, steht vorn, danach zählt die Beliebtheit.
+        hits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+        Ok(Page { titles: hits.into_iter().map(|(_, _, title)| title).collect(), more })
     }
 
     pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
@@ -335,7 +375,7 @@ impl Tmdb {
             query.push(("year", &year));
         }
         let found: RawPage = self.get("/search/movie", &query).await?;
-        Ok(found.results.into_iter().map(|raw| raw.into_title(Kind::Film)).collect())
+        Ok(found.rows().map(|raw| raw.into_title(Kind::Film)).collect())
     }
 
     /// Serien mit englischen Titeln. Letterboxd führt einige Miniserien.
@@ -346,7 +386,7 @@ impl Tmdb {
             query.push(("first_air_date_year", &year));
         }
         let found: RawPage = self.get("/search/tv", &query).await?;
-        Ok(found.results.into_iter().map(|raw| raw.into_title(Kind::Serie)).collect())
+        Ok(found.rows().map(|raw| raw.into_title(Kind::Serie)).collect())
     }
 
     /// Anbieter in Deutschland. Fehlt der Eintrag, läuft der Titel dort nirgends.
@@ -451,6 +491,15 @@ mod tests {
         assert_eq!(trailer(vec![en(), video("de-1", "YouTube", "Trailer", "de", false), video("de-2", "YouTube", "Trailer", "de", true)]).as_deref(), Some("de-2"));
         assert_eq!(trailer(vec![video("x", "Vimeo", "Trailer", "de", true), video("y", "YouTube", "Clip", "de", true), video("a&b=c", "YouTube", "Trailer", "de", true), en()]).as_deref(), Some("en_1"));
         assert_eq!(trailer(vec![]), None);
+    }
+
+    #[test]
+    fn jahr_am_ende_der_suche() {
+        assert_eq!(split_year("Obsession 2026"), Some(("Obsession", "2026")));
+        assert_eq!(split_year("Obsession (2026)"), Some(("Obsession", "2026")));
+        for query in ["Obsession", "2012", "Apollo 13", "Raum 9999", "Heat +199"] {
+            assert_eq!(split_year(query), None, "{query}");
+        }
     }
 
     #[test]

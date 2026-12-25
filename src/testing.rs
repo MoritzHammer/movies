@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, omdb::Omdb, tmdb::Tmdb, Movies};
+use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -54,15 +54,29 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
     }
 }
 
-async fn search(Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
-    if !allowed(&headers, &query) {
+/// Deutsche Titel, wie die Suche sie holt. Bei „Obsession“ ist eine Zeile unbrauchbar.
+fn search(kind: Kind, query: &HashMap<String, String>, headers: &HeaderMap) -> (StatusCode, Json<Value>) {
+    if !allowed(headers, query) {
         return (StatusCode::UNAUTHORIZED, Json(json!({ "status_code": 7, "success": false })));
     }
-    let undated = json!({ "id": 1, "media_type": "movie", "title": "Heat 3", "original_title": "Heat 3", "release_date": "", "poster_path": null });
-    let person = json!({ "id": 2, "media_type": "person", "name": "Heather" });
-    let results = [with(heat(), json!({ "media_type": "movie" })), undated, person, with(breaking_bad(), json!({ "media_type": "tv" }))];
+    let film = |id: i64, title: &str, original: &str, date: &str, popularity: f64| {
+        json!({ "id": id, "title": title, "original_title": original, "release_date": date, "poster_path": null, "popularity": popularity })
+    };
+    let (total_pages, results) = match (kind, query["query"].as_str(), query.get("year").map(String::as_str)) {
+        (Kind::Film, "heat", _) => (2, vec![heat(), film(1, "Heat 3", "Heat 3", "", 5.0)]),
+        (Kind::Serie, "heat", _) => (1, vec![breaking_bad()]),
+        (Kind::Film, "obsession", None) => (1, vec![
+            json!({ "id": 9, "title": null, "name": "Obsession" }),
+            film(2, "Secret Obsession", "Secret Obsession", "2019-07-18", 90.0),
+            film(3, "Obsession", "Obsession", "1976-08-01", 4.0),
+            film(4, "Obsession – Du sollst mich lieben", "Obsession", "2026-05-15", 80.0),
+        ]),
+        (Kind::Film, "obsession", Some("2026")) => (1, vec![film(4, "Obsession – Du sollst mich lieben", "Obsession", "2026-05-15", 80.0)]),
+        (Kind::Serie, "obsession", _) if !query.contains_key("first_air_date_year") => (1, vec![with(breaking_bad(), json!({ "id": 5, "name": "Obsession", "original_name": "Obsession", "popularity": 20.0 }))]),
+        _ => (0, vec![]),
+    };
     let page: u32 = query["page"].parse().unwrap();
-    (StatusCode::OK, Json(json!({ "page": page, "total_pages": 2, "total_results": 4, "results": results })))
+    (StatusCode::OK, Json(json!({ "page": page, "total_pages": total_pages, "results": results })))
 }
 
 async fn find(Path(id): Path<String>) -> Json<Value> {
@@ -83,24 +97,30 @@ async fn providers(Path((kind, _)): Path<(String, i64)>) -> Json<Value> {
 }
 
 /// Englische Titel, wie der Import sie sucht. „Twin“ gibt es zweimal.
-async fn search_films(Query(query): Query<HashMap<String, String>>) -> Json<Value> {
+async fn search_films(Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
+    if query["language"] == "de-DE" {
+        return search(Kind::Film, &query, &headers);
+    }
     let film = |id: i64, title: &str, date: &str| json!({ "id": id, "title": title, "release_date": date, "vote_count": 100 });
     let results = match query["query"].as_str() {
         "Heat" => vec![heat()],
         "Twin" => vec![film(949, "Twin", "2000-01-01"), film(950, "Twin", "2000-05-01")],
         _ => vec![],
     };
-    Json(json!({ "page": 1, "total_pages": 1, "results": results }))
+    (StatusCode::OK, Json(json!({ "page": 1, "total_pages": 1, "results": results })))
 }
 
 /// Serien, wie der Import sie sucht. „Twin“ heißt auch eine Serie.
-async fn search_shows(Query(query): Query<HashMap<String, String>>) -> Json<Value> {
+async fn search_shows(Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
+    if query["language"] == "de-DE" {
+        return search(Kind::Serie, &query, &headers);
+    }
     let results = match query["query"].as_str() {
         "Breaking Bad" => vec![breaking_bad()],
         "Twin" => vec![with(breaking_bad(), json!({ "name": "Twin", "original_name": "Twin", "first_air_date": "2000-03-01" }))],
         _ => vec![],
     };
-    Json(json!({ "page": 1, "total_pages": 1, "results": results }))
+    (StatusCode::OK, Json(json!({ "page": 1, "total_pages": 1, "results": results })))
 }
 
 /// ZIP-Datei wie der Export von Letterboxd.
@@ -153,8 +173,7 @@ pub async fn serve(router: Router) -> String {
 }
 
 pub async fn fake_tmdb() -> String {
-    let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/multi", get(search))
-        .route("/search/movie", get(search_films))
+    let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/movie", get(search_films))
         .route("/search/tv", get(search_shows))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
