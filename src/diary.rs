@@ -35,6 +35,8 @@ pub struct Entry {
     tmdb_votes: Option<i64>,
     seasons: Option<i64>,
     runtime: Option<i64>,
+    /// Folgen dieser Staffel oder aller Staffeln, die am Tag des Schauens schon erschienen waren.
+    episodes: Option<i64>,
     season: Option<i64>,
     watched_on: String,
     rating: Option<i64>,
@@ -93,6 +95,7 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
 pub async fn entries(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>) -> AppResult<Vec<Entry>> {
     let rows = sqlx::query_as(
         "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster, t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime,
+            (SELECT SUM(s.episodes) FROM title_seasons s WHERE s.title_id = t.id AND (s.season = v.season OR (v.season IS NULL AND s.air_date <= v.watched_on))) AS episodes,
             v.season, v.watched_on, v.rating, v.note
          FROM viewings v JOIN titles t ON t.id = v.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = v.user_id
@@ -211,7 +214,7 @@ mod tests {
         assert_eq!(
             list,
             json!([{ "id": entry["id"], "kind": "film", "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg",
-                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": 170, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null }])
+                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": 170, "episodes": null, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null }])
         );
     }
 
@@ -271,6 +274,11 @@ mod tests {
         let (_, entry) = call(&app, "alice", "POST", "/api/diary", Some(body)).await;
         let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
         assert_eq!((&list[0]["season"], &list[0]["note"], &list[0]["seasons"]), (&json!(1), &json!("im Zug"), &json!(5)));
+        assert_eq!(list[0]["episodes"], 3);
+        // Ganze Serie im Jahr 2009: Staffel 1 und 2 gab es schon, mehr nicht.
+        let whole = json!({ "kind": "serie", "tmdb_id": 1396, "watched_on": "2009-12-31" });
+        call(&app, "alice", "POST", "/api/diary", Some(whole)).await;
+        assert_eq!(call(&app, "alice", "GET", "/api/diary", None).await.1[1]["episodes"], 13);
         let path = format!("/api/diary/{}", entry["id"]);
         assert_eq!(call(&app, "alice", "PUT", &path, Some(json!({ "watched_on": "2026-01-02", "season": 2, "note": " " }))).await.0, 204);
         let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;

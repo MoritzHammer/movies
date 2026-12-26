@@ -1,3 +1,6 @@
+/** Für Tests mit page.route auf /api: Der Service Worker holt die Daten sonst daran vorbei, je nachdem, wie schnell er startet. */
+export const NO_WORKER = { serviceWorkers: 'block' };
+
 const POSTER = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3"><path fill="#144DB3" d="M0 0h2v3H0z"/></svg>';
 export const fakePosters = (page) => page.route('https://image.tmdb.org/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: POSTER }));
 

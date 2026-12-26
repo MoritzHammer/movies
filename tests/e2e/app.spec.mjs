@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../../kit/design.mjs';
 
-import { addButton, card, fakePosters, pick, row } from './helpers.mjs';
+import { NO_WORKER, addButton, card, fakePosters, pick, row } from './helpers.mjs';
 
 test.beforeEach(({ page }) => fakePosters(page));
 
@@ -102,19 +102,22 @@ test('Suche: mehr Treffer, keine Treffer, Adresse, Fehler von TMDB', async ({ pa
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('Späte Treffer überschreiben die neue Suche nicht', async ({ page }) => {
-  let release;
-  const wait = new Promise((r) => { release = r; });
-  await page.route('**/api/search?q=heat*', async (route) => { await wait; await route.continue().catch(() => {}); });
-  await page.goto('/#/suche');
-  const late = page.waitForRequest('**/api/search?q=heat*');
-  await page.getByRole('searchbox').fill('heat');
-  await late;
-  await page.getByRole('searchbox').fill('matrix');
-  await expect(row(page)).toContainText('Matrix');
-  release();
-  await page.waitForTimeout(300);
-  await expect(row(page)).toContainText('Matrix');
+test.describe(() => {
+  test.use(NO_WORKER);
+  test('Späte Treffer überschreiben die neue Suche nicht', async ({ page }) => {
+    let release;
+    const wait = new Promise((r) => { release = r; });
+    await page.route('**/api/search?q=heat*', async (route) => { await wait; await route.continue().catch(() => {}); });
+    await page.goto('/#/suche');
+    const late = page.waitForRequest('**/api/search?q=heat*');
+    await page.getByRole('searchbox').fill('heat');
+    await late;
+    await page.getByRole('searchbox').fill('matrix');
+    await expect(row(page)).toContainText('Matrix');
+    release();
+    await page.waitForTimeout(300);
+    await expect(row(page)).toContainText('Matrix');
+  });
 });
 
 test('Ohne Plakat-Server steht der Anfangsbuchstabe da', async ({ page }) => {
@@ -161,31 +164,40 @@ test('Dialoge halten die Designregeln auf dem kleinen Handy ein', async ({ page 
   }
 });
 
-test('Späte Antwort überschreibt die neue Ansicht nicht', async ({ page }) => {
-  let release;
-  const wait = new Promise((r) => { release = r; });
-  await page.route('**/api/diary', async (route) => { await wait; await route.continue().catch(() => {}); });
-  await page.goto('/#/tagebuch');
-  await page.goto('/#/mehr');
-  await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
-  release();
-  await page.waitForTimeout(300);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mehr');
+test.describe(() => {
+  test.use(NO_WORKER);
+  test('Späte Antwort überschreibt die neue Ansicht nicht', async ({ page }) => {
+    let release;
+    const wait = new Promise((r) => { release = r; });
+    await page.route('**/api/diary', async (route) => { await wait; await route.continue().catch(() => {}); });
+    await page.goto('/#/tagebuch');
+    await page.goto('/#/mehr');
+    await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
+    release();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mehr');
+  });
 });
 
-test('Fehler steht auf der Seite und lässt sich wiederholen', async ({ page }) => {
-  await page.route('**/api/diary', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
-  await page.goto('/#/tagebuch');
-  await expect(page.getByRole('alert')).toContainText('Kaputt.');
-  await page.unroute('**/api/diary');
-  await page.getByRole('button', { name: 'Erneut versuchen' }).click();
-  await expect(row(page)).toHaveCount(2);
+test.describe(() => {
+  test.use(NO_WORKER);
+  test('Fehler steht auf der Seite und lässt sich wiederholen', async ({ page }) => {
+    await page.route('**/api/diary', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
+    await page.goto('/#/tagebuch');
+    await expect(page.getByRole('alert')).toContainText('Kaputt.');
+    await page.unroute('**/api/diary');
+    await page.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await expect(row(page)).toHaveCount(2);
+  });
 });
 
-test('Abgelaufene Sitzung zeigt das Banner', async ({ page }) => {
-  await page.route('**/api/diary', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
-  await page.goto('/#/tagebuch');
-  await expect(page.getByRole('button', { name: 'Neu anmelden' })).toBeVisible();
+test.describe(() => {
+  test.use(NO_WORKER);
+  test('Abgelaufene Sitzung zeigt das Banner', async ({ page }) => {
+    await page.route('**/api/diary', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
+    await page.goto('/#/tagebuch');
+    await expect(page.getByRole('button', { name: 'Neu anmelden' })).toBeVisible();
+  });
 });
 
 test('Darstellung bleibt nach dem Neuladen, System folgt dem Gerät', async ({ page }) => {
@@ -226,7 +238,7 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
-designTests(test, expect, ['#/', '#/?status=watchlist', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/dienste', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/bewertungen', '#/bewertungen?art=serie', '#/gibt-es-nicht'], { prepare: fakePosters });
+designTests(test, expect, ['#/', '#/?status=watchlist', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/dienste', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/bewertungen', '#/rueckblick', '#/bewertungen?art=serie', '#/gibt-es-nicht'], { prepare: fakePosters });
 
 test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Seite liefert', async ({ page }) => {
   const plain = [];

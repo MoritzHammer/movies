@@ -121,6 +121,7 @@ export async function statsView({ root, query, signal }) {
 
     render(el, html`
         ${periodBar(period, years)}
+        <div><a class="btn" href="${periodLink('#/rueckblick', { jahr: year })}">Jahresrückblick zum Teilen</a></div>
         ${panel('Deine Bewertungen', rated.length ? html`<div class="rating-columns" data-rating-columns>${columns(perStar(rated))}</div>
           <div><a class="btn" href="${periodLink('#/bewertungen', period)}">Alle nach Sternen ansehen</a></div>` : html`<p class="body-copy">Noch keine Bewertung.</p>`,
           rated.length ? `${count(rated.length, 'Titel', 'Titel')} mit Sternen, am häufigsten ${mostGiven(rated)} ★` : '')}

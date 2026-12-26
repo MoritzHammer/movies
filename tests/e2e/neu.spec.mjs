@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { designProblems } from '../../kit/design.mjs';
-import { card, clear, fakePosters, log, pick, row } from './helpers.mjs';
+import { NO_WORKER, card, clear, fakePosters, log, pick, row } from './helpers.mjs';
 
 const JELLYFIN = `http://127.0.0.1:${process.env.TEST_JELLYFIN_PORT || '4192'}`;
 const watched = (request, data = {}) => request.post(`${JELLYFIN}/watched`, { data });
@@ -69,14 +69,17 @@ test('Neue Staffel einer gesehenen Serie, Ausblenden gilt', async ({ page, reque
   await expect(page.getByRole('heading', { name: 'Dark', level: 1 })).toBeVisible();
 });
 
-test('Klemmt Jellyfin, bleibt die Sammlung lesbar und die Seite nennt den Grund', async ({ page, request }) => {
-  await log(request, { tmdb_id: 949 });
-  await page.route('**/api/news', (r) => r.fulfill({ json: { seasons: [], seen: [], more: false, jellyfin: true, problem: 'Jellyfin ist gerade nicht erreichbar.' } }));
-  await page.goto('/');
-  await expect(card(page)).toHaveCount(1);
-  await expect(page.locator('.news-hint')).toHaveCount(0);
-  await page.goto('/#/neu');
-  await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
+test.describe(() => {
+  test.use(NO_WORKER);
+  test('Klemmt Jellyfin, bleibt die Sammlung lesbar und die Seite nennt den Grund', async ({ page, request }) => {
+    await log(request, { tmdb_id: 949 });
+    await page.route('**/api/news', (r) => r.fulfill({ json: { seasons: [], seen: [], more: false, jellyfin: true, problem: 'Jellyfin ist gerade nicht erreichbar.' } }));
+    await page.goto('/');
+    await expect(card(page)).toHaveCount(1);
+    await expect(page.locator('.news-hint')).toHaveCount(0);
+    await page.goto('/#/neu');
+    await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
+  });
 });
 
 const watching = (page) => page.getByRole('button', { name: 'Schaue ich', exact: true });

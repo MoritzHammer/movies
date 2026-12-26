@@ -189,3 +189,8 @@
 .wall-services { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
 .wall .badge--service { padding: 2px; background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .badge--service img { width: 28px; height: 28px; border-radius: var(--radius-sm); }
+
+/* Jahresrückblick: Das Bild steht ganz auf dem Schirm. */
+.review .share-image { max-height: 56dvh; }
+.review .form-actions { justify-content: center; }
+.review .hint { max-width: none; text-align: center; }
