@@ -1,7 +1,7 @@
 //! Watchlist: was der Nutzer noch sehen will. Eine Zeile je Titel.
 
 use axum::{
-    extract::{Path, State},
+    extract::{self, Path},
     http::StatusCode,
     routing::{delete, get, post},
     Json, Router,
@@ -28,10 +28,28 @@ struct Item {
     title: Title,
     /// „Schaue ich gerade“ statt nur vorgemerkt.
     started: bool,
+    /// Angefangen, aber pausiert oder abgebrochen.
+    state: Option<State>,
     /// Die Staffel nach der letzten eingetragenen, solange es eine gibt.
     next_season: Option<i64>,
     /// Tag, an dem der Titel dazukam oder angefangen wurde.
     added_on: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
+pub enum State {
+    Pausiert,
+    Abgebrochen,
+}
+
+/// Zeile eines Titels auf der Liste des Nutzers.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub struct Active {
+    pub id: i64,
+    pub started: bool,
+    pub state: Option<State>,
 }
 
 #[derive(Deserialize)]
@@ -40,12 +58,14 @@ struct NewItem {
     tmdb_id: i64,
     /// Ohne Angabe bleibt, was schon gilt.
     started: Option<bool>,
+    /// Pausiert oder abgebrochen. Damit gilt die Serie auch als angefangen.
+    state: Option<State>,
 }
 
-async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Item>>> {
+async fn list(extract::State(app): extract::State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Item>>> {
     let rows = sqlx::query_as(
         "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
-            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, w.started_at IS NOT NULL AS started,
+            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, w.started_at IS NOT NULL AS started, w.state,
             (SELECT MAX(v.season) + 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = w.user_id AND v.deleted_at IS NULL
                 HAVING MAX(v.season) < t.seasons) AS next_season,
             date(COALESCE(w.started_at, w.created_at)) AS added_on
@@ -61,27 +81,30 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
 
 /// Steht der Titel schon auf der Liste, bleibt er an seinem Platz. Mit started wechselt er zwischen
 /// „vorgemerkt“ und „Schaue ich gerade“.
-async fn add(State(app): State<Movies>, user: CurrentUser, Json(input): Json<NewItem>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
-    if input.kind == Kind::Film && input.started == Some(true) {
+async fn add(extract::State(app): extract::State<Movies>, user: CurrentUser, Json(input): Json<NewItem>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
+    let started = if input.state.is_some() { Some(true) } else { input.started };
+    if input.kind == Kind::Film && started == Some(true) {
         return Err(AppError::bad("„Schaue ich gerade“ gibt es nur bei Serien."));
     }
     let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO watchlist (user_id, title_id, started_at) VALUES (?1, ?2, CASE WHEN ?3 THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END)
+        "INSERT INTO watchlist (user_id, title_id, started_at, state) VALUES (?1, ?2, CASE WHEN ?3 THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END, ?4)
          ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL,
             created_at = CASE WHEN deleted_at IS NULL THEN created_at ELSE excluded.created_at END,
-            started_at = CASE WHEN deleted_at IS NULL AND COALESCE(?3, TRUE) THEN COALESCE(started_at, excluded.started_at) ELSE excluded.started_at END
+            started_at = CASE WHEN deleted_at IS NULL AND COALESCE(?3, TRUE) THEN COALESCE(started_at, excluded.started_at) ELSE excluded.started_at END,
+            state = CASE WHEN deleted_at IS NULL AND ?3 IS NULL THEN state ELSE excluded.state END
          RETURNING id",
     )
     .bind(user.id)
     .bind(title_id)
-    .bind(input.started)
+    .bind(started)
+    .bind(input.state)
     .fetch_one(&app.kit.db)
     .await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))))
 }
 
-async fn remove(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<StatusCode> {
+async fn remove(extract::State(app): extract::State<Movies>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<StatusCode> {
     let done = sqlx::query("UPDATE watchlist SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ? AND user_id = ? AND deleted_at IS NULL")
         .bind(id)
         .bind(user.id)
@@ -90,7 +113,7 @@ async fn remove(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64
     found(done.rows_affected())
 }
 
-async fn restore(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<StatusCode> {
+async fn restore(extract::State(app): extract::State<Movies>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<StatusCode> {
     let done = sqlx::query("UPDATE watchlist SET deleted_at = NULL WHERE id = ? AND user_id = ?").bind(id).bind(user.id).execute(&app.kit.db).await?;
     found(done.rows_affected())
 }
@@ -123,10 +146,9 @@ pub async fn finish(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, t
     if done { take_off(tx, user, title_id).await } else { Ok(None) }
 }
 
-/// Zeile auf der Liste und ob die Serie schon angefangen ist.
-pub async fn active(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Option<(i64, bool)>> {
+pub async fn active(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Option<Active>> {
     let row = sqlx::query_as(
-        "SELECT w.id, w.started_at IS NOT NULL FROM watchlist w JOIN titles t ON t.id = w.title_id
+        "SELECT w.id, w.started_at IS NOT NULL AS started, w.state FROM watchlist w JOIN titles t ON t.id = w.title_id
          WHERE w.user_id = ? AND w.deleted_at IS NULL AND t.kind = ? AND t.tmdb_id = ?",
     )
     .bind(user.id)
@@ -217,6 +239,15 @@ mod tests {
         }
         assert_eq!(call(&app, "alice", "GET", "/api/titles/serie/1396", None).await.1["started"], true);
         assert_eq!(call(&app, "bob", "GET", "/api/titles/serie/1396", None).await.1["started"], false);
+
+        // Pausiert heißt weiterhin angefangen. Nur „Schaue ich gerade“ oder die Watchlist heben es auf.
+        for (change, state) in [(json!({ "state": "pausiert" }), json!("pausiert")), (json!({}), json!("pausiert")), (json!({ "state": "abgebrochen" }), json!("abgebrochen")), (json!({ "started": true }), Value::Null)] {
+            let mut body = json!({ "kind": "serie", "tmdb_id": 1396 });
+            body.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+            call(&app, "alice", "POST", "/api/watchlist", Some(body)).await;
+            assert_eq!((&first().await["started"], &first().await["state"]), (&json!(true), &state));
+            assert_eq!(call(&app, "alice", "GET", "/api/titles/serie/1396", None).await.1["state"], state);
+        }
 
         let log = async |season: i64| {
             let body = json!({ "kind": "serie", "tmdb_id": 1396, "season": season, "watched_on": "2026-01-02" });

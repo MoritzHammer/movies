@@ -11,7 +11,8 @@ import { ICONS, latest, mountStatus, nextSeason, statusOf } from './status.js';
 
 const SORT_KEY = 'movies.sammlung';
 const TABS = [['', 'Alle'], ['laeuft', 'Läuft'], ['gesehen', 'Gesehen'], ['watchlist', 'Watchlist']];
-const FILTERS = [KIND, STARS];
+const REST = { key: 'stand', label: 'Angefangene Serien', options: () => [['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']], test: (f, v) => statusOf(f) === v };
+const FILTERS = [KIND, STARS, REST];
 /** Fehlt eine Angabe, steht der Titel am Ende. Bei Gleichstand gilt die Reihenfolge von „Zuletzt“. */
 const by = (value) => (a, b) => (value(a) ?? 1e9) - (value(b) ?? 1e9);
 const SORTS = {
@@ -36,7 +37,7 @@ function merge(diary, watchlist) {
   for (const entry of diary) {
     const film = titles.get(keyOf(entry));
     if (film) film.viewings.push(entry);
-    else titles.set(keyOf(entry), { ...entry, watchlist_id: null, started: false, viewings: [entry], day: entry.watched_on });
+    else titles.set(keyOf(entry), { ...entry, watchlist_id: null, started: false, state: null, viewings: [entry], day: entry.watched_on });
   }
   for (const item of watchlist) {
     const { viewings = [], day = '' } = titles.get(keyOf(item)) ?? {};
@@ -52,6 +53,8 @@ function tag(film, services) {
   const status = statusOf(film);
   if (status === 'watchlist' && services) return html`<span class="badge badge--service">${logo(services[0])}<span class="${services[0].logo ? 'visually-hidden' : ''}">Läuft bei ${services[0].name}</span></span>`;
   if (status === 'laeuft') return html`<span class="badge badge--active">${nextSeason(film) ? `Staffel ${nextSeason(film)}` : 'Läuft'}</span>`;
+  if (status === 'pausiert') return html`<span class="badge badge--rest">Pausiert</span>`;
+  if (status === 'abgebrochen') return html`<span class="badge badge--stopped">Abgebrochen</span>`;
   if (status === 'gesehen' && film.rating) return html`<span class="badge badge--mark">${starsText(film.rating)}</span>`;
   return html`<span class="badge badge--icon">${ICONS[status]}<span class="visually-hidden">${status === 'gesehen' ? 'Gesehen' : 'Watchlist'}</span></span>`;
 }
@@ -121,7 +124,7 @@ export async function collectionView({ root, query, signal }) {
         await fetchAll();
         // Das Plakat bleibt stehen, bis die Maus weg ist, sonst träfe der nächste Klick etwas anderes.
         if (over.isConnected && li.matches(':hover')) stale = true; else draw();
-        return all.find((f) => keyOf(f) === li.dataset.key) ?? { ...film, viewings: [], watchlist_id: null, started: false };
+        return all.find((f) => keyOf(f) === li.dataset.key) ?? { ...film, viewings: [], watchlist_id: null, started: false, state: null };
       },
     });
     li.addEventListener('pointerleave', () => { over.remove(); if (stale) draw(); }, { once: true });
@@ -138,6 +141,9 @@ export async function collectionView({ root, query, signal }) {
     const mine = listed && onlyMine && streaming?.chosen !== false;
     const films = applyFilters(FILTERS, active, inTab).filter((f) => !mine || streaming?.titles.has(keyOf(f))).sort(SORTS[sort][1]);
     const hadFocus = root.contains(document.activeElement) && document.activeElement.matches('[data-mine]');
+    // Unter „Läuft“ führt ein Knopf zu dem, was ruht. Sonst fände man es nur über den Filter.
+    const resting = status !== 'laeuft' ? [] : ['pausiert', 'abgebrochen'].map((key) => [key, all.filter((f) => statusOf(f) === key).length]).filter(([, n]) => n)
+      .map(([key, n]) => html`<button type="button" class="btn" data-rest="${key}">${n} ${key}</button>`);
     const count = Object.keys(active).length;
     const [emptyTitle, emptyText] = EMPTY[status];
     render(root, html`
@@ -161,8 +167,10 @@ export async function collectionView({ root, query, signal }) {
         : mine && !streaming ? html`<p class="meta-label">Ich sehe nach, was wo läuft …</p>`
         : mine && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Gerade läuft nichts davon</h2><p class="body-copy">Von deiner Watchlist gibt es zurzeit nichts bei deinen Diensten.</p></div>`
         : count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Kein Titel passt</h2><button type="button" class="btn" data-clear>Filter zurücksetzen</button></div>`
-          : html`<div class="state-box"><h2 class="panel-title">${emptyTitle}</h2><p class="body-copy">${emptyText}</p></div>`}`);
+          : html`<div class="state-box"><h2 class="panel-title">${emptyTitle}</h2><p class="body-copy">${emptyText}</p></div>`}
+      ${resting.length ? html`<div class="wall-rest">${resting}</div>` : ''}`);
     drawNews();
+    for (const btn of root.querySelectorAll('[data-rest]')) btn.addEventListener('click', () => { go('', { stand: btn.dataset.rest }); $('[data-filter]', root).focus({ preventScroll: true }); });
 
     for (const btn of root.querySelectorAll('[data-tab-status]')) {
       btn.addEventListener('click', () => { go(btn.dataset.tabStatus, active); $(`[data-tab-status="${status}"]`, root).focus({ preventScroll: true }); });

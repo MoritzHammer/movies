@@ -58,7 +58,7 @@ async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
         "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched_on AS date, v.rating, v.note, t.tmdb_id, t.imdb_id
          FROM viewings v JOIN titles t ON t.id = v.title_id WHERE v.user_id = ?1 AND v.deleted_at IS NULL
          UNION ALL
-         SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, NULL, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id
+         SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' WHEN w.state = 'pausiert' THEN 'Pausiert' WHEN w.state = 'abgebrochen' THEN 'Abgebrochen' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, NULL, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id
          FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ?1 AND w.deleted_at IS NULL
          ORDER BY 1, 7 DESC",
     )
@@ -148,6 +148,8 @@ mod tests {
              949,tt0113277,\"The \\\"Heat\\\"\",1995,4.5,2025-01-02,false\n\
              949,tt0113277,\"The \\\"Heat\\\"\",1995,,2026-01-02,true\n"
         );
+        call(&app, "alice", "POST", "/api/watchlist", Some(json!({ "kind": "serie", "tmdb_id": 1396, "state": "pausiert" }))).await;
+        assert!(text(&app, "alice", "/api/export/movies.csv").await.contains("\nPausiert,serie,"));
         sqlx::query("UPDATE viewings SET source = 'letterboxd' WHERE watched_on = '2025-01-02'").execute(&movies.kit.db).await.unwrap();
         assert_eq!(text(&app, "alice", "/api/export/letterboxd.csv").await.lines().count(), 2);
     }

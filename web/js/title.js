@@ -16,7 +16,7 @@ const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dat
 async function fromDiary({ kind, id }, signal, err) {
   const viewings = (await api.get('/api/diary', { signal })).filter((e) => e.kind === kind && e.tmdb_id === Number(id));
   if (!viewings.length) throw err;
-  return { ...viewings[0], id: null, season: null, watchlist_id: null, started: false, viewings };
+  return { ...viewings[0], id: null, season: null, watchlist_id: null, started: false, state: null, viewings };
 }
 
 const viewingRow = (v) => html`
@@ -35,7 +35,7 @@ const seasonRows = (film) => {
     const entry = latest(film.viewings, season);
     return html`<li><button type="button" class="list-row" data-rate="${season}">
       <span class="grow film-main"><span class="list-row-title">Staffel ${season}</span>${entry ? html`<span class="meta-label">Gesehen am ${date(entry.watched_on)}</span>` : ''}</span>
-      ${season === next ? html`<span class="badge badge--active">Läuft</span>` : entry?.rating ? starsText(entry.rating) : html`<span class="meta-label">Bewerten</span>`}
+      ${season === next && !film.state ? html`<span class="badge badge--active">Läuft</span>` : entry?.rating ? starsText(entry.rating) : html`<span class="meta-label">Bewerten</span>`}
     </button></li>`;
   });
 };
@@ -88,7 +88,7 @@ export async function titleView({ root, params, signal }) {
 
     // Lässt sich das Szenenbild nicht laden, sieht die Seite aus wie ohne.
     $('.title-banner img', root)?.addEventListener('error', (e) => e.target.parentElement.remove());
-    mountStatus($('[data-mine]', root), { film, refresh: load });
+    mountStatus($('[data-mine]', root), { film, refresh: load, rest: true });
     // Nur einmal je Besuch, auch wenn die Seite nach jeder Änderung neu gezeichnet wird.
     const ratingsEl = $('[data-ratings]', root);
     outside ??= loadRatings(film, signal);

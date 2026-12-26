@@ -44,6 +44,7 @@ async fn starts(app: &Movies, user_id: i64, from: &str, until: &str) -> AppResul
          WHERE d.day BETWEEN ?2 AND ?3
             AND (EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = t.id AND w.user_id = ?1 AND w.deleted_at IS NULL)
                 OR (t.kind = 'serie' AND EXISTS (SELECT 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = ?1 AND v.deleted_at IS NULL)))
+            AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = t.id AND w.user_id = ?1 AND w.deleted_at IS NULL AND w.state = 'abgebrochen')
          ORDER BY d.day, t.title, d.season, d.what",
     )
     .bind(user_id)
@@ -183,6 +184,8 @@ mod tests {
         let expected = ["Bald kino null 2998-03-01", "Bald digital null 2998-06-01", "Breaking Bad staffel 6 2999-01-01"];
         assert_eq!(short(&call(&app, "alice", "GET", "/api/upcoming", None).await.1), expected);
         assert_eq!(call(&app, "bob", "GET", "/api/upcoming", None).await, (200, json!([])));
+        call(&app, "alice", "POST", "/api/watchlist", Some(json!({ "kind": "serie", "tmdb_id": 1396, "state": "abgebrochen" }))).await;
+        assert_eq!(short(&call(&app, "alice", "GET", "/api/upcoming", None).await.1), expected[..2]);
 
         assert_eq!(call(&app, "alice", "PUT", "/api/notices", Some(json!({ "topic": "alice-movies" }))).await.0, 204);
         assert_eq!(call(&app, "bob", "GET", "/api/notices", None).await.1, json!({ "available": true, "topic": null }));
