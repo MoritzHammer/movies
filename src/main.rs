@@ -3,6 +3,7 @@ mod diary;
 mod export;
 mod favorites;
 mod import;
+mod iptv;
 mod jellyfin;
 mod jellyseerr;
 mod letterboxd;
@@ -25,6 +26,7 @@ use std::sync::Arc;
 use bauhaus_kit::{app, serve, server::init_logging, Kit, KitConfig};
 use sqlx::migrate::Migrator;
 
+use iptv::Xtream;
 use jellyfin::Jellyfin;
 use jellyseerr::Jellyseerr;
 use letterboxd::Letterboxd;
@@ -48,6 +50,7 @@ pub struct Movies {
     pub letterboxd: Arc<Letterboxd>,
     pub omdb: Option<Arc<Omdb>>,
     pub ntfy: Option<Arc<Ntfy>>,
+    pub iptv: Option<Arc<Xtream>>,
 }
 
 /// Die Dienste, mit denen die App spricht. Alle außer TMDB und Letterboxd sind freiwillig.
@@ -58,6 +61,7 @@ struct Services {
     letterboxd: Letterboxd,
     omdb: Option<Omdb>,
     ntfy: Option<Ntfy>,
+    iptv: Option<Xtream>,
 }
 
 impl Services {
@@ -69,6 +73,7 @@ impl Services {
             letterboxd: Letterboxd::from_env()?,
             omdb: Omdb::from_env()?,
             ntfy: Ntfy::from_env()?,
+            iptv: Xtream::from_env()?,
         })
     }
 }
@@ -84,6 +89,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         letterboxd: Arc::new(services.letterboxd),
         omdb: services.omdb.map(Arc::new),
         ntfy: services.ntfy.map(Arc::new),
+        iptv: services.iptv.map(Arc::new),
     };
     let api = diary::routes(movies.clone())
         .merge(own::routes(movies.clone()))
@@ -91,6 +97,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(export::routes(movies.clone()))
         .merge(favorites::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
+        .merge(iptv::routes(movies.clone()))
         .merge(letterboxd::routes(movies.clone()))
         .merge(news::routes(movies.clone()))
         .merge(omdb::routes(movies.clone()))
@@ -110,6 +117,7 @@ async fn main() -> anyhow::Result<()> {
     let (movies, router) = build(KitConfig::from_env("movies")?, Services::from_env()?).await?;
     tokio::spawn(titles::refresh_daily(movies.clone()));
     tokio::spawn(streaming::refresh_daily(movies.clone()));
+    tokio::spawn(iptv::refresh_daily(movies.clone()));
     tokio::spawn(upcoming::notify_daily(movies.clone()));
     tokio::spawn(letterboxd::sync_hourly(movies.clone()));
     serve(&movies.kit, router).await

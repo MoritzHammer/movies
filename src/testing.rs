@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, ntfy::Ntfy, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies, Services};
+use crate::{iptv::Xtream, jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, ntfy::Ntfy, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies, Services};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -202,14 +202,18 @@ pub async fn app(name: &'static str) -> (Movies, Router) {
 }
 
 pub async fn app_with(name: &'static str, tmdb: String) -> (Movies, Router) {
-    build(name, tmdb, Some(Omdb::new(fake_omdb().await, "test".into()).unwrap())).await
+    build(name, tmdb, Some(Omdb::new(fake_omdb().await, "test".into()).unwrap()), None).await
+}
+
+pub async fn app_with_iptv(name: &'static str, base: &str, password: &str) -> (Movies, Router) {
+    build(name, fake_tmdb().await, None, Some(Xtream::new(base, "moritz".into(), password.into()).unwrap())).await
 }
 
 pub async fn app_with_omdb(name: &'static str, omdb: Option<Omdb>) -> (Movies, Router) {
-    build(name, fake_tmdb().await, omdb).await
+    build(name, fake_tmdb().await, omdb, None).await
 }
 
-async fn build(name: &'static str, tmdb: String, omdb: Option<Omdb>) -> (Movies, Router) {
+async fn build(name: &'static str, tmdb: String, omdb: Option<Omdb>, iptv: Option<Xtream>) -> (Movies, Router) {
     let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
     let jellyfin = Jellyfin::new(&fake_jellyfin().await, "richtig".into(), "").unwrap();
     let services = Services {
@@ -219,8 +223,35 @@ async fn build(name: &'static str, tmdb: String, omdb: Option<Omdb>) -> (Movies,
         letterboxd: Letterboxd::new(UNREACHABLE.into()).unwrap(),
         omdb,
         ntfy: Some(Ntfy::new(fake_ntfy().await, Some("richtig".into()), None).unwrap()),
+        iptv,
     };
     crate::build(config(name), services).await.unwrap()
+}
+
+/// Xtream mit wenigen Titeln, geschrieben, wie Anbieter es tun: Zahlen als Text, Kürzel im Namen, Lücken.
+pub async fn fake_xtream() -> String {
+    let answer = |Query(query): Query<HashMap<String, String>>| async move {
+        let films = json!([
+            { "num": 1, "name": "DE - Heat (1995) 4K", "stream_type": "movie", "stream_id": 1, "rating": 7.9, "category_id": "10" },
+            { "num": "2", "name": "The Matrix", "stream_id": 2, "tmdb": "603", "year": "1999", "rating": null },
+            { "num": 3, "name": "|DE| Das Leben der Anderen HD", "stream_id": 3, "tmdb": "", "year": null },
+            { "num": 4, "name": "Die fabelhafte Welt der Amelie", "title": null, "stream_id": 4, "tmdb": 0, "release_date": "2001-08-16" },
+            { "num": 5, "name": null },
+        ]);
+        let shows = json!([
+            { "name": "Breaking Bad", "series_id": 1, "releaseDate": "2013-08-11", "release_date": "2013-08-11", "backdrop_path": [] },
+            { "name": "Dark [DE]", "series_id": 2, "tmdb": 70523 },
+        ]);
+        let body = match (query["username"].as_str(), query["password"].as_str(), query["action"].as_str()) {
+            ("moritz", "geheim", "get_vod_streams") => films.to_string(),
+            ("moritz", "geheim", "get_series") => shows.to_string(),
+            ("moritz", "kaputt", _) => "[{\"name\": \"Hea".into(),
+            ("moritz", "leer", _) => "[]".into(),
+            _ => json!({ "user_info": { "auth": 0 } }).to_string(),
+        };
+        ([("content-type", "application/json")], body)
+    };
+    serve(Router::new().route("/player_api.php", get(answer))).await
 }
 
 static MESSAGES: Mutex<Vec<(String, String)>> = Mutex::new(vec![]);

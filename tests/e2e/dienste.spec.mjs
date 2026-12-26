@@ -63,3 +63,23 @@ test('Läuft nichts davon, steht das da', async ({ page, request }) => {
   await page.goto('/#/?status=watchlist&dienste=1');
   await expect(page.getByText('Gerade läuft nichts davon')).toBeVisible();
 });
+
+test('IPTV: Watchlist und Titelseite zeigen, was der Anbieter hat', async ({ page, request }) => {
+  await request.post('/api/watchlist', { data: { kind: 'serie', tmdb_id: 70523 } });
+  await page.goto('/#/dienste');
+  await expect(page.getByText(/^IPTV: 2 Filme und 1 Serie, Stand/)).toBeVisible();
+  const saved = page.waitForResponse((r) => r.request().method() === 'PUT');
+  await service(page, 'IPTV').click();
+  await saved;
+  expect(await designProblems(page)).toEqual([]);
+  await page.getByRole('link', { name: 'Zur Watchlist' }).click();
+  await expect(card(page)).toHaveCount(2);
+  await expect(card(page, 'Heat')).toContainText('Läuft bei IPTV');
+  await expect(card(page, 'Dark')).toContainText('Läuft bei IPTV');
+  await page.goto('/#/titel/film/949');
+  await expect(page.getByText('Bei deinem IPTV')).toBeVisible();
+  expect(await designProblems(page)).toEqual([]);
+  await page.goto('/#/titel/film/603');
+  await expect(page.getByRole('heading', { name: 'Wo läuft es?' })).toBeVisible();
+  await expect(page.getByText('Bei deinem IPTV')).toHaveCount(0);
+});

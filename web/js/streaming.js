@@ -5,6 +5,12 @@ import { toast } from '/kit/js/ui.js';
 
 const FIRST = 12; // So viele stehen ohne Suche da.
 
+/** Was der Server zuletzt beim IPTV-Anbieter gefunden hat. */
+const iptvHint = ({ fetched_at: at, films, shows, problem }) => html`<p class="hint">${[
+  problem && `IPTV: ${problem}`,
+  at ? `IPTV: ${films.toLocaleString('de-DE')} ${films === 1 ? 'Film' : 'Filme'} und ${shows.toLocaleString('de-DE')} ${shows === 1 ? 'Serie' : 'Serien'}, Stand ${new Date(at).toLocaleDateString('de-DE')}.` : !problem && 'IPTV: Die Titelliste wird gerade geholt.',
+].filter(Boolean).join(' ')}</p>`;
+
 /** Schlüssel „film/949“ zu den eigenen Diensten, bei denen der Titel läuft. */
 export async function loadStreaming(signal) {
   const { chosen, titles, problem } = await api.get('/api/streaming', { signal });
@@ -16,7 +22,7 @@ export const logo = (service) => (service.logo ? html`<img src="https://image.tm
 export const justWatch = html`<a class="text-link" href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>`;
 
 export async function servicesView({ root, signal }) {
-  const all = await api.get('/api/streaming/services', { signal });
+  const [all, iptv] = await Promise.all([api.get('/api/streaming/services', { signal }), api.get('/api/iptv', { signal }).catch(() => null)]);
   // Die Reihenfolge bleibt beim Antippen stehen, damit nichts unter dem Finger wegrutscht.
   const first = [...all.filter((s) => s.chosen), ...all.filter((s) => !s.chosen)].slice(0, Math.max(FIRST, all.filter((s) => s.chosen).length));
   let queue = Promise.resolve();
@@ -30,6 +36,7 @@ export async function servicesView({ root, signal }) {
       <p class="visually-hidden" role="status"></p>
       <ul class="services" data-found></ul>
       <p class="hint">Es zählt, was im Abo oder kostenlos läuft, nicht Leihen und Kaufen. Angaben für Deutschland von ${justWatch}, über TMDB.</p>
+      ${iptv ? iptvHint(iptv) : ''}
       <div><a class="btn" href="#/?status=watchlist&dienste=1">Zur Watchlist</a></div>
     </div>`);
 

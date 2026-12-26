@@ -26,4 +26,8 @@ Unter „Mehr“ wählst du deine Streamingdienste. Die Watchlist zeigt dann auf
 
 „Kommende Starts“ zeigt, wann Filme der Watchlist in Deutschland ins Kino kommen oder digital erscheinen und wann neue Staffeln starten. Mit `NTFY_URL` (und `NTFY_TOKEN`) in der `.env` kommt am Starttag ab 9 Uhr eine Nachricht. Das Thema trägt jeder dort selbst ein.
 
+Mit `XTREAM_URL`, `XTREAM_USERNAME` und `XTREAM_PASSWORD` in der `.env` gleicht Movies deine Watchlist mit den Filmen und Serien deines IPTV-Anbieters ab. Wähle dafür unter „Mehr“, „Meine Dienste“ den Eintrag „IPTV“. Der Server holt einmal am Tag nur die Titellisten, nie einen Stream, und legt nur Namen, Jahr und TMDB-Nummer ab.
+
+Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ein. Solche Titel sieht nur, wer sie angelegt hat. „Falscher Titel?“ auf der Titelseite hängt alle Einträge an den richtigen Titel um, „Aus meiner Sammlung entfernen“ nimmt sie weg. Import und Letterboxd holen beides nicht zurück.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.
