@@ -165,6 +165,7 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
             AND NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM poster_choices WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM favorites WHERE title_id = titles.id)
+            AND NOT EXISTS (SELECT 1 FROM corrections WHERE title_id = titles.id OR to_title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM import_matches WHERE title_id = titles.id)",
     )
     .bind(MAX_AGE)
@@ -250,8 +251,17 @@ mod tests {
         refresh_old(&app).await.unwrap();
         assert_eq!(names(&app).await, ["Heat", "Alter Name"]);
 
-        // Was niemand braucht, verschwindet nach einem Monat.
+        // Auch der falsche Titel bleibt, solange die Korrektur gilt.
         sqlx::query("DELETE FROM favorites").execute(&app.kit.db).await.unwrap();
+        sqlx::query("INSERT INTO corrections (user_id, title_id, to_title_id, day, before) SELECT 1, id, (SELECT id FROM titles WHERE tmdb_id = 949), '2026-01-01', '{}' FROM titles WHERE tmdb_id = 999999")
+            .execute(&app.kit.db)
+            .await
+            .unwrap();
+        refresh_old(&app).await.unwrap();
+        assert_eq!(names(&app).await, ["Heat", "Alter Name"]);
+
+        // Was niemand braucht, verschwindet nach einem Monat.
+        sqlx::query("DELETE FROM corrections").execute(&app.kit.db).await.unwrap();
         refresh_old(&app).await.unwrap();
         assert_eq!(names(&app).await, ["Heat"]);
     }

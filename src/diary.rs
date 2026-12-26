@@ -9,7 +9,7 @@ use axum::{
 use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser, Kit};
 use serde::{Deserialize, Serialize};
 
-use crate::{titles, tmdb::Kind, watchlist, Movies};
+use crate::{corrections, titles, tmdb::Kind, watchlist, Movies};
 
 /// Reicht auch für lange Kritiken aus Letterboxd.
 pub const MAX_NOTE: usize = 5000;
@@ -129,6 +129,7 @@ async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): J
         .bind(input.viewing.note)
         .fetch_one(&mut *tx)
         .await?;
+    corrections::forget_removal(&mut tx, &user, title_id).await?;
     let watchlist_id = match season {
         None => watchlist::take_off(&mut tx, &user, title_id).await?,
         Some(season) => watchlist::finish(&mut tx, &user, title_id, season).await?,

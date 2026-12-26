@@ -202,3 +202,22 @@ async fn ausfall_von_tmdb_wird_nachgeholt() {
     assert!(status["problem"].as_str().unwrap().contains("TMDB"));
     assert!(diary(&app, "alice").await.is_empty());
 }
+
+#[tokio::test]
+async fn entferntes_und_berichtigtes_kommt_nicht_zurueck() {
+    let (feed, movies, app) = app("feed-korrektur").await;
+    feed.set(&[(1, "2026-01-02", "4.0")]);
+    for user in ["alice", "bob"] {
+        connect(&app, user).await;
+    }
+    let mine = "/api/titles/film/949/mine";
+    assert_eq!(call(&app, "alice", "DELETE", mine, None).await.0, 204);
+    assert_eq!(call(&app, "bob", "PUT", mine, Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await.0, 204);
+    // Derselbe Eintrag mit anderen Sternen, dazu ein zweiter, den der Feed erst jetzt zeigt.
+    feed.set(&[(1, "2026-01-02", "1.0"), (2, "2026-01-05", "3.0")]);
+    sync_all(&movies).await.unwrap();
+    assert!(diary(&app, "alice").await.is_empty());
+    let (_, list) = call(&app, "bob", "GET", "/api/diary", None).await;
+    let list: Vec<_> = list.as_array().unwrap().iter().map(|e| (e["title"].clone(), e["rating"].clone())).collect();
+    assert_eq!(list, [(json!("Breaking Bad"), json!(6)), (json!("Breaking Bad"), json!(8))]);
+}

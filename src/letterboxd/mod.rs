@@ -21,7 +21,7 @@ use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, Transaction};
 
-use crate::{titles, watchlist, Movies};
+use crate::{corrections::Rules, titles, watchlist, Movies};
 use feed::Item;
 pub use feed::Letterboxd;
 
@@ -135,6 +135,7 @@ async fn take_over(app: &Movies, user: &CurrentUser, items: Vec<Item>) -> AppRes
     let current = serde_json::to_string(&items.iter().map(|i| i.entry).collect::<Vec<_>>())?;
     let mut new = 0;
     let mut tx = begin_write(&app.kit.db).await?;
+    let rules = Rules::load(&mut tx, user.id).await?;
     for item in &items {
         let linked: Option<i64> = sqlx::query_scalar("SELECT viewing_id FROM letterboxd_entries WHERE user_id = ? AND entry = ?")
             .bind(user.id)
@@ -143,7 +144,7 @@ async fn take_over(app: &Movies, user: &CurrentUser, items: Vec<Item>) -> AppRes
             .await?;
         if let Some(viewing_id) = linked {
             follow(&mut tx, user, viewing_id, item).await?;
-        } else if let Some(&title_id) = title_ids.get(&item.entry) {
+        } else if let Some(title_id) = title_ids.get(&item.entry).and_then(|&id| rules.apply(id, &item.date)) {
             new += usize::from(link(&mut tx, user, title_id, item, &current).await?);
         }
     }

@@ -122,6 +122,7 @@ async fn open(app: &Movies, user: &CurrentUser) -> AppResult<Result<Vec<Open>, S
                     AND (v.season IS NULL OR v.season = p.season) AND v.watched_on >= date(p.day, '-1 day'))
             AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.user_id = ?1 AND d.source = 'jellyfin' AND d.kind = p.kind
                 AND d.tmdb_id = p.tmdb_id AND d.season = COALESCE(p.season, 0) AND d.day >= p.day)
+            AND NOT EXISTS (SELECT 1 FROM corrections c JOIN titles t ON t.id = c.title_id WHERE c.user_id = ?1 AND t.kind = p.kind AND t.tmdb_id = p.tmdb_id AND c.day >= p.day)
          ORDER BY p.day DESC, p.kind, p.tmdb_id, p.season DESC",
     )
     .bind(user.id)
