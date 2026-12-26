@@ -7,6 +7,7 @@ import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
 import { ratedView } from './rated.js';
+import { reviewView } from './review.js';
 import { openAddFilm, searchView } from './search.js';
 import { servicesView } from './streaming.js';
 import { statsView } from './stats.js';
@@ -25,6 +26,7 @@ const router = startRouter({
     { path: '/titel/:kind/:id', view: titleView },
     { path: '/neu', tab: 'sammlung', view: newsView },
     { path: '/statistik', tab: 'statistik', view: statsView },
+    { path: '/rueckblick', tab: 'statistik', view: reviewView },
     { path: '/bewertungen', tab: 'statistik', view: ratedView },
     { path: '/dienste', tab: 'mehr', view: servicesView },
     { path: '/import', tab: 'mehr', view: importView },

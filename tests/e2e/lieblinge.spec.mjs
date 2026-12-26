@@ -53,15 +53,20 @@ test('Lieblingsfilme auswählen, ordnen, entfernen und zurückholen', async ({ p
   await expect.poll(() => names(page)).toEqual(['Blade Runner', 'Heat']);
 });
 
-test('Schlägt das Speichern fehl, bleibt die alte Auswahl', async ({ page, request }) => {
-  await choose(request, 'film', [949, 603]);
-  await page.goto('/#/statistik');
-  await page.route('**/api/favorites/film', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
-  await page.getByRole('button', { name: 'Lieblingsfilme ändern' }).click();
-  await page.getByRole('button', { name: 'Heat entfernen' }).click();
-  await expect(page.locator('.toast--error')).toContainText('Kaputt.');
-  await expect(page.getByRole('dialog').locator('.list-row-title')).toHaveText(['Heat', 'Matrix']);
-  await expect(page.getByRole('button', { name: 'Heat entfernen' })).toBeEnabled();
+test.describe('Ohne Service Worker', () => {
+  // Sonst schickt er die Anfrage an page.route vorbei an den echten Server, je nachdem, wie schnell er startet.
+  test.use({ serviceWorkers: 'block' });
+
+  test('Schlägt das Speichern fehl, bleibt die alte Auswahl', async ({ page, request }) => {
+    await choose(request, 'film', [949, 603]);
+    await page.goto('/#/statistik');
+    await page.route('**/api/favorites/film', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
+    await page.getByRole('button', { name: 'Lieblingsfilme ändern' }).click();
+    await page.getByRole('button', { name: 'Heat entfernen' }).click();
+    await expect(page.locator('.toast--error')).toContainText('Kaputt.');
+    await expect(page.getByRole('dialog').locator('.list-row-title')).toHaveText(['Heat', 'Matrix']);
+    await expect(page.getByRole('button', { name: 'Heat entfernen' })).toBeEnabled();
+  });
 });
 
 test('Bewertungen stehen nach Sternen, eine Säule führt dorthin', async ({ page, request }) => {
