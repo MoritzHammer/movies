@@ -3,6 +3,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { openModal } from '/kit/js/ui.js';
 import { filmInfo, filmLink, openViewing, poster } from './film.js';
+import { openOwn } from './own.js';
 
 const WAIT = 300; // Millisekunden nach dem letzten Buchstaben
 let nextId = 0;
@@ -23,10 +24,12 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
   render(el, html`
     <form class="field" role="search"><label for="${id}">${LABELS[kind] ?? 'Film oder Serie'}</label><input class="input" id="${id}" data-query type="search" enterkeyhint="search" autocomplete="off" maxlength="200" value="${query}"></form>
     <p class="meta-label" role="status"></p>
-    <div data-hits></div>`);
+    <div data-hits></div>
+    <div data-own hidden><button type="button" class="btn">Nicht dabei? Selbst eintragen</button></div>`);
   const input = $('input', el);
   const status = $('[role="status"]', el);
   const hits = $('[data-hits]', el);
+  const own = $('[data-own]', el);
 
   const draw = (more) => {
     render(hits, films.length || more ? html`
@@ -52,6 +55,7 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
     const { signal } = controller;
     const q = input.value.trim();
     onQuery?.(q);
+    own.hidden = true;
     if (!q) { showSuggestions(); return; }
     status.textContent = 'Suche läuft …';
     try {
@@ -60,7 +64,7 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
       const from = nextPage === 1 ? 0 : films.length;
       page = nextPage;
       films = [...films.slice(0, from), ...found.results.filter((f) => !kind || f.kind === kind)];
-      status.textContent = films.length ? '' : found.more ? `Noch nichts zu „${q}“ dabei.` : `Nichts zu „${q}“ gefunden.`;
+      status.textContent = found.problem ? found.problem : films.length ? '' : found.more ? `Noch nichts zu „${q}“ dabei.` : `Nichts zu „${q}“ gefunden.`;
       draw(found.more);
       if (from && films.length > from) $(`[data-film="${from}"]`, hits)?.focus({ preventScroll: true });
     } catch (err) {
@@ -69,6 +73,7 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
       status.textContent = '';
       render(hits, html`<div class="alert-box" role="alert"><span>${err.message}</span><button type="button" class="btn" data-retry>Erneut versuchen</button></div>`);
     }
+    own.hidden = false;
   };
 
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, WAIT, 1); });
@@ -82,6 +87,10 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
     if (film) onPick(films[film.dataset.film]);
     else if (e.target.closest('[data-more]')) load(page + 1);
     else if (e.target.closest('[data-retry]')) load(1);
+  });
+  $('button', own).addEventListener('click', async () => {
+    const film = await openOwn({ name: input.value.trim(), kind });
+    if (film) onPick(film);
   });
   if (query) load(1); else showSuggestions();
   return () => { clearTimeout(timer); controller.abort(); };

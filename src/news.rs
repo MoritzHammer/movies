@@ -163,8 +163,8 @@ async fn finished(app: &Movies, user: &CurrentUser, open: Vec<Open>) -> AppResul
 }
 
 async fn one(app: &Movies, user: &CurrentUser, item: Open) -> AppResult<Option<Seen>> {
-    let title_id = titles::title_id(app, item.kind, item.tmdb_id).await?;
-    let mut title = titles::current(app, item.kind, item.tmdb_id).await?;
+    let title_id = titles::title_id(app, user, item.kind, item.tmdb_id).await?;
+    let mut title = titles::current(app, user, item.kind, item.tmdb_id).await?;
     if let Some(season) = item.season {
         let done: Option<bool> = sqlx::query_scalar("SELECT complete AND episodes > 0 AND episodes <= ? FROM title_seasons WHERE title_id = ? AND season = ?")
             .bind(item.episodes)

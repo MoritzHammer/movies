@@ -132,7 +132,7 @@ async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
         return Err(AppError::bad("Das ist derselbe Titel."));
     }
     let title_id = known(&app, kind, tmdb_id).await?;
-    let to = titles::title_id(&app, target.kind, target.tmdb_id).await?;
+    let to = titles::title_id(&app, &user, target.kind, target.tmdb_id).await?;
     let mut tx = begin_write(&app.kit.db).await?;
     let mut before = take_away(&mut tx, &user, title_id).await?;
     sqlx::query(

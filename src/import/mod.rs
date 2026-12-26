@@ -263,7 +263,7 @@ async fn confirm(State(app): State<Movies>, user: CurrentUser, Json(input): Json
             name.name == choice.name && name.year == choice.year && matches!(found, Match::Unclear(c) if c.iter().any(|t| (t.kind, t.tmdb_id) == (choice.kind, choice.tmdb_id)))
         });
         let (name, _) = offered.ok_or_else(|| AppError::bad("Diese Auswahl gehört nicht zum Import."))?;
-        chosen.insert(name, titles::title_id(&app, choice.kind, choice.tmdb_id).await?);
+        chosen.insert(name, titles::from_tmdb(&app, choice.kind, choice.tmdb_id).await?);
     }
     let rows = prepared.rows(&chosen);
 

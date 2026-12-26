@@ -109,9 +109,9 @@ pub fn routes(app: Movies) -> Router {
 
 /// Fragt je Titel höchstens einmal am Tag, denn kostenlos sind 1.000 Anfragen täglich.
 /// Bei einem Ausfall gelten die gespeicherten Werte.
-async fn show(State(app): State<Movies>, _: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Answer>> {
+async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Answer>> {
     let Some(omdb) = &app.omdb else { return Ok(Json(Answer::default())) };
-    let Some(imdb_id) = titles::current(&app, kind, tmdb_id).await?.imdb_id else { return Ok(Json(Answer::default())) };
+    let Some(imdb_id) = titles::current(&app, &user, kind, tmdb_id).await?.imdb_id else { return Ok(Json(Answer::default())) };
     let fresh = sqlx::query_as("SELECT imdb, rotten_tomatoes FROM outside_ratings WHERE imdb_id = ? AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')")
         .bind(&imdb_id)
         .fetch_optional(&app.kit.db)

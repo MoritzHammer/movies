@@ -35,7 +35,7 @@ async fn list(State(app): State<Movies>, _: CurrentUser, Path((kind, tmdb_id)): 
 }
 
 async fn choose(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>, Json(input): Json<Choice>) -> AppResult<StatusCode> {
-    let title_id = titles::title_id(&app, kind, tmdb_id).await?;
+    let title_id = titles::title_id(&app, &user, kind, tmdb_id).await?;
     match input.path {
         Some(path) if !is_image_path(&path) => return Err(AppError::bad("Dieses Plakat gibt es nicht.")),
         Some(path) => {

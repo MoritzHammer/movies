@@ -98,7 +98,7 @@ async fn one(app: &Movies, name: &Name) -> AppResult<Match> {
 }
 
 async fn sure(app: &Movies, kind: Kind, id: i64) -> AppResult<Match> {
-    match titles::title_id(app, kind, id).await {
+    match titles::from_tmdb(app, kind, id).await {
         Ok(id) => Ok(Match::Sure(id)),
         Err(AppError::NotFound) => Ok(Match::Missing),
         Err(err) => Err(err),

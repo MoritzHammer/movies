@@ -83,6 +83,7 @@ struct RawService {
 impl Tmdb {
     /// Anbieter in Deutschland. Fehlt der Eintrag, läuft der Titel dort nirgends.
     pub async fn providers(&self, kind: Kind, id: i64) -> AppResult<Providers> {
+        super::known(id)?;
         let mut found: ByCountry = self.get(&format!("/{}/{id}/watch/providers", kind.path()), &[]).await?;
         let offers = found.results.remove("DE").unwrap_or_default();
         Ok(Providers {

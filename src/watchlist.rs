@@ -86,7 +86,7 @@ async fn add(extract::State(app): extract::State<Movies>, user: CurrentUser, Jso
     if input.kind == Kind::Film && started == Some(true) {
         return Err(AppError::bad("„Schaue ich gerade“ gibt es nur bei Serien."));
     }
-    let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
+    let title_id = titles::title_id(&app, &user, input.kind, input.tmdb_id).await?;
     let mut tx = begin_write(&app.kit.db).await?;
     corrections::forget_removal(&mut tx, &user, title_id).await?;
     let id: i64 = sqlx::query_scalar(

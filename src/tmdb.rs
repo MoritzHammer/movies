@@ -225,6 +225,11 @@ struct ExternalIds {
     imdb_id: Option<String>,
 }
 
+/// Nummern unter null tragen nur eigene Titel, die kennt TMDB nicht.
+fn known(id: i64) -> AppResult<()> {
+    if id < 0 { Err(AppError::NotFound) } else { Ok(()) }
+}
+
 /// „Obsession 2026“ wird zu „Obsession“ und „2026“.
 fn split_year(query: &str) -> Option<(&str, &str)> {
     let (name, year) = query.rsplit_once(' ')?;
@@ -321,6 +326,7 @@ impl Tmdb {
     }
 
     pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
+        known(id)?;
         let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", if kind == Kind::Film { "external_ids,videos,release_dates" } else { "external_ids,videos" }), ("include_video_language", "de,en"), GERMAN]).await?;
         Ok(raw.into_title(kind))
     }
@@ -356,6 +362,7 @@ impl Tmdb {
 
     /// Plakate zum Auswählen: deutsche, englische und solche ohne Text, die beliebtesten zuerst.
     pub async fn posters(&self, kind: Kind, id: i64) -> AppResult<Vec<String>> {
+        known(id)?;
         let found: Images = self.get(&format!("/{}/{id}/images", kind.path()), &[("include_image_language", "de,en,null")]).await?;
         Ok(found.posters.into_iter().map(|p| p.file_path).filter(|p| is_image_path(p)).take(MAX_POSTERS).collect())
     }
