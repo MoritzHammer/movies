@@ -1,7 +1,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
-import { filmInfo, filmLink, poster } from './film.js';
+import { filmInfo, filmLink, poster, today } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
 
 const VIEW_KEY = 'movies.ansicht';
@@ -28,6 +28,18 @@ const row = (e) => html`
     ${starsText(e.rating)}
   </a></li>`;
 
+/** Was am selben Tag in einem früheren Jahr im Tagebuch steht. Es zählt nur das Jahr, das am nächsten liegt. */
+function lookBack(entries) {
+  const now = today();
+  const then = entries.filter((e) => e.watched_on.slice(5) === now.slice(5) && e.watched_on < now);
+  const year = then[0]?.watched_on.slice(0, 4);
+  return { years: now.slice(0, 4) - year, entries: then.filter((e) => e.watched_on.startsWith(year)) };
+}
+
+const memory = ({ years, entries }) => html`
+  <section class="stack stack--tight" aria-labelledby="memory-title"><h2 class="shelf-title" id="memory-title">Heute vor ${years === 1 ? 'einem Jahr' : `${years} Jahren`}</h2>
+    <ul class="memories">${entries.map((e) => html`<li><a class="memory" href="${filmLink(e)}">${poster(e)}<span class="film-main"><span class="list-row-title">${e.title}</span>${e.season ? html`<span class="meta-label">Staffel ${e.season}</span>` : ''}${starsText(e.rating)}</span></a></li>`)}</ul></section>`;
+
 const card = (e) => html`
   <li><a class="poster-card" href="${filmLink(e)}">
     <span class="visually-hidden">${e.title}${e.season ? `, Staffel ${e.season}` : ''}</span>
@@ -41,6 +53,7 @@ const FILTERS = [YEAR, STARS, KIND];
 export async function diaryView({ root, query, signal }) {
   const all = await api.get('/api/diary', { signal });
   let active = readFilters(FILTERS, query);
+  const back = lookBack(all);
 
   const draw = () => {
     const grid = localStorage.getItem(VIEW_KEY) === 'plakate';
@@ -50,6 +63,7 @@ export async function diaryView({ root, query, signal }) {
     render(root, html`
       <div class="page-head"><h1 class="section-title">Tagebuch</h1><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span></div>
       ${all.length ? html`<div class="stack stack--loose">
+        ${back.entries.length && !count ? memory(back) : ''}
         <div class="row row--between">
           <div class="seg-group" role="group" aria-label="Ansicht">
             <button type="button" data-view="liste" aria-pressed="${String(!grid)}">Liste</button><button type="button" data-view="plakate" aria-pressed="${String(grid)}">Plakate</button>

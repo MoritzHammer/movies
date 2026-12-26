@@ -1,6 +1,7 @@
 import { $ } from '/kit/js/dom.js';
 import { startRouter } from '/kit/js/router.js';
 import { initShell } from '/kit/js/shell.js';
+import { catchUpView } from './catchup.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
 import { importView } from './import.js';
@@ -30,6 +31,7 @@ const router = startRouter({
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },
     { path: '/bewertungen', tab: 'statistik', view: ratedView },
+    { path: '/nachholen', tab: 'statistik', view: catchUpView },
     { path: '/dienste', tab: 'mehr', view: servicesView },
     { path: '/import', tab: 'mehr', view: importView },
     { path: '/mehr', tab: 'mehr', view: moreView },
