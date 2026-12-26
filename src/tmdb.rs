@@ -1,5 +1,6 @@
 //! Einziger Weg zur TMDB-API. Der Schlüssel bleibt hier: Er steht weder in Antworten noch im Log.
 
+mod credits;
 mod dates;
 mod offers;
 
@@ -10,6 +11,8 @@ use reqwest::{redirect::Policy, Client, StatusCode};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
+use credits::{people, Credits, RawPerson};
+pub use credits::Person;
 use dates::{dates, Releases};
 pub use offers::{plain_name, Provider, Providers};
 
@@ -80,6 +83,14 @@ pub struct Title {
     #[serde(skip)]
     #[sqlx(skip)]
     pub dates: Vec<(&'static str, String)>,
+    /// Regie und Besetzung, auch nur in der Einzelabfrage.
+    #[serde(skip)]
+    #[sqlx(skip)]
+    pub people: Vec<Person>,
+    /// Länder als Kürzel wie „US,GB“, auch nur in der Einzelabfrage.
+    #[serde(skip)]
+    #[sqlx(default)]
+    pub countries: Option<String>,
 }
 
 /// Nur für die Seite eines Titels, deshalb fehlen diese Angaben in Listen.
@@ -155,6 +166,32 @@ struct Raw {
     genres: Vec<Genre>,
     videos: Option<Videos>,
     release_dates: Option<Releases>,
+    #[serde(alias = "aggregate_credits")]
+    credits: Option<Credits>,
+    #[serde(default)]
+    created_by: Vec<RawPerson>,
+    #[serde(default)]
+    origin_country: Vec<String>,
+    #[serde(default)]
+    production_countries: Vec<Country>,
+}
+
+#[derive(Deserialize)]
+struct Country {
+    iso_3166_1: String,
+}
+
+#[derive(Deserialize)]
+struct RawName {
+    name: String,
+    profile_path: Option<String>,
+}
+
+/// Herkunft, sonst wo produziert wurde. Das Kürzel landet in einer Liste, deshalb nur zwei Buchstaben.
+fn countries(origin: Vec<String>, produced: Vec<Country>) -> Option<String> {
+    let mut list = if origin.is_empty() { produced.into_iter().map(|c| c.iso_3166_1).collect() } else { origin };
+    list.retain(|c| c.len() == 2 && c.chars().all(|c| c.is_ascii_uppercase()));
+    (!list.is_empty()).then(|| list.join(","))
 }
 
 #[derive(Deserialize)]
@@ -257,6 +294,8 @@ impl Raw {
             },
             dates: if kind == Kind::Film { dates(self.release_date.as_deref(), self.release_dates) } else { vec![] },
             season_list: self.seasons.into_iter().filter(|s| s.season_number > 0).map(season).collect(),
+            people: people(self.credits, self.created_by),
+            countries: countries(self.origin_country, self.production_countries),
             kind,
             tmdb_id: self.id,
             imdb_id: self.external_ids.and_then(|e| e.imdb_id).filter(|id| !id.is_empty()),
@@ -327,8 +366,15 @@ impl Tmdb {
 
     pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
         known(id)?;
-        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", if kind == Kind::Film { "external_ids,videos,release_dates" } else { "external_ids,videos" }), ("include_video_language", "de,en"), GERMAN]).await?;
+        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", if kind == Kind::Film { "external_ids,videos,release_dates,credits" } else { "external_ids,videos,aggregate_credits" }), ("include_video_language", "de,en"), GERMAN]).await?;
         Ok(raw.into_title(kind))
+    }
+
+    /// Name und Bild einer Person.
+    pub async fn person(&self, id: i64) -> AppResult<(String, Option<String>)> {
+        known(id)?;
+        let found: RawName = self.get(&format!("/person/{id}"), &[GERMAN]).await?;
+        Ok((found.name, found.profile_path.filter(|p| is_image_path(p))))
     }
 
     /// Art und Nummer zu einer Kennung von IMDb.

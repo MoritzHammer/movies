@@ -24,6 +24,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht. Startseite ist die Sammlung (`collection.js`): jeder Titel einmal, im Browser aus Tagebuch und Watchlist zusammengesetzt, damit sie offline geht.
 - `web/js/log-letterboxd.js`: „In Letterboxd eintragen“ für Filme. Auf iPhone und iPad ein Link in die App mit Titel, Tag und Sternen, sonst die Filmseite. Nie mit Notiz.
 - `web/js/status.js`: Sterne und Status eines Titels, einmal für seine Seite und fürs Plakat unter der Maus. Sterne gelten der neuesten Sichtung.
+- `src/people.rs`, `web/js/person.js`, `web/js/taste.js`: Besetzung und Regie, die Seite einer Person und die häufigsten Namen, Genres und Länder. `people` und `title_people` gehören allen. `titles.credits = 0` heißt: noch nicht geholt, das Auffrischen holt es nach.
 - `web/js/quick.js`: Schnellmenü bei langem Drücken oder Rechtsklick auf ein Plakat, das zur Seite eines Titels führt. Nur eine Abkürzung, nichts darf allein dort stehen.
 - `migrations/`: nur ergänzen, nie ändern.
 

@@ -12,16 +12,18 @@ use serde::Serialize;
 
 use crate::{
     diary::{self, Entry},
-    tmdb::{Kind, Providers, Title},
+    tmdb::{Kind, Person, Providers, Title},
     iptv::{self, Wanted},
     jellyfin,
-    own, posters, watchlist, Movies,
+    own, people, posters, watchlist, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
 const MAX_AGE: &str = "-1 month";
 /// Serien, die jemand schaut oder vorgemerkt hat, und neue Filme der Watchlist öfter: Staffeln und Termine sollen bald auffallen.
 const MAX_AGE_NEWS: &str = "-7 days";
+/// Pause zwischen zwei Titeln beim Auffrischen.
+const BREATH: Duration = Duration::from_millis(100);
 /// So viele Fehler hintereinander heißen: TMDB ist weg, morgen weiter.
 const GIVE_UP_AFTER: u32 = 5;
 
@@ -45,12 +47,16 @@ struct Details {
     iptv: bool,
     /// Im Jellyfin des Nutzers.
     jellyfin: bool,
+    /// Regie, dann Besetzung.
+    people: Vec<Person>,
     viewings: Vec<Entry>,
 }
 
 async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
     let mut title = current(&app, &user, kind, tmdb_id).await?;
     title.poster = posters::chosen(&app, &user, kind, tmdb_id).await?.or(title.poster);
+    // Nur Angesehenes bringt sie frisch von TMDB mit, alles andere steht in der Datenbank.
+    let people = if title.people.is_empty() { people::of_title(&app, kind, tmdb_id).await? } else { std::mem::take(&mut title.people) };
     let wanted = Wanted { kind, tmdb_id, title: title.title.clone(), original_title: title.original_title.clone(), year: title.year };
     let iptv = !iptv::available(&app, &user, &[wanted]).await?.is_empty();
     let listed = watchlist::active(&app, &user, kind, tmdb_id).await?;
@@ -62,6 +68,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         jellyseerr: app.jellyseerr.as_ref().filter(|_| !own::is_own(tmdb_id)).map(|j| j.link(kind, tmdb_id)),
         iptv,
         jellyfin: jellyfin::has(&app, &user, kind, tmdb_id).await?,
+        people,
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
 }
@@ -77,7 +84,7 @@ pub async fn current(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64)
     if own::is_own(tmdb_id) {
         return own::title(app, user, kind, tmdb_id).await;
     }
-    let known: Option<(bool,)> = sqlx::query_as("SELECT tmdb_votes IS NOT NULL AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day') FROM titles WHERE kind = ? AND tmdb_id = ?")
+    let known: Option<(bool,)> = sqlx::query_as("SELECT tmdb_votes IS NOT NULL AND credits = 1 AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day') FROM titles WHERE kind = ? AND tmdb_id = ?")
         .bind(kind)
         .bind(tmdb_id)
         .fetch_optional(&app.kit.db)
@@ -117,12 +124,13 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     let mut tx = begin_write(&app.kit.db).await?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons, runtime,
-            backdrop, overview, genres, trailer)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            backdrop, overview, genres, trailer, countries, credits)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
          ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = excluded.imdb_id, title = excluded.title,
             original_title = excluded.original_title, year = excluded.year, poster = excluded.poster, tmdb_rating = excluded.tmdb_rating,
             tmdb_votes = excluded.tmdb_votes, seasons = excluded.seasons, runtime = excluded.runtime,
             backdrop = excluded.backdrop, overview = excluded.overview, genres = excluded.genres, trailer = excluded.trailer,
+            countries = excluded.countries, credits = 1,
             fetched_at = excluded.fetched_at
          RETURNING id",
     )
@@ -141,6 +149,7 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     .bind(title.about.overview)
     .bind(title.about.genres)
     .bind(title.about.trailer)
+    .bind(title.countries)
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM title_seasons WHERE title_id = ?").bind(id).execute(&mut *tx).await?;
@@ -159,6 +168,7 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     for (what, day) in title.dates {
         sqlx::query("INSERT INTO title_dates (title_id, what, day) SELECT ?1, ?2, date(?3) WHERE date(?3) IS NOT NULL").bind(id).bind(what).bind(day).execute(&mut *tx).await?;
     }
+    people::save(&mut tx, id, &title.people).await?;
     tx.commit().await?;
     Ok(id)
 }
@@ -189,6 +199,7 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
     .bind(MAX_AGE)
     .execute(&app.kit.db)
     .await?;
+    sqlx::query("DELETE FROM people WHERE NOT EXISTS (SELECT 1 FROM title_people WHERE person_id = people.id)").execute(&app.kit.db).await?;
     sqlx::query("DELETE FROM outside_ratings WHERE fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1) AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.imdb_id = outside_ratings.imdb_id)")
         .bind(MAX_AGE)
         .execute(&app.kit.db)
@@ -197,10 +208,10 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
 }
 
 /// Holt alte Filmdaten neu. Was sich nicht holen lässt, bleibt stehen und ist morgen wieder dran.
-async fn refresh_old(app: &Movies) -> AppResult<u32> {
+pub async fn refresh_old(app: &Movies) -> AppResult<u32> {
     forget_unused(app).await?;
     let old: Vec<(Kind, i64)> = sqlx::query_as(
-        "SELECT kind, tmdb_id FROM titles t WHERE owner_id IS NULL AND (tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
+        "SELECT kind, tmdb_id FROM titles t WHERE owner_id IS NULL AND (tmdb_votes IS NULL OR credits = 0 OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
             OR (kind = 'serie' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2)
                 AND (EXISTS (SELECT 1 FROM viewings WHERE title_id = t.id) OR EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id)))
             OR (kind = 'film' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) AND COALESCE(year, 9999) >= strftime('%Y', 'now') - 1
@@ -213,6 +224,8 @@ async fn refresh_old(app: &Movies) -> AppResult<u32> {
     .await?;
     let (mut done, mut failed) = (0, 0);
     for (kind, tmdb_id) in old {
+        // Nach einem Update können es viele sein, TMDB soll davon wenig merken.
+        tokio::time::sleep(BREATH).await;
         match app.tmdb.title(kind, tmdb_id).await {
             Ok(title) => {
                 save(app, title).await?;

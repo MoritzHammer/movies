@@ -7,6 +7,7 @@ import { openCorrect, removeTitle } from './correct.js';
 import { filmFacts, isOwn, openViewing, poster } from './film.js';
 import { openLetterboxd } from './log-letterboxd.js';
 import { openOwn } from './own.js';
+import { peopleList } from './person.js';
 import { openPosters } from './posters.js';
 import { mountProviders } from './providers.js';
 import { loadRatings, ratingsLine } from './ratings.js';
@@ -83,6 +84,7 @@ export async function titleView({ root, params, signal }) {
           </div>
           ${isOwn(film) ? '' : html`<section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2>${film.iptv || film.jellyfin ? html`<p class="row">${film.jellyfin ? html`<span class="badge badge--done">Auf Jellyfin vorhanden</span>` : ''}${film.iptv ? html`<span class="badge badge--done">Bei deinem IPTV</span>` : ''}</p>` : ''}<div class="stack" data-providers></div>
             ${film.jellyseerr ? html`<div><a class="btn" href="${film.jellyseerr}" target="_blank" rel="noopener">In Jellyseerr anfragen</a></div>` : ''}</section>`}
+          ${film.people?.length ? html`<section class="stack stack--tight" data-people></section>` : ''}
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Staffeln</h2><ul class="list">${seasonRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}</section>
@@ -92,6 +94,7 @@ export async function titleView({ root, params, signal }) {
 
     // Lässt sich das Szenenbild nicht laden, sieht die Seite aus wie ohne.
     $('.title-banner img', root)?.addEventListener('error', (e) => e.target.parentElement.remove());
+    if (film.people?.length) peopleList($('[data-people]', root), film);
     mountStatus($('[data-mine]', root), { film, refresh: load, rest: true });
     // Nur einmal je Besuch, auch wenn die Seite nach jeder Änderung neu gezeichnet wird.
     const ratingsEl = $('[data-ratings]', root);

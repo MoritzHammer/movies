@@ -40,6 +40,15 @@ const ABOUT = {
   ...about(949, 'Ein Kommissar jagt in Los Angeles einen Dieb, der ihm ähnlicher ist, als beiden lieb ist.', ['Krimi', 'Drama']),
   ...about(1396, 'Ein Chemielehrer erfährt, dass er schwer krank ist, und steigt mit einem früheren Schüler ins Drogengeschäft ein.', ['Drama', 'Krimi']),
 };
+// Michael Mann führt auch bei Blade Runner Regie, damit jemand zweimal vorkommt.
+const actor = (id, name, character, order) => ({ id, name, character, order, profile_path: `/p${id}.jpg` });
+const MANN = { id: 638, name: 'Michael Mann', job: 'Director', profile_path: null };
+const CAST = [actor(1158, 'Al Pacino', 'Vincent Hanna', 0), actor(380, 'Robert De Niro', 'Neil McCauley', 1), ...Array.from({ length: 12 }, (_, i) => actor(2000 + i, `Nebenrolle ${i + 1}`, '', i + 2))];
+const CREDITS = {
+  949: { credits: { cast: CAST, crew: [MANN] }, origin_country: ['US'] },
+  78: { credits: { cast: CAST.slice(0, 1), crew: [MANN] }, origin_country: ['US', 'HK'], genres: [{ name: 'Krimi' }] },
+  1396: { aggregate_credits: { cast: [{ id: 17419, name: 'Bryan Cranston', order: 0, roles: [{ character: 'Walter White' }] }], crew: [] }, created_by: [{ id: 66633, name: 'Vince Gilligan' }], origin_country: ['US'] },
+};
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGMQ8d0MRAwoFABARwZ5jbb2EQAAAABJRU5ErkJggg==', 'base64');
 const PER_PAGE = 20;
 
@@ -75,8 +84,10 @@ createServer((req, res) => {
     return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') ? { DE: OFFERS } : {} });
   }
   if (pathname.startsWith('/watch/providers/')) return send(200, { results: Object.keys(SERVICES).map((name, i) => ({ ...offer(name), display_priority: 0, display_priorities: { DE: i } })) });
+  const person = [MANN, ...CAST, ...CREDITS[1396].aggregate_credits.cast].find((p) => pathname === `/person/${p.id}`);
+  if (person) return send(200, person);
   const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
   if (images) return send(200, { posters: images.poster_path ? ['', '-2', '-3'].map((n) => ({ file_path: `/${images.id}${n}.jpg` })) : [] });
   const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
-  return found ? send(200, { ...found, ...ABOUT[found.id], ...RUNTIME[found.id], ...seasons(found.id), ...RELEASES[found.id], external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
+  return found ? send(200, { ...found, ...ABOUT[found.id], ...CREDITS[found.id], ...RUNTIME[found.id], ...seasons(found.id), ...RELEASES[found.id], external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
 }).listen(Number(process.argv[2]), '127.0.0.1');
