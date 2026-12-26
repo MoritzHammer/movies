@@ -249,7 +249,7 @@ impl Plan {
         for (title_id, date) in &self.watchlist {
             sqlx::query(
                 "INSERT INTO watchlist (user_id, title_id, created_at) VALUES (?, ?, ? || 'T12:00:00Z')
-                 ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at",
+                 ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = NULL, state = NULL",
             )
             .bind(user_id)
             .bind(title_id)

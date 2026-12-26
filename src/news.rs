@@ -94,6 +94,7 @@ async fn new_seasons(app: &Movies, user: &CurrentUser) -> AppResult<Vec<NewSeaso
                 AND (v.season >= s.season OR (v.season IS NULL AND v.watched_on >= s.air_date)))
             AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.user_id = ?1 AND d.source = 'staffel' AND d.kind = t.kind
                 AND d.tmdb_id = t.tmdb_id AND d.season >= s.season)
+            AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = t.id AND w.user_id = ?1 AND w.deleted_at IS NULL AND w.state = 'abgebrochen')
          GROUP BY t.id ORDER BY MAX(s.air_date) DESC, t.id",
     )
     .bind(user.id)
@@ -350,6 +351,12 @@ mod tests {
         assert_eq!(range("alice").await, None);
         call(&app, "alice", "POST", "/api/news/restore", Some(gone)).await;
         assert_eq!(range("alice").await, Some((5, 5)));
+
+        // Von Abgebrochenem kommt nichts mehr, von Pausiertem schon.
+        for (state, expected) in [("abgebrochen", None), ("pausiert", Some((5, 5)))] {
+            call(&app, "alice", "POST", "/api/watchlist", Some(json!({ "kind": "serie", "tmdb_id": 1396, "state": state }))).await;
+            assert_eq!(range("alice").await, expected);
+        }
 
         log(&app, "bob", show(None, "2021-12-31")).await;
         assert_eq!(range("bob").await, Some((5, 5)));

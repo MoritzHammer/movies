@@ -45,6 +45,13 @@ export async function setStarted(film, started) {
   toast(started ? `„${film.title}“ steht unter „Schaue ich gerade“.` : `„${film.title}“ ist wieder nur vorgemerkt.`, { kind: 'ok' });
 }
 
+/** Eine Serie ruht („pausiert“) oder geht nicht weiter („abgebrochen“). null heißt: weiterschauen. */
+export async function setState(film, state) {
+  if (!state) { await setStarted(film, true); return; }
+  await api.post('/api/watchlist', { kind: film.kind, tmdb_id: film.tmdb_id, state });
+  toast(`„${film.title}“ ist ${state}.`, { kind: 'ok' });
+}
+
 const seasonOptions = (count, selected) => html`<option value="">Ganze Serie</option>${Array.from({ length: Math.max(count ?? 0, selected ?? 0) }, (_, i) => html`
   <option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>Staffel ${i + 1}</option>`)}`;
 

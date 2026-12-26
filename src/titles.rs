@@ -35,6 +35,8 @@ struct Details {
     watchlist_id: Option<i64>,
     /// „Schaue ich gerade“
     started: bool,
+    /// Pausiert oder abgebrochen.
+    state: Option<watchlist::State>,
     /// Seite des Titels bei Jellyseerr, wenn es eingerichtet ist.
     jellyseerr: Option<String>,
     viewings: Vec<Entry>,
@@ -46,8 +48,9 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
     let listed = watchlist::active(&app, &user, kind, tmdb_id).await?;
     Ok(Json(Details {
         title,
-        watchlist_id: listed.map(|(id, _)| id),
-        started: listed.is_some_and(|(_, started)| started),
+        watchlist_id: listed.map(|l| l.id),
+        started: listed.is_some_and(|l| l.started),
+        state: listed.and_then(|l| l.state),
         jellyseerr: app.jellyseerr.as_ref().map(|j| j.link(kind, tmdb_id)),
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
