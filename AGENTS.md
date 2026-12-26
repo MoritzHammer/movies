@@ -8,7 +8,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/`: ein Modul je Bereich mit Routen, Abfragen und Tests. Vorbild: `src/diary.rs`.
 - `src/tmdb.rs`, `src/tmdb/`: einziger Weg zur TMDB-API. Der Schlüssel darf nie in Log, Antwort oder Repo landen.
 - `src/jellyseerr.rs`: nur ein Link aus `JELLYSEERR_URL`, kein Zugriff auf Jellyseerr.
-- `src/jellyfin.rs`: einziger Weg zu Jellyfin, nur lesend. Für den Schlüssel gilt dasselbe wie bei TMDB, und niemand darf ein fremdes Konto wählen können.
+- `src/jellyfin/`, `web/js/jellyfin.js`: Jellyfin mit dem eigenen Konto. `client` ist der einzige Weg dorthin, nur lesend. Der Server gehört jemand anderem: selten fragen, und nur, wenn der Nutzer gerade da ist. Passwort nie speichern; Token nie in Log, Antwort oder Repo.
 - `src/letterboxd/`: liest stündlich den öffentlichen Feed (`feed`) und übernimmt Neues ins Tagebuch. Sonst wird bei Letterboxd nichts gelesen. `letterboxd_entries` hält fest, welcher Eintrag dort zu welcher Sichtung hier gehört, damit nichts doppelt oder nach dem Löschen wiederkommt.
 - `src/omdb.rs`: einziger Weg zu OMDb, für IMDb und Rotten Tomatoes. Für den Schlüssel gilt dasselbe wie bei TMDB. Lädt erst beim Öffnen einer Titelseite, ohne Schlüssel oder Antwort fehlen die Werte einfach.
 - `src/news.rs`: „Neu für dich“, neue Staffeln und Vorschläge aus Jellyfin. Wird berechnet, gespeichert ist nur Ausgeblendetes (`dismissals`).
@@ -42,7 +42,7 @@ node tests/e2e/fake-jellyfin.mjs 4192 &
 node tests/e2e/fake-letterboxd.mjs 4193 &
 node tests/e2e/fake-omdb.mjs 4194 &
 node tests/e2e/fake-ntfy.mjs 4195 &
-TMDB_API_URL=http://127.0.0.1:4191 TMDB_IMAGE_URL=http://127.0.0.1:4191 TMDB_API_KEY=test JELLYFIN_URL=http://127.0.0.1:4192 JELLYFIN_API_KEY=test LETTERBOXD_URL=http://127.0.0.1:4193 OMDB_API_URL=http://127.0.0.1:4194 OMDB_API_KEY=test NTFY_URL=http://127.0.0.1:4195 AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
+TMDB_API_URL=http://127.0.0.1:4191 TMDB_IMAGE_URL=http://127.0.0.1:4191 TMDB_API_KEY=test JELLYFIN_URL=http://127.0.0.1:4192 LETTERBOXD_URL=http://127.0.0.1:4193 OMDB_API_URL=http://127.0.0.1:4194 OMDB_API_KEY=test NTFY_URL=http://127.0.0.1:4195 AUTH_MODE=none DATA_DIR=./data cargo run   # http://127.0.0.1:8080
 ```
 
 ## Neue Ansicht

@@ -7,9 +7,10 @@ const watched = (request, data = {}) => request.post(`${JELLYFIN}/watched`, { da
 const DARK = { kind: 'serie', tmdb_id: 70523 };
 
 test.beforeEach(async ({ page, request }) => { await fakePosters(page); await clear(request); await watched(request); });
-test.afterAll(({ request }) => watched(request));
+test.afterAll(async ({ request }) => { await watched(request); await request.delete('/api/jellyfin'); });
 
 test('Jellyfin: Vorschlag bewerten, Rückgängig und ausblenden', async ({ page, request }) => {
+  await request.post('/api/jellyfin', { data: { username: 'Local', password: 'geheim' } });
   await watched(request, {
     films: [{ tmdb: 949, day: '2026-03-07' }, { tmdb: 603, day: '2026-03-01' }],
     // Staffel 1 ganz, Staffel 2 halb gesehen.

@@ -14,6 +14,7 @@ use crate::{
     diary::{self, Entry},
     tmdb::{Kind, Providers, Title},
     iptv::{self, Wanted},
+    jellyfin,
     own, posters, watchlist, Movies,
 };
 
@@ -42,6 +43,8 @@ struct Details {
     jellyseerr: Option<String>,
     /// Der Nutzer hat IPTV gewählt, und der Anbieter führt den Titel.
     iptv: bool,
+    /// Im Jellyfin des Nutzers.
+    jellyfin: bool,
     viewings: Vec<Entry>,
 }
 
@@ -58,6 +61,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         state: listed.and_then(|l| l.state),
         jellyseerr: app.jellyseerr.as_ref().filter(|_| !own::is_own(tmdb_id)).map(|j| j.link(kind, tmdb_id)),
         iptv,
+        jellyfin: jellyfin::has(&app, &user, kind, tmdb_id).await?,
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
 }

@@ -11,7 +11,7 @@ use axum::{
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{iptv::Xtream, jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, ntfy::Ntfy, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies, Services};
+use crate::{iptv::Xtream, jellyfin::Accounts, jellyseerr::Jellyseerr, letterboxd::Letterboxd, ntfy::Ntfy, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies, Services};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -147,19 +147,34 @@ pub fn zip_file(files: &[(&str, &str)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-/// Jellyfin mit den Konten Alice und Bob. Nur Alice hat etwas gesehen.
+/// Verbindet einen Nutzer mit seinem Konto beim nachgebauten Jellyfin.
+pub async fn jellyfin_login(app: &Router, user: &str, name: &str) {
+    let (status, _) = bauhaus_kit::testing::call(app, user, "POST", "/api/jellyfin", Some(json!({ "username": name, "password": "geheim" }))).await;
+    assert_eq!(status, 200);
+}
+
+/// Jellyfin mit den Konten Alice, Bob und Abgelaufen, dessen Token gleich wieder ungültig ist. Nur Alice hat etwas gesehen.
+/// Der Token ist „token-“ und die Nummer des Kontos, und er gilt nur für dessen Daten. Das Passwort ist immer „geheim“.
 pub async fn fake_jellyfin() -> String {
-    let users = |headers: HeaderMap| async move {
-        let ok = headers["authorization"].to_str().unwrap().ends_with("Token=\"richtig\"");
-        let status = if ok { StatusCode::OK } else { StatusCode::UNAUTHORIZED };
-        (status, Json(json!([{ "Id": "a1", "Name": "Alice" }, { "Id": "b2", "Name": "Bob" }])))
+    let login = |headers: HeaderMap, Json(input): Json<Value>| async move {
+        let device = headers["authorization"].to_str().unwrap().contains("DeviceId=\"") && !headers["authorization"].to_str().unwrap().contains("Token=");
+        let id = match input["Username"].as_str() { Some("Alice") => "a1", Some("Bob") => "b2", Some("Abgelaufen") => "c3", _ => "" };
+        if !device || id.is_empty() || input["Pw"] != "geheim" {
+            return (StatusCode::UNAUTHORIZED, Json(json!({})));
+        }
+        (StatusCode::OK, Json(json!({ "User": { "Id": id, "Name": input["Username"] }, "AccessToken": format!("token-{id}") })))
     };
-    let items = |Query(query): Query<HashMap<String, String>>| async move {
+    let items = |headers: HeaderMap, Query(query): Query<HashMap<String, String>>| async move {
+        let token = headers["authorization"].to_str().unwrap().ends_with(&format!("Token=\"token-{}\"", query["userId"]));
+        if !token || query["userId"] == "c3" {
+            return (StatusCode::UNAUTHORIZED, Json(json!({})));
+        }
         let played = |at: &str| json!({ "Played": true, "PlayCount": 1, "LastPlayedDate": at });
         let episode = |season: i64, number: i64, at: &str| {
             json!({ "Id": format!("{season}-{number}"), "SeriesId": "s1", "ParentIndexNumber": season, "IndexNumber": number, "UserData": played(at) })
         };
         let items = match (query["userId"].as_str(), query["includeItemTypes"].as_str()) {
+            ("b2", "Movie") if !query.contains_key("isPlayed") => json!([{ "Id": "m9", "ProviderIds": { "Tmdb": "950" } }]),
             // Zwei Fassungen desselben Films zählen einmal. Ohne Nummer von TMDB geht es nicht.
             ("a1", "Movie") => json!([
                 { "Id": "m1", "ProviderIds": { "Tmdb": "949", "Imdb": "tt0113277" }, "UserData": played("2026-03-07T12:30:00.1234567Z") },
@@ -173,9 +188,9 @@ pub async fn fake_jellyfin() -> String {
             ("a1", "Series") => json!([{ "Id": "s1", "ProviderIds": { "Tmdb": "1396" }, "UserData": { "Played": false } }]),
             _ => json!([]),
         };
-        Json(json!({ "Items": items, "TotalRecordCount": 0, "StartIndex": 0 }))
+        (StatusCode::OK, Json(json!({ "Items": items, "TotalRecordCount": 0, "StartIndex": 0 })))
     };
-    serve(Router::new().route("/Users", get(users)).route("/Items", get(items))).await
+    serve(Router::new().route("/Users/AuthenticateByName", post(login)).route("/Sessions/Logout", post(|| async { StatusCode::NO_CONTENT })).route("/Items", get(items))).await
 }
 
 pub async fn serve(router: Router) -> String {
@@ -215,7 +230,7 @@ pub async fn app_with_omdb(name: &'static str, omdb: Option<Omdb>) -> (Movies, R
 
 async fn build(name: &'static str, tmdb: String, omdb: Option<Omdb>, iptv: Option<Xtream>) -> (Movies, Router) {
     let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
-    let jellyfin = Jellyfin::new(&fake_jellyfin().await, "richtig".into(), "").unwrap();
+    let jellyfin = Accounts::test(&fake_jellyfin().await);
     let services = Services {
         tmdb,
         jellyseerr: Some(Jellyseerr::new("https://anfragen.example")),
