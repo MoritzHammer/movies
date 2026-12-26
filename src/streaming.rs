@@ -140,7 +140,7 @@ pub async fn refresh_daily(app: Movies) {
 async fn refresh(app: &Movies, only: Option<i64>) -> AppResult<Option<String>> {
     let old: Vec<(i64, Kind, i64)> = sqlx::query_as(
         "SELECT DISTINCT t.id, t.kind, t.tmdb_id FROM watchlist w JOIN titles t ON t.id = w.title_id
-         WHERE w.deleted_at IS NULL AND (?1 IS NULL OR w.user_id = ?1) AND EXISTS (SELECT 1 FROM services s WHERE s.user_id = w.user_id)
+         WHERE w.deleted_at IS NULL AND t.owner_id IS NULL AND (?1 IS NULL OR w.user_id = ?1) AND EXISTS (SELECT 1 FROM services s WHERE s.user_id = w.user_id)
             AND (t.offers_at IS NULL OR t.offers_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2))",
     )
     .bind(only)

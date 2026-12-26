@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::{
     diary::{self, Entry},
     tmdb::{Kind, Providers, Title},
-    posters, watchlist, Movies,
+    own, posters, watchlist, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
@@ -43,7 +43,7 @@ struct Details {
 }
 
 async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
-    let mut title = current(&app, kind, tmdb_id).await?;
+    let mut title = current(&app, &user, kind, tmdb_id).await?;
     title.poster = posters::chosen(&app, &user, kind, tmdb_id).await?.or(title.poster);
     let listed = watchlist::active(&app, &user, kind, tmdb_id).await?;
     Ok(Json(Details {
@@ -51,7 +51,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         watchlist_id: listed.map(|l| l.id),
         started: listed.is_some_and(|l| l.started),
         state: listed.and_then(|l| l.state),
-        jellyseerr: app.jellyseerr.as_ref().map(|j| j.link(kind, tmdb_id)),
+        jellyseerr: app.jellyseerr.as_ref().filter(|_| !own::is_own(tmdb_id)).map(|j| j.link(kind, tmdb_id)),
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
 }
@@ -63,7 +63,10 @@ async fn providers(State(app): State<Movies>, _: CurrentUser, Path((kind, tmdb_i
 
 /// Angaben zum Titel. Gespeicherte, die älter als ein Tag sind, werden erneuert, etwa für neue Staffeln.
 /// Ist TMDB weg, gelten die gespeicherten. Nur Angesehenes wird nicht gespeichert.
-pub async fn current(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<Title> {
+pub async fn current(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Title> {
+    if own::is_own(tmdb_id) {
+        return own::title(app, user, kind, tmdb_id).await;
+    }
     let known: Option<(bool,)> = sqlx::query_as("SELECT tmdb_votes IS NOT NULL AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day') FROM titles WHERE kind = ? AND tmdb_id = ?")
         .bind(kind)
         .bind(tmdb_id)
@@ -83,7 +86,12 @@ pub async fn current(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<Title>
 }
 
 /// Nummer des Titels in der eigenen Datenbank. Unbekannte werden bei TMDB geholt.
-pub async fn title_id(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> {
+pub async fn title_id(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<i64> {
+    if own::is_own(tmdb_id) { own::title_id(app, user, kind, tmdb_id).await } else { from_tmdb(app, kind, tmdb_id).await }
+}
+
+/// Dasselbe ohne Nutzer, nur für Titel von TMDB.
+pub async fn from_tmdb(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> {
     let known = sqlx::query_scalar("SELECT id FROM titles WHERE kind = ? AND tmdb_id = ?")
         .bind(kind)
         .bind(tmdb_id)
@@ -182,11 +190,11 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
 async fn refresh_old(app: &Movies) -> AppResult<u32> {
     forget_unused(app).await?;
     let old: Vec<(Kind, i64)> = sqlx::query_as(
-        "SELECT kind, tmdb_id FROM titles t WHERE tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
+        "SELECT kind, tmdb_id FROM titles t WHERE owner_id IS NULL AND (tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
             OR (kind = 'serie' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2)
                 AND (EXISTS (SELECT 1 FROM viewings WHERE title_id = t.id) OR EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id)))
             OR (kind = 'film' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) AND COALESCE(year, 9999) >= strftime('%Y', 'now') - 1
-                AND EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id AND deleted_at IS NULL))
+                AND EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id AND deleted_at IS NULL)))
          ORDER BY fetched_at",
     )
     .bind(MAX_AGE)

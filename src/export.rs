@@ -11,7 +11,7 @@ use axum::{
 };
 use bauhaus_kit::{AppResult, CurrentUser};
 
-use crate::Movies;
+use crate::{own::is_own, Movies};
 
 pub fn routes(app: Movies) -> Router {
     Router::new().route("/export/movies.csv", get(everything)).route("/export/letterboxd.csv", get(letterboxd)).with_state(app)
@@ -70,19 +70,19 @@ async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
         let number = |n: Option<i64>| n.map(|n| n.to_string());
         vec![
             Some(r.list), Some(r.kind), Some(r.title), Some(r.original_title), number(r.year), number(r.season),
-            Some(r.date), stars(r.rating), r.note, Some(r.tmdb_id.to_string()), r.imdb_id,
+            Some(r.date), stars(r.rating), r.note, Some(r.tmdb_id).filter(|&id| !is_own(id)).map(|id| id.to_string()), r.imdb_id,
         ]
     });
     file("movies.csv", &head, cells, csv::Writer::from_writer(vec![]))
 }
 
-/// Nur Filme, und nur, was dort noch nicht steht. Notizen bleiben hier, sie wären dort öffentlich.
+/// Nur Filme von TMDB, und nur, was dort noch nicht steht. Notizen bleiben hier, sie wären dort öffentlich.
 async fn letterboxd(State(app): State<Movies>, user: CurrentUser) -> AppResult<Response> {
     let rows: Vec<(i64, Option<String>, String, Option<i64>, Option<i64>, String, bool)> = sqlx::query_as(
         "SELECT t.tmdb_id, t.imdb_id, t.original_title, t.year, v.rating, v.watched_on, COALESCE(v.source LIKE 'letterboxd%', FALSE)
             OR EXISTS (SELECT 1 FROM letterboxd_entries e WHERE e.viewing_id = v.id AND e.user_id = v.user_id)
          FROM viewings v JOIN titles t ON t.id = v.title_id
-         WHERE v.user_id = ? AND v.deleted_at IS NULL AND t.kind = 'film' ORDER BY v.watched_on, v.id",
+         WHERE v.user_id = ? AND v.deleted_at IS NULL AND t.kind = 'film' AND t.owner_id IS NULL ORDER BY v.watched_on, v.id",
     )
     .bind(user.id)
     .fetch_all(&app.kit.db)

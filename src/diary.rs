@@ -117,7 +117,7 @@ async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): J
     if input.kind == Kind::Film && input.viewing.season.is_some() {
         return Err(AppError::bad("Staffeln gibt es nur bei Serien."));
     }
-    let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
+    let title_id = titles::title_id(&app, &user, input.kind, input.tmdb_id).await?;
     let season = input.viewing.season;
     let mut tx = begin_write(&app.kit.db).await?;
     let id: i64 = sqlx::query_scalar("INSERT INTO viewings (user_id, title_id, watched_on, rating, season, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")

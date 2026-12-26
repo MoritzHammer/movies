@@ -27,6 +27,9 @@ export const filmFacts = (film) => [
 /** Dasselbe mit der Bewertung bei TMDB. */
 export const filmInfo = (film) => [filmFacts(film), tmdbRating(film)].filter(Boolean).join(' · ');
 
+/** Selbst eingetragen: Dazu gibt es bei TMDB und Letterboxd nichts. */
+export const isOwn = (film) => film.tmdb_id < 0;
+
 export const filmLink = (film) => `#/titel/${film.kind}/${film.tmdb_id}`;
 
 export const today = () => {
@@ -92,7 +95,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
           ${isNew && offerWatchlist && isShow ? html`<button type="button" class="btn" data-start>Schaue ich gerade</button>` : ''}
-          ${isNew && !isShow ? html`<button type="button" class="btn" data-letterboxd title="Hier speichern und gleich in Letterboxd eintragen">Speichern + Letterboxd</button>` : ''}
+          ${isNew && !isShow && !isOwn(film) ? html`<button type="button" class="btn" data-letterboxd title="Hier speichern und gleich in Letterboxd eintragen">Speichern + Letterboxd</button>` : ''}
           <button class="btn btn--primary">Speichern</button>
         </div>
       </form>`,

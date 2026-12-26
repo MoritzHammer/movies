@@ -122,7 +122,7 @@ async fn take_over(app: &Movies, user: &CurrentUser, items: Vec<Item>) -> AppRes
     let mut title_ids = HashMap::new();
     let mut problem = None;
     for item in items.iter().filter(|i| !known.contains_key(&i.entry)) {
-        match titles::title_id(app, item.kind, item.tmdb_id).await {
+        match titles::title_id(app, user, item.kind, item.tmdb_id).await {
             Ok(id) => { title_ids.insert(item.entry, id); }
             Err(AppError::NotFound) => tracing::warn!(entry = item.entry, "title of letterboxd entry unknown to tmdb"),
             Err(err) => {

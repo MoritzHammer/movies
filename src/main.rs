@@ -9,6 +9,7 @@ mod letterboxd;
 mod news;
 mod ntfy;
 mod omdb;
+mod own;
 mod posters;
 mod search;
 mod streaming;
@@ -85,6 +86,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         ntfy: services.ntfy.map(Arc::new),
     };
     let api = diary::routes(movies.clone())
+        .merge(own::routes(movies.clone()))
         .merge(corrections::routes(movies.clone()))
         .merge(export::routes(movies.clone()))
         .merge(favorites::routes(movies.clone()))

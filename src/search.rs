@@ -11,6 +11,7 @@ use bauhaus_kit::{AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    own,
     tmdb::{Kind, Title},
     Movies,
 };
@@ -37,6 +38,9 @@ struct Hit {
 struct Hits {
     results: Vec<Hit>,
     more: bool,
+    /// Warum nur eigene Titel dabei sind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    problem: Option<String>,
 }
 
 async fn search(State(app): State<Movies>, user: CurrentUser, Query(params): Query<Params>) -> AppResult<Json<Hits>> {
@@ -44,7 +48,21 @@ async fn search(State(app): State<Movies>, user: CurrentUser, Query(params): Que
     if q.is_empty() || q.chars().count() > 200 {
         return Err(AppError::bad("Der Suchbegriff braucht 1 bis 200 Zeichen."));
     }
-    let found = app.tmdb.search(q, params.page.unwrap_or(1).clamp(1, 500)).await?;
+    let page = params.page.unwrap_or(1).clamp(1, 500);
+    let (mut titles, others) = if page == 1 { own::search(&app, &user, q).await? } else { Default::default() };
+    let (more, problem) = match app.tmdb.search(q, page).await {
+        Ok(found) => {
+            titles.extend(found.titles);
+            titles.extend(others);
+            (found.more, None)
+        }
+        // Eigenes findet man auch ohne TMDB.
+        Err(err) if titles.len() + others.len() > 0 => {
+            titles.extend(others);
+            (false, Some(err.to_string()))
+        }
+        Err(err) => return Err(err),
+    };
     let seen = marked(
         &app,
         &user,
@@ -61,7 +79,7 @@ async fn search(State(app): State<Movies>, user: CurrentUser, Query(params): Que
         let key = (title.kind, title.tmdb_id);
         Hit { seen: seen.contains(&key), watchlist: watchlist.contains(&key), title }
     };
-    Ok(Json(Hits { more: found.more, results: found.titles.into_iter().map(hit).collect() }))
+    Ok(Json(Hits { more, problem, results: titles.into_iter().map(hit).collect() }))
 }
 
 async fn marked(app: &Movies, user: &CurrentUser, sql: &'static str) -> AppResult<HashSet<(Kind, i64)>> {

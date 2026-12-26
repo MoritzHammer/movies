@@ -53,7 +53,7 @@ async fn replace(State(app): State<Movies>, user: CurrentUser, Path(kind): Path<
     // Vor der Transaktion, denn Unbekanntes kommt erst von TMDB.
     let mut title_ids = Vec::with_capacity(MAX);
     for tmdb_id in ids {
-        title_ids.push(titles::title_id(&app, kind, tmdb_id).await?);
+        title_ids.push(titles::title_id(&app, &user, kind, tmdb_id).await?);
     }
     let mut tx = begin_write(&app.kit.db).await?;
     sqlx::query("DELETE FROM favorites WHERE user_id = ? AND title_id IN (SELECT id FROM titles WHERE kind = ?)")
