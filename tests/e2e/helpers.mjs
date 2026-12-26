@@ -16,6 +16,7 @@ export async function pick(page, query) {
 
 /** Leert Tagebuch und Watchlist, damit ein Test nicht von anderen abhängt. */
 export async function clear(request) {
+  await request.put('/api/streaming/services', { data: { ids: [] } });
   for (const path of ['/api/diary', '/api/watchlist']) {
     for (const { id } of await (await request.get(path)).json()) await request.delete(`${path}/${id}`);
   }

@@ -9,6 +9,11 @@ export function moreView({ root }) {
       <p class="body-copy">Neue Staffeln und Vorschläge aus Jellyfin.</p>
       <div><a class="btn" href="#/neu">Ansehen</a></div>
     </section>
+    <section class="panel stack" aria-labelledby="services-title">
+      <h2 class="panel-title" id="services-title">Meine Streamingdienste</h2>
+      <p class="body-copy">Wähle deine Abos, dann zeigt die Watchlist, was dort läuft.</p>
+      <div><a class="btn" href="#/dienste">Dienste wählen</a></div>
+    </section>
     <section class="panel stack" aria-labelledby="theme-title">
       <h2 class="panel-title" id="theme-title">Darstellung</h2>
       <div class="seg-group" role="group" aria-labelledby="theme-title">

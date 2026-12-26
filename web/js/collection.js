@@ -6,6 +6,7 @@ import { openModal } from '/kit/js/ui.js';
 import { filmInfo, filmLink, poster } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
 import { mountNewsHint } from './news.js';
+import { justWatch, loadStreaming, logo } from './streaming.js';
 import { ICONS, latest, mountStatus, nextSeason, statusOf } from './status.js';
 
 const SORT_KEY = 'movies.sammlung';
@@ -47,26 +48,28 @@ function merge(diary, watchlist) {
 }
 
 /** Gelb für Sterne, Blau für Laufendes, sonst ein Zeichen. */
-function tag(film) {
+function tag(film, services) {
   const status = statusOf(film);
+  if (status === 'watchlist' && services) return html`<span class="badge badge--service">${logo(services[0])}<span class="${services[0].logo ? 'visually-hidden' : ''}">Läuft bei ${services[0].name}</span></span>`;
   if (status === 'laeuft') return html`<span class="badge badge--active">${nextSeason(film) ? `Staffel ${nextSeason(film)}` : 'Läuft'}</span>`;
   if (status === 'gesehen' && film.rating) return html`<span class="badge badge--mark">${starsText(film.rating)}</span>`;
   return html`<span class="badge badge--icon">${ICONS[status]}<span class="visually-hidden">${status === 'gesehen' ? 'Gesehen' : 'Watchlist'}</span></span>`;
 }
 
-const card = (film) => html`
-  <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${tag(film)}</a></li>`;
+const card = (film, services) => html`
+  <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${tag(film, services)}</a></li>`;
 
 /** Zieht einen Titel. „Noch einmal“ nimmt nie denselben zweimal hintereinander. */
-function openTip(films) {
+function openTip(films, streaming) {
   const modal = openModal({ title: 'Zufallstipp', size: 'small', body: html`<div class="stack" data-tip></div>` });
   const el = $('[data-tip]', modal.el);
   let last;
   const draw = () => {
     const rest = films.filter((f) => f !== last);
     last = rest[Math.floor(Math.random() * rest.length)];
+    const on = streaming?.titles.get(keyOf(last));
     render(el, html`
-      <div class="film-head" role="status">${poster(last, 'w342')}<div class="grow"><p class="serif-heading">${last.title}</p><p class="meta-label">${filmInfo(last)}</p></div></div>
+      <div class="film-head" role="status">${poster(last, 'w342')}<div class="grow"><p class="serif-heading">${last.title}</p><p class="meta-label">${filmInfo(last)}</p>${on ? html`<p class="body-copy">Läuft bei ${on.map((s) => s.name).join(', ')}</p>` : ''}</div></div>
       <div class="form-actions"><button type="button" class="btn" data-again>Noch einmal</button><a class="btn btn--primary" href="${filmLink(last)}">Ansehen</a></div>`);
     $('[data-again]', el).addEventListener('click', () => { draw(); $('[data-again]', el).focus(); });
     $('a', el).addEventListener('click', () => modal.close());
@@ -77,6 +80,8 @@ function openTip(films) {
 export async function collectionView({ root, query, signal }) {
   let status = TABS.some(([key]) => key === query.get('status')) ? query.get('status') : '';
   let active = readFilters(FILTERS, query);
+  let onlyMine = query.get('dienste') === '1';
+  let streaming = null; // null heißt: noch nicht geladen
   let all = [];
   let news = null;
   let stale = false; // Etwas hat sich geändert, während die Maus auf einem Plakat steht.
@@ -85,7 +90,10 @@ export async function collectionView({ root, query, signal }) {
     const [diary, watchlist] = await Promise.all([api.get('/api/diary', { signal }), api.get('/api/watchlist', { signal })]);
     all = merge(diary, watchlist);
   };
-  const reload = async () => { if (signal.aborted) return; await fetchAll(); draw(); };
+  /** Nur auf der Watchlist gebraucht. Beim ersten Mal fragt der Server jeden Titel ab, das dauert etwas. */
+  const loadServices = () => loadStreaming(signal).then((found) => { streaming = found; }, (err) => { streaming = { chosen: true, titles: new Map(), problem: err.message }; })
+    .then(() => { if (status === 'watchlist') draw(); });
+  const reload = async () => { if (signal.aborted) return; await fetchAll(); draw(); if (status === 'watchlist') await loadServices(); };
   const loadNews = () => api.get('/api/news', { signal }).then((found) => { news = found; drawNews(); }).catch(() => {});
   const drawNews = () => mountNewsHint($('[data-news]', root), status ? null : news, async () => { await reload(); await loadNews(); });
 
@@ -93,9 +101,10 @@ export async function collectionView({ root, query, signal }) {
     status = nextStatus;
     active = nextActive;
     // Steht in der Adresse, damit Zurück von einem Titel die Auswahl behält.
-    const params = new URLSearchParams({ ...(status && { status }), ...active });
+    const params = new URLSearchParams({ ...(status && { status }), ...(status === 'watchlist' && onlyMine && { dienste: '1' }), ...active });
     history.replaceState(null, '', params.size ? `#/?${params}` : '#/');
     draw();
+    if (status === 'watchlist' && !streaming) loadServices();
   };
 
   /** Mit der Maus: Angaben, Sterne und Status direkt auf dem Plakat. Am Handy führt der Tipp zur Seite. */
@@ -124,7 +133,11 @@ export async function collectionView({ root, query, signal }) {
     const saved = localStorage.getItem(SORT_KEY);
     const sort = Object.hasOwn(SORTS, saved ?? '') ? saved : 'neu';
     const inTab = all.filter((f) => !status || (status === 'gesehen' ? f.viewings.length : statusOf(f) === status));
-    const films = applyFilters(FILTERS, active, inTab).sort(SORTS[sort][1]);
+    const listed = status === 'watchlist';
+    // Ohne gewählte Dienste gäbe es nichts zu zeigen, dann bleibt alles stehen.
+    const mine = listed && onlyMine && streaming?.chosen !== false;
+    const films = applyFilters(FILTERS, active, inTab).filter((f) => !mine || streaming?.titles.has(keyOf(f))).sort(SORTS[sort][1]);
+    const hadFocus = root.contains(document.activeElement) && document.activeElement.matches('[data-mine]');
     const count = Object.keys(active).length;
     const [emptyTitle, emptyText] = EMPTY[status];
     render(root, html`
@@ -136,9 +149,16 @@ export async function collectionView({ root, query, signal }) {
           <button type="button" class="icon-btn" data-filter aria-label="${count ? `Sortieren und filtern, ${count} aktiv` : 'Sortieren und filtern'}" title="Sortieren und filtern" aria-pressed="${String(count > 0)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
         </div>
       </div>
+      ${listed && inTab.length ? html`<div class="wall-services">
+        ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Was läuft bei meinen Diensten?</a>`
+          : html`<button type="button" class="btn" data-mine aria-pressed="${String(mine)}">Nur meine Dienste</button>`}
+        ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
+        ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}</div>` : ''}
       <div data-news></div>
       <p class="visually-hidden" role="status">${films.length === 1 ? '1 Titel' : `${films.length} Titel`}</p>
-      ${films.length ? html`<ul class="wall">${films.map(card)}</ul>`
+      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && streaming?.titles.get(keyOf(f))))}</ul>`
+        : mine && !streaming ? html`<p class="meta-label">Ich sehe nach, was wo läuft …</p>`
+        : mine && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Gerade läuft nichts davon</h2><p class="body-copy">Von deiner Watchlist gibt es zurzeit nichts bei deinen Diensten.</p></div>`
         : count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Kein Titel passt</h2><button type="button" class="btn" data-clear>Filter zurücksetzen</button></div>`
           : html`<div class="state-box"><h2 class="panel-title">${emptyTitle}</h2><p class="body-copy">${emptyText}</p></div>`}`);
     drawNews();
@@ -146,7 +166,9 @@ export async function collectionView({ root, query, signal }) {
     for (const btn of root.querySelectorAll('[data-tab-status]')) {
       btn.addEventListener('click', () => { go(btn.dataset.tabStatus, active); $(`[data-tab-status="${status}"]`, root).focus({ preventScroll: true }); });
     }
-    $('[data-random]', root)?.addEventListener('click', () => openTip(films));
+    $('[data-random]', root)?.addEventListener('click', () => openTip(films, streaming));
+    if (hadFocus) $('[data-mine]', root)?.focus({ preventScroll: true });
+    $('[data-mine]', root)?.addEventListener('click', () => { onlyMine = !mine; go(status, active); $('[data-mine]', root)?.focus({ preventScroll: true }); });
     $('[data-clear]', root)?.addEventListener('click', () => { go(status, {}); $('[data-filter]', root).focus(); });
     $('[data-filter]', root).addEventListener('click', async () => {
       const next = await askFilters({ filters: FILTERS, all, active, sorts: Object.entries(SORTS).map(([key, [label]]) => [key, label]), sort });
@@ -165,4 +187,5 @@ export async function collectionView({ root, query, signal }) {
   draw();
   // Kommt nach, damit die Sammlung nicht auf Jellyfin wartet. Ohne Antwort fehlt nur der Hinweis.
   loadNews();
+  if (status === 'watchlist') loadServices();
 }
