@@ -6,6 +6,7 @@ mod jellyfin;
 mod jellyseerr;
 mod letterboxd;
 mod news;
+mod ntfy;
 mod omdb;
 mod posters;
 mod search;
@@ -14,6 +15,7 @@ mod streaming;
 mod testing;
 mod titles;
 mod tmdb;
+mod upcoming;
 mod watchlist;
 
 use std::sync::Arc;
@@ -24,6 +26,7 @@ use sqlx::migrate::Migrator;
 use jellyfin::Jellyfin;
 use jellyseerr::Jellyseerr;
 use letterboxd::Letterboxd;
+use ntfy::Ntfy;
 use omdb::Omdb;
 use tmdb::Tmdb;
 
@@ -42,18 +45,43 @@ pub struct Movies {
     pub jellyfin: Option<Arc<Jellyfin>>,
     pub letterboxd: Arc<Letterboxd>,
     pub omdb: Option<Arc<Omdb>>,
+    pub ntfy: Option<Arc<Ntfy>>,
 }
 
-async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>, jellyfin: Option<Jellyfin>, letterboxd: Letterboxd, omdb: Option<Omdb>) -> anyhow::Result<(Movies, axum::Router)> {
+/// Die Dienste, mit denen die App spricht. Alle außer TMDB und Letterboxd sind freiwillig.
+struct Services {
+    tmdb: Tmdb,
+    jellyseerr: Option<Jellyseerr>,
+    jellyfin: Option<Jellyfin>,
+    letterboxd: Letterboxd,
+    omdb: Option<Omdb>,
+    ntfy: Option<Ntfy>,
+}
+
+impl Services {
+    fn from_env() -> anyhow::Result<Self> {
+        Ok(Self {
+            tmdb: Tmdb::from_env()?,
+            jellyseerr: Jellyseerr::from_env(),
+            jellyfin: Jellyfin::from_env()?,
+            letterboxd: Letterboxd::from_env()?,
+            omdb: Omdb::from_env()?,
+            ntfy: Ntfy::from_env()?,
+        })
+    }
+}
+
+async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Movies, axum::Router)> {
     config.img_sources.push(tmdb::IMAGE_HOST);
     let movies = Movies {
         kit: Kit::init(config, &MIGRATIONS).await?,
-        tmdb: Arc::new(tmdb),
+        tmdb: Arc::new(services.tmdb),
         imports: import::Imports::default(),
-        jellyseerr,
-        jellyfin: jellyfin.map(Arc::new),
-        letterboxd: Arc::new(letterboxd),
-        omdb: omdb.map(Arc::new),
+        jellyseerr: services.jellyseerr,
+        jellyfin: services.jellyfin.map(Arc::new),
+        letterboxd: Arc::new(services.letterboxd),
+        omdb: services.omdb.map(Arc::new),
+        ntfy: services.ntfy.map(Arc::new),
     };
     let api = diary::routes(movies.clone())
         .merge(export::routes(movies.clone()))
@@ -66,6 +94,7 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
         .merge(search::routes(movies.clone()))
         .merge(streaming::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
+        .merge(upcoming::routes(movies.clone()))
         .merge(watchlist::routes(movies.clone()));
     let router = app::<Web>(&movies.kit, api);
     Ok((movies, router))
@@ -74,9 +103,10 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     init_logging();
-    let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env(), Jellyfin::from_env()?, Letterboxd::from_env()?, Omdb::from_env()?).await?;
+    let (movies, router) = build(KitConfig::from_env("movies")?, Services::from_env()?).await?;
     tokio::spawn(titles::refresh_daily(movies.clone()));
     tokio::spawn(streaming::refresh_daily(movies.clone()));
+    tokio::spawn(upcoming::notify_daily(movies.clone()));
     tokio::spawn(letterboxd::sync_hourly(movies.clone()));
     serve(&movies.kit, router).await
 }

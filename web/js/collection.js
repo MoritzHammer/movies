@@ -150,8 +150,9 @@ export async function collectionView({ root, query, signal }) {
         </div>
       </div>
       ${listed && inTab.length ? html`<div class="wall-services">
-        ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Was läuft bei meinen Diensten?</a>`
+        ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Meine Dienste wählen</a>`
           : html`<button type="button" class="btn" data-mine aria-pressed="${String(mine)}">Nur meine Dienste</button>`}
+        <a class="btn" href="#/starts">Kommende Starts</a>
         ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
         ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}</div>` : ''}
       <div data-news></div>
