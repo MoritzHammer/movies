@@ -7,6 +7,7 @@ import { diaryView } from './diary.js';
 import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
+import { initQuickMenu } from './quick.js';
 import { ratedView } from './rated.js';
 import { reviewView } from './review.js';
 import { openAddFilm, searchView } from './search.js';
@@ -44,6 +45,7 @@ function onChanged(what) {
   else router.reload();
 }
 
+initQuickMenu(() => router.reload());
 $('#btn-add').addEventListener('click', () => openAddFilm({ onChanged }));
 
 // Lädt ein Plakat nicht, bleibt der Anfangsbuchstabe darunter stehen.
