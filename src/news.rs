@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use crate::{
-    titles,
+    jellyfin, titles,
     tmdb::{Kind, Title},
     Movies,
 };
@@ -64,7 +64,7 @@ struct News {
     seen: Vec<Seen>,
     /// Es gibt mehr Vorschläge als gezeigt.
     more: bool,
-    /// Ist Jellyfin eingerichtet, und wenn es klemmt, warum.
+    /// Ist der Nutzer mit Jellyfin verbunden, und wenn es klemmt, warum.
     jellyfin: bool,
     problem: Option<String>,
 }
@@ -76,7 +76,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ne
         Err(problem) => (vec![], Some(problem)),
     };
     let (seen, more) = finished(&app, &user, open).await?;
-    Ok(Json(News { seasons, seen, more, jellyfin: app.jellyfin.is_some(), problem }))
+    Ok(Json(News { seasons, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
 }
 
 /// Erschienen, nachdem der Nutzer mit der Serie angefangen hat, und noch nicht gesehen. Ältere Staffeln
@@ -106,10 +106,10 @@ async fn new_seasons(app: &Movies, user: &CurrentUser) -> AppResult<Vec<NewSeaso
 /// Neueste zuerst. Eingetragen heißt: eine Sichtung am selben Tag oder später. Ein Tag Spielraum, weil
 /// ein Abend über Mitternacht geht. Ein Eintrag für die ganze Serie gilt für alle Staffeln.
 async fn open(app: &Movies, user: &CurrentUser) -> AppResult<Result<Vec<Open>, String>> {
-    let Some(jellyfin) = &app.jellyfin else { return Ok(Ok(vec![])) };
-    let plays = match jellyfin.plays(&user.username).await {
-        Ok(plays) => plays,
-        Err(problem) => return Ok(Err(problem)),
+    let plays = match jellyfin::plays(app, user).await? {
+        Some(Ok(plays)) => plays,
+        Some(Err(problem)) => return Ok(Err(problem)),
+        None => return Ok(Ok(vec![])),
     };
     let rows = sqlx::query_as(
         "WITH plays AS (
@@ -265,7 +265,7 @@ mod tests {
     use bauhaus_kit::testing::call;
     use serde_json::{json, Value};
 
-    use crate::testing::{app, app_with, UNREACHABLE};
+    use crate::testing::{app, app_with, jellyfin_login, UNREACHABLE};
 
     async fn news(app: &Router, user: &str) -> Value {
         let (status, news) = call(app, user, "GET", "/api/news", None).await;
@@ -290,6 +290,8 @@ mod tests {
     #[tokio::test]
     async fn fertig_geschautes_wird_vorgeschlagen_bis_es_eingetragen_ist() {
         let (_, app) = app("news-jellyfin").await;
+        assert!(short(&news(&app, "alice").await).is_empty());
+        jellyfin_login(&app, "alice", "Alice").await;
         let heat = ("Heat".to_string(), None, "2026-03-07".to_string());
         let first = ("Breaking Bad".to_string(), Some(1), "2026-02-10".to_string());
         assert_eq!(short(&news(&app, "alice").await), [heat.clone(), first.clone()]);
@@ -307,6 +309,8 @@ mod tests {
     #[tokio::test]
     async fn zweiter_nutzer_kommt_nicht_an_fremde_daten() {
         let (_, app) = app("news-isolation").await;
+        jellyfin_login(&app, "alice", "Alice").await;
+        jellyfin_login(&app, "bob", "Bob").await;
         log(&app, "alice", show(Some(1), "2020-01-01")).await;
         let own = news(&app, "alice").await;
         assert_eq!((own["seasons"].as_array().unwrap().len(), own["seen"].as_array().unwrap().len()), (1, 2));
@@ -375,10 +379,11 @@ mod tests {
         ] {
             assert_eq!(call(&app, "alice", "POST", "/api/news/dismiss", Some(body)).await.0, 400);
         }
-        // Kein Konto mit diesem Namen: Der Rest geht trotzdem.
-        let news_carla = news(&app, "carla").await;
-        assert!(news_carla["problem"].as_str().unwrap().contains("JELLYFIN_USERS"));
+        // Anmeldung dort abgelaufen: Der Rest geht trotzdem.
+        jellyfin_login(&app, "carla", "Abgelaufen").await;
+        assert!(news(&app, "carla").await["problem"].as_str().unwrap().contains("gilt nicht mehr"));
         let (_, app) = app_with("news-ausfall", UNREACHABLE.into()).await;
+        jellyfin_login(&app, "alice", "Alice").await;
         assert!(short(&news(&app, "alice").await).is_empty());
     }
 }

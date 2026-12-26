@@ -41,7 +41,7 @@ export async function newsView({ root, signal }) {
     render(root, html`
       <div class="page-head"><h1 class="section-title" tabindex="-1">Neu für dich</h1></div>
       <div class="stack stack--loose">
-        ${problem ? html`<div class="alert-box" role="alert">${problem}</div>` : ''}
+        ${problem ? html`<div class="alert-box" role="alert">${problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}
         ${seen.length ? html`<section class="stack stack--tight">
           <div class="row row--between"><h2 class="shelf-title">Aus Jellyfin</h2><button type="button" class="btn" data-hide-all>Alle ausblenden</button></div>
           <p class="body-copy">Tippe auf einen Titel und gib Sterne.${more ? ' Danach rücken weitere nach.' : ''}</p>

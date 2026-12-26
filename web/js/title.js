@@ -81,7 +81,7 @@ export async function titleView({ root, params, signal }) {
             ${isOwn(film) ? html`<button type="button" class="btn" data-facts>Angaben ändern</button>` : html`<button type="button" class="btn" data-posters>Plakat wählen</button>`}
             ${film.kind === 'film' && entry && !isOwn(film) ? html`<button type="button" class="btn" data-letterboxd>In Letterboxd eintragen</button>` : ''}
           </div>
-          ${isOwn(film) ? '' : html`<section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2>${film.iptv ? html`<p><span class="badge badge--done">Bei deinem IPTV</span></p>` : ''}<div class="stack" data-providers></div>
+          ${isOwn(film) ? '' : html`<section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2>${film.iptv || film.jellyfin ? html`<p class="row">${film.jellyfin ? html`<span class="badge badge--done">Auf Jellyfin vorhanden</span>` : ''}${film.iptv ? html`<span class="badge badge--done">Bei deinem IPTV</span>` : ''}</p>` : ''}<div class="stack" data-providers></div>
             ${film.jellyseerr ? html`<div><a class="btn" href="${film.jellyseerr}" target="_blank" rel="noopener">In Jellyseerr anfragen</a></div>` : ''}</section>`}
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Staffeln</h2><ul class="list">${seasonRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>

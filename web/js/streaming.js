@@ -2,6 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
+import { mountJellyfin } from './jellyfin.js';
 
 const FIRST = 12; // So viele stehen ohne Suche da.
 
@@ -38,6 +39,7 @@ export async function servicesView({ root, signal }) {
       <p class="hint">Es zählt, was im Abo oder kostenlos läuft, nicht Leihen und Kaufen. Angaben für Deutschland von ${justWatch}, über TMDB.</p>
       ${iptv ? iptvHint(iptv) : ''}
       <div><a class="btn" href="#/?status=watchlist&dienste=1">Zur Watchlist</a></div>
+      <div data-jellyfin></div>
     </div>`);
 
   const input = $('#service-search', root);
@@ -65,4 +67,5 @@ export async function servicesView({ root, signal }) {
     });
   });
   draw();
+  mountJellyfin($('[data-jellyfin]', root), { signal });
 }

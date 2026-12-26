@@ -27,7 +27,7 @@ use bauhaus_kit::{app, serve, server::init_logging, Kit, KitConfig};
 use sqlx::migrate::Migrator;
 
 use iptv::Xtream;
-use jellyfin::Jellyfin;
+use jellyfin::Accounts;
 use jellyseerr::Jellyseerr;
 use letterboxd::Letterboxd;
 use ntfy::Ntfy;
@@ -46,7 +46,7 @@ pub struct Movies {
     pub tmdb: Arc<Tmdb>,
     pub imports: import::Imports,
     pub jellyseerr: Option<Jellyseerr>,
-    pub jellyfin: Option<Arc<Jellyfin>>,
+    pub jellyfin: Option<Arc<Accounts>>,
     pub letterboxd: Arc<Letterboxd>,
     pub omdb: Option<Arc<Omdb>>,
     pub ntfy: Option<Arc<Ntfy>>,
@@ -57,7 +57,7 @@ pub struct Movies {
 struct Services {
     tmdb: Tmdb,
     jellyseerr: Option<Jellyseerr>,
-    jellyfin: Option<Jellyfin>,
+    jellyfin: Option<Accounts>,
     letterboxd: Letterboxd,
     omdb: Option<Omdb>,
     ntfy: Option<Ntfy>,
@@ -69,7 +69,7 @@ impl Services {
         Ok(Self {
             tmdb: Tmdb::from_env()?,
             jellyseerr: Jellyseerr::from_env(),
-            jellyfin: Jellyfin::from_env()?,
+            jellyfin: Accounts::from_env()?,
             letterboxd: Letterboxd::from_env()?,
             omdb: Omdb::from_env()?,
             ntfy: Ntfy::from_env()?,
@@ -98,6 +98,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(favorites::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
         .merge(iptv::routes(movies.clone()))
+        .merge(jellyfin::routes(movies.clone()))
         .merge(letterboxd::routes(movies.clone()))
         .merge(news::routes(movies.clone()))
         .merge(omdb::routes(movies.clone()))

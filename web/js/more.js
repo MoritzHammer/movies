@@ -16,7 +16,7 @@ export function moreView({ root }) {
     </section>
     <section class="panel stack" aria-labelledby="services-title">
       <h2 class="panel-title" id="services-title">Meine Streamingdienste</h2>
-      <p class="body-copy">Wähle deine Abos, dann zeigt die Watchlist, was dort läuft.</p>
+      <p class="body-copy">Wähle deine Abos und verbinde Jellyfin, dann zeigt die Watchlist, was dort läuft.</p>
       <div><a class="btn" href="#/dienste">Dienste wählen</a></div>
     </section>
     <section class="panel stack" aria-labelledby="theme-title">

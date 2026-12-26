@@ -15,10 +15,8 @@ services:
       OMDB_API_KEY: ${OMDB_API_KEY:-}
       # Leer heißt: kein Knopf „In Jellyseerr anfragen“.
       JELLYSEERR_URL: ${JELLYSEERR_URL:-}
-      # Leer heißt: keine Vorschläge aus Jellyfin.
+      # Leer heißt: ohne Jellyfin.
       JELLYFIN_URL: ${JELLYFIN_URL:-}
-      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
-      JELLYFIN_USERS: ${JELLYFIN_USERS:-}
       # Leer heißt: keine Nachricht am Starttag.
       NTFY_URL: ${NTFY_URL:-}
       NTFY_TOKEN: ${NTFY_TOKEN:-}

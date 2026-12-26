@@ -5,6 +5,7 @@ import { starsText } from '/kit/js/stars.js';
 import { openModal } from '/kit/js/ui.js';
 import { filmInfo, filmLink, poster } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
+import { loadJellyfin } from './jellyfin.js';
 import { mountNewsHint } from './news.js';
 import { justWatch, loadStreaming, logo } from './streaming.js';
 import { ICONS, latest, mountStatus, nextSeason, statusOf } from './status.js';
@@ -63,14 +64,14 @@ const card = (film, services) => html`
   <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${tag(film, services)}</a></li>`;
 
 /** Zieht einen Titel. „Noch einmal“ nimmt nie denselben zweimal hintereinander. */
-function openTip(films, streaming) {
+function openTip(films, placesOf) {
   const modal = openModal({ title: 'Zufallstipp', size: 'small', body: html`<div class="stack" data-tip></div>` });
   const el = $('[data-tip]', modal.el);
   let last;
   const draw = () => {
     const rest = films.filter((f) => f !== last);
     last = rest[Math.floor(Math.random() * rest.length)];
-    const on = streaming?.titles.get(keyOf(last));
+    const on = placesOf(last);
     render(el, html`
       <div class="film-head" role="status">${poster(last, 'w342')}<div class="grow"><p class="serif-heading">${last.title}</p><p class="meta-label">${filmInfo(last)}</p>${on ? html`<p class="body-copy">Läuft bei ${on.map((s) => s.name).join(', ')}</p>` : ''}</div></div>
       <div class="form-actions"><button type="button" class="btn" data-again>Noch einmal</button><a class="btn btn--primary" href="${filmLink(last)}">Ansehen</a></div>`);
@@ -84,7 +85,9 @@ export async function collectionView({ root, query, signal }) {
   let status = TABS.some(([key]) => key === query.get('status')) ? query.get('status') : '';
   let active = readFilters(FILTERS, query);
   let onlyMine = query.get('dienste') === '1';
+  let onlyJellyfin = query.get('jellyfin') === '1';
   let streaming = null; // null heißt: noch nicht geladen
+  let jellyfin = null;
   let all = [];
   let news = null;
   let stale = false; // Etwas hat sich geändert, während die Maus auf einem Plakat steht.
@@ -94,8 +97,19 @@ export async function collectionView({ root, query, signal }) {
     all = merge(diary, watchlist);
   };
   /** Nur auf der Watchlist gebraucht. Beim ersten Mal fragt der Server jeden Titel ab, das dauert etwas. */
-  const loadServices = () => loadStreaming(signal).then((found) => { streaming = found; }, (err) => { streaming = { chosen: true, titles: new Map(), problem: err.message }; })
-    .then(() => { if (status === 'watchlist') draw(); });
+  const loadServices = () => {
+    const redraw = () => { if (status === 'watchlist') draw(); };
+    return Promise.all([
+      loadStreaming(signal).then((found) => { streaming = found; }, (err) => { streaming = { chosen: true, titles: new Map(), problem: err.message }; }).then(redraw),
+      // Ohne Antwort fehlt nur der Knopf. Wer schon filtert, sieht dann wieder alles.
+      loadJellyfin(signal).catch(() => ({ connected: false })).then((found) => { jellyfin = found; redraw(); }),
+    ]);
+  };
+  /** Wo der Titel läuft, das eigene Jellyfin zuerst. */
+  const placesOf = (film) => {
+    const places = [...(jellyfin?.titles?.has(keyOf(film)) ? [{ name: 'Jellyfin', logo: null }] : []), ...(streaming?.titles.get(keyOf(film)) ?? [])];
+    return places.length ? places : null;
+  };
   const reload = async () => { if (signal.aborted) return; await fetchAll(); draw(); if (status === 'watchlist') await loadServices(); };
   const loadNews = () => api.get('/api/news', { signal }).then((found) => { news = found; drawNews(); }).catch(() => {});
   const drawNews = () => mountNewsHint($('[data-news]', root), status ? null : news, async () => { await reload(); await loadNews(); });
@@ -104,7 +118,7 @@ export async function collectionView({ root, query, signal }) {
     status = nextStatus;
     active = nextActive;
     // Steht in der Adresse, damit Zurück von einem Titel die Auswahl behält.
-    const params = new URLSearchParams({ ...(status && { status }), ...(status === 'watchlist' && onlyMine && { dienste: '1' }), ...active });
+    const params = new URLSearchParams({ ...(status && { status }), ...(status === 'watchlist' && onlyMine && { dienste: '1' }), ...(status === 'watchlist' && onlyJellyfin && { jellyfin: '1' }), ...active });
     history.replaceState(null, '', params.size ? `#/?${params}` : '#/');
     draw();
     if (status === 'watchlist' && !streaming) loadServices();
@@ -139,8 +153,9 @@ export async function collectionView({ root, query, signal }) {
     const listed = status === 'watchlist';
     // Ohne gewählte Dienste gäbe es nichts zu zeigen, dann bleibt alles stehen.
     const mine = listed && onlyMine && streaming?.chosen !== false;
-    const films = applyFilters(FILTERS, active, inTab).filter((f) => !mine || streaming?.titles.has(keyOf(f))).sort(SORTS[sort][1]);
-    const hadFocus = root.contains(document.activeElement) && document.activeElement.matches('[data-mine]');
+    const there = listed && onlyJellyfin && jellyfin?.connected !== false;
+    const films = applyFilters(FILTERS, active, inTab).filter((f) => (!mine || streaming?.titles.has(keyOf(f))) && (!there || jellyfin?.titles.has(keyOf(f)))).sort(SORTS[sort][1]);
+    const focused = root.contains(document.activeElement) && ['[data-mine]', '[data-there]'].find((s) => document.activeElement.matches(s));
     // Unter „Läuft“ führt ein Knopf zu dem, was ruht. Sonst fände man es nur über den Filter.
     const resting = status !== 'laeuft' ? [] : ['pausiert', 'abgebrochen'].map((key) => [key, all.filter((f) => statusOf(f) === key).length]).filter(([, n]) => n)
       .map(([key, n]) => html`<button type="button" class="btn" data-rest="${key}">${n} ${key}</button>`);
@@ -158,14 +173,17 @@ export async function collectionView({ root, query, signal }) {
       ${listed && inTab.length ? html`<div class="wall-services">
         ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Meine Dienste wählen</a>`
           : html`<button type="button" class="btn" data-mine aria-pressed="${String(mine)}">Nur meine Dienste</button>`}
+        ${jellyfin?.connected || there ? html`<button type="button" class="btn" data-there aria-pressed="${String(there)}">Auf Jellyfin</button>` : ''}
         <a class="btn" href="#/starts">Kommende Starts</a>
         ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
-        ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}</div>` : ''}
+        ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}
+        ${jellyfin?.problem ? html`<div class="alert-box" role="alert">${jellyfin.problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}</div>` : ''}
       <div data-news></div>
       <p class="visually-hidden" role="status">${films.length === 1 ? '1 Titel' : `${films.length} Titel`}</p>
-      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && streaming?.titles.get(keyOf(f))))}</ul>`
-        : mine && !streaming ? html`<p class="meta-label">Ich sehe nach, was wo läuft …</p>`
+      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && placesOf(f)))}</ul>`
+        : (mine && !streaming) || (there && !jellyfin) ? html`<p class="meta-label">Ich sehe nach, was wo läuft …</p>`
         : mine && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Gerade läuft nichts davon</h2><p class="body-copy">Von deiner Watchlist gibt es zurzeit nichts bei deinen Diensten.</p></div>`
+        : there && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Nichts davon auf Jellyfin</h2><p class="body-copy">Von deiner Watchlist gibt es dort zurzeit nichts.</p></div>`
         : count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Kein Titel passt</h2><button type="button" class="btn" data-clear>Filter zurücksetzen</button></div>`
           : html`<div class="state-box"><h2 class="panel-title">${emptyTitle}</h2><p class="body-copy">${emptyText}</p></div>`}
       ${resting.length ? html`<div class="wall-rest">${resting}</div>` : ''}`);
@@ -175,9 +193,10 @@ export async function collectionView({ root, query, signal }) {
     for (const btn of root.querySelectorAll('[data-tab-status]')) {
       btn.addEventListener('click', () => { go(btn.dataset.tabStatus, active); $(`[data-tab-status="${status}"]`, root).focus({ preventScroll: true }); });
     }
-    $('[data-random]', root)?.addEventListener('click', () => openTip(films, streaming));
-    if (hadFocus) $('[data-mine]', root)?.focus({ preventScroll: true });
+    $('[data-random]', root)?.addEventListener('click', () => openTip(films, placesOf));
+    if (focused) $(focused, root)?.focus({ preventScroll: true });
     $('[data-mine]', root)?.addEventListener('click', () => { onlyMine = !mine; go(status, active); $('[data-mine]', root)?.focus({ preventScroll: true }); });
+    $('[data-there]', root)?.addEventListener('click', () => { onlyJellyfin = !there; go(status, active); });
     $('[data-clear]', root)?.addEventListener('click', () => { go(status, {}); $('[data-filter]', root).focus(); });
     $('[data-filter]', root).addEventListener('click', async () => {
       const next = await askFilters({ filters: FILTERS, all, active, sorts: Object.entries(SORTS).map(([key, [label]]) => [key, label]), sort });

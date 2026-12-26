@@ -18,7 +18,7 @@ Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem ö
 
 Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
 
-Mit `JELLYFIN_URL` und `JELLYFIN_API_KEY` in der `.env` erscheint, was du in Jellyfin fertig geschaut hast, als Vorschlag über der Sammlung. Du gibst nur noch Sterne. Die App liest dort nur. Jeder sieht nur das Konto, das so heißt wie er selbst, Abweichungen stehen in `JELLYFIN_USERS`. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer.
+Mit `JELLYFIN_URL` in der `.env` meldet sich jeder unter „Mehr“, „Meine Dienste“ mit seinem eigenen Jellyfin-Konto an. Auf der Watchlist steht dann, was es dort gibt, und fertig Geschautes erscheint als Vorschlag über der Sammlung. Die App liest nur und fragt selten: den Bestand höchstens einmal am Tag, Geschautes höchstens einmal je Stunde. Das Passwort wird nicht gespeichert, nur die Anmeldung (Token) in der Datenbank, also auch in deren Sicherungen. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer. `JELLYFIN_API_KEY` und `JELLYFIN_USERS` gibt es seit 0.4.0 nicht mehr.
 
 Mit `OMDB_API_KEY` in der `.env` stehen auf jeder Titelseite auch die Bewertungen von IMDb und Rotten Tomatoes. Den kostenlosen Schlüssel gibt es auf [omdbapi.com](https://www.omdbapi.com/apikey.aspx), er reicht für 1.000 Anfragen am Tag und nur für private Nutzung. Der Server fragt je Titel höchstens einmal täglich, erst beim Öffnen der Seite. Für Serien fehlt der Wert von Rotten Tomatoes oft.
 

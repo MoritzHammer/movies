@@ -112,7 +112,7 @@ test('Offline bleiben Watchlist und Verlauf lesbar', async ({ page, context, req
   await page.goto('/#/tagebuch');
   await expect(row(page)).toContainText('Heat');
   const cached = () => page.evaluate(async () => (await (await caches.open('kit-data')).keys()).map((r) => new URL(r.url).pathname).sort());
-  await expect.poll(cached).toEqual(['/__kit_owner', '/api/diary', '/api/streaming', '/api/watchlist']);
+  await expect.poll(cached).toEqual(['/__kit_owner', '/api/diary', '/api/jellyfin/watchlist', '/api/streaming', '/api/watchlist']);
   await context.setOffline(true);
   await row(page).click();
   await expect(row(page)).toContainText('Im Kino');
