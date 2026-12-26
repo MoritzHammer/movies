@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use crate::{
+    iptv::{self, Wanted},
     tmdb::{plain_name, Kind, Provider},
     Movies,
 };
@@ -65,6 +66,9 @@ async fn chosen(app: &Movies, user: &CurrentUser) -> AppResult<Vec<i64>> {
 async fn services(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Service>>> {
     let mine = chosen(&app, &user).await?;
     let mut out: Vec<Service> = vec![];
+    if app.iptv.is_some() {
+        out.push(Service { name: iptv::NAME.into(), logo: None, ids: vec![iptv::SERVICE], chosen: mine.contains(&iptv::SERVICE) });
+    }
     for Provider { id, name, logo } in app.tmdb.services().await? {
         let plain = plain_name(&name);
         let known = out.iter_mut().find(|s| s.name == plain);
@@ -120,6 +124,17 @@ async fn show(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ov
         let name = plain_name(&name).to_string();
         if services.iter().all(|s| s.name != name) {
             services.push(Offer { name, logo });
+        }
+    }
+    let listed: Vec<Wanted> = sqlx::query_as("SELECT t.kind, t.tmdb_id, t.title, t.original_title, t.year FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ? AND w.deleted_at IS NULL")
+        .bind(user.id)
+        .fetch_all(&app.kit.db)
+        .await?;
+    for (kind, tmdb_id) in iptv::available(&app, &user, &listed).await? {
+        let offer = Offer { name: iptv::NAME.into(), logo: None };
+        match titles.iter_mut().find(|t| (t.kind, t.tmdb_id) == (kind, tmdb_id)) {
+            Some(title) => title.services.push(offer),
+            None => titles.push(Available { kind, tmdb_id, services: vec![offer] }),
         }
     }
     Ok(Json(Overview { chosen: true, titles, problem }))

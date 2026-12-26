@@ -23,6 +23,10 @@ services:
       NTFY_URL: ${NTFY_URL:-}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # Leer heißt: kein Abgleich mit einem IPTV-Anbieter.
+      XTREAM_URL: ${XTREAM_URL:-}
+      XTREAM_USERNAME: ${XTREAM_USERNAME:-}
+      XTREAM_PASSWORD: ${XTREAM_PASSWORD:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

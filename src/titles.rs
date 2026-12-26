@@ -13,6 +13,7 @@ use serde::Serialize;
 use crate::{
     diary::{self, Entry},
     tmdb::{Kind, Providers, Title},
+    iptv::{self, Wanted},
     own, posters, watchlist, Movies,
 };
 
@@ -39,12 +40,16 @@ struct Details {
     state: Option<watchlist::State>,
     /// Seite des Titels bei Jellyseerr, wenn es eingerichtet ist.
     jellyseerr: Option<String>,
+    /// Der Nutzer hat IPTV gewählt, und der Anbieter führt den Titel.
+    iptv: bool,
     viewings: Vec<Entry>,
 }
 
 async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
     let mut title = current(&app, &user, kind, tmdb_id).await?;
     title.poster = posters::chosen(&app, &user, kind, tmdb_id).await?.or(title.poster);
+    let wanted = Wanted { kind, tmdb_id, title: title.title.clone(), original_title: title.original_title.clone(), year: title.year };
+    let iptv = !iptv::available(&app, &user, &[wanted]).await?.is_empty();
     let listed = watchlist::active(&app, &user, kind, tmdb_id).await?;
     Ok(Json(Details {
         title,
@@ -52,6 +57,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         started: listed.is_some_and(|l| l.started),
         state: listed.and_then(|l| l.state),
         jellyseerr: app.jellyseerr.as_ref().filter(|_| !own::is_own(tmdb_id)).map(|j| j.link(kind, tmdb_id)),
+        iptv,
         viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
     }))
 }
