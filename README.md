@@ -24,4 +24,6 @@ Mit `OMDB_API_KEY` in der `.env` stehen auf jeder Titelseite auch die Bewertunge
 
 Unter „Mehr“ wählst du deine Streamingdienste. Die Watchlist zeigt dann auf Wunsch nur, was dort im Abo oder kostenlos läuft. Der Server sieht dafür je vorgemerktem Titel einmal am Tag nach.
 
+„Kommende Starts“ zeigt, wann Filme der Watchlist in Deutschland ins Kino kommen oder digital erscheinen und wann neue Staffeln starten. Mit `NTFY_URL` (und `NTFY_TOKEN`) in der `.env` kommt am Starttag ab 9 Uhr eine Nachricht. Das Thema trägt jeder dort selbst ein.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

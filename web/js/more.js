@@ -9,6 +9,11 @@ export function moreView({ root }) {
       <p class="body-copy">Neue Staffeln und Vorschläge aus Jellyfin.</p>
       <div><a class="btn" href="#/neu">Ansehen</a></div>
     </section>
+    <section class="panel stack" aria-labelledby="starts-title">
+      <h2 class="panel-title" id="starts-title">Kommende Starts</h2>
+      <p class="body-copy">Wann Filme deiner Watchlist und neue Staffeln starten, auf Wunsch mit Nachricht.</p>
+      <div><a class="btn" href="#/starts">Ansehen</a></div>
+    </section>
     <section class="panel stack" aria-labelledby="services-title">
       <h2 class="panel-title" id="services-title">Meine Streamingdienste</h2>
       <p class="body-copy">Wähle deine Abos, dann zeigt die Watchlist, was dort läuft.</p>

@@ -1,17 +1,17 @@
 //! Hilfen für Tests: nachgebautes TMDB mit Antworten in der Form der echten API.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Mutex};
 
 use axum::{
     extract::{Path, Query},
     http::{HeaderMap, StatusCode},
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use bauhaus_kit::testing::config;
 use serde_json::{json, Value};
 
-use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies};
+use crate::{jellyfin::Jellyfin, jellyseerr::Jellyseerr, letterboxd::Letterboxd, ntfy::Ntfy, omdb::Omdb, tmdb::{Kind, Tmdb}, Movies, Services};
 
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
@@ -48,6 +48,8 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
     }
     match (kind.as_str(), id) {
         ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" } })))),
+        ("movie", 950) => (StatusCode::OK, Json(json!({ "id": 950, "title": "Bald", "original_title": "Soon", "release_date": "2998-01-01", "release_dates": { "results": [
+            { "iso_3166_1": "DE", "release_dates": [{ "release_date": "2998-06-01T00:00:00.000Z", "type": 4 }, { "release_date": "2998-03-01T00:00:00.000Z", "type": 3 }] }] } }))),
         ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "genres": [{ "id": 18, "name": "Drama" }, { "id": 80, "name": "Krimi" }],
             "videos": { "results": [{ "key": "abc-DE_1", "site": "YouTube", "type": "Trailer", "iso_639_1": "de", "official": true }] }, "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
@@ -210,7 +212,34 @@ pub async fn app_with_omdb(name: &'static str, omdb: Option<Omdb>) -> (Movies, R
 async fn build(name: &'static str, tmdb: String, omdb: Option<Omdb>) -> (Movies, Router) {
     let tmdb = Tmdb::new(tmdb.clone(), tmdb, Some("kurz".into())).unwrap();
     let jellyfin = Jellyfin::new(&fake_jellyfin().await, "richtig".into(), "").unwrap();
-    crate::build(config(name), tmdb, Some(Jellyseerr::new("https://anfragen.example")), Some(jellyfin), Letterboxd::new(UNREACHABLE.into()).unwrap(), omdb).await.unwrap()
+    let services = Services {
+        tmdb,
+        jellyseerr: Some(Jellyseerr::new("https://anfragen.example")),
+        jellyfin: Some(jellyfin),
+        letterboxd: Letterboxd::new(UNREACHABLE.into()).unwrap(),
+        omdb,
+        ntfy: Some(Ntfy::new(fake_ntfy().await, Some("richtig".into()), None).unwrap()),
+    };
+    crate::build(config(name), services).await.unwrap()
+}
+
+static MESSAGES: Mutex<Vec<(String, String)>> = Mutex::new(vec![]);
+
+/// Holt die Nachrichten an ein Thema ab, als „Titel|Text“. Alle Tests teilen sich die Liste, also braucht jeder ein eigenes Thema.
+pub fn take_messages(topic: &str) -> Vec<String> {
+    MESSAGES.lock().unwrap().extract_if(.., |(t, _)| t == topic).map(|(_, text)| text).collect()
+}
+
+async fn fake_ntfy() -> String {
+    let publish = |headers: HeaderMap, Json(body): Json<Value>| async move {
+        let text = |key: &str| body[key].as_str().unwrap().to_string();
+        if headers["authorization"] != "Bearer richtig" || text("topic") == "verboten" {
+            return StatusCode::FORBIDDEN;
+        }
+        MESSAGES.lock().unwrap().push((text("topic"), format!("{}|{}", text("title"), text("message"))));
+        StatusCode::OK
+    };
+    serve(Router::new().route("/", post(publish))).await
 }
 
 /// OMDb kennt „Heat“ und „Breaking Bad“. Mit dem Schlüssel „limit“ ist das Tageslimit erreicht.

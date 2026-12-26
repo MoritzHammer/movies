@@ -1,11 +1,17 @@
 //! Einziger Weg zur TMDB-API. Der Schlüssel bleibt hier: Er steht weder in Antworten noch im Log.
 
-use std::{collections::HashMap, time::Duration};
+mod dates;
+mod offers;
+
+use std::time::Duration;
 
 use bauhaus_kit::{config::var, AppError, AppResult};
 use reqwest::{redirect::Policy, Client, StatusCode};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
+
+use dates::{dates, Releases};
+pub use offers::{plain_name, Provider, Providers};
 
 /// Plakate lädt der Browser direkt von dort.
 pub const IMAGE_HOST: &str = "https://image.tmdb.org";
@@ -70,6 +76,10 @@ pub struct Title {
     #[serde(skip)]
     #[sqlx(skip)]
     pub season_list: Vec<Season>,
+    /// Starttermine von Filmen, auch nur in der Einzelabfrage: kino, digital oder start.
+    #[serde(skip)]
+    #[sqlx(skip)]
+    pub dates: Vec<(&'static str, String)>,
 }
 
 /// Nur für die Seite eines Titels, deshalb fehlen diese Angaben in Listen.
@@ -95,25 +105,6 @@ pub struct Season {
     pub episodes: i64,
     /// Keine weitere Folge dieser Staffel ist angekündigt.
     pub complete: bool,
-}
-
-/// Wo ein Titel in Deutschland läuft. Die Daten stammen von JustWatch.
-#[derive(Debug, Default, Serialize)]
-pub struct Providers {
-    pub link: Option<String>,
-    pub subscription: Vec<Provider>,
-    pub free: Vec<Provider>,
-    pub buy: Vec<Provider>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Provider {
-    #[serde(rename(deserialize = "provider_id"), skip_serializing)]
-    pub id: i64,
-    #[serde(rename(deserialize = "provider_name"))]
-    pub name: String,
-    #[serde(rename(deserialize = "logo_path"))]
-    pub logo: Option<String>,
 }
 
 pub struct Page {
@@ -163,6 +154,7 @@ struct Raw {
     #[serde(default)]
     genres: Vec<Genre>,
     videos: Option<Videos>,
+    release_dates: Option<Releases>,
 }
 
 #[derive(Deserialize)]
@@ -205,60 +197,6 @@ struct RawSeason {
     season_number: i64,
     air_date: Option<String>,
     episode_count: Option<i64>,
-}
-
-#[derive(Deserialize)]
-struct ByCountry {
-    results: HashMap<String, Offers>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Offers {
-    link: Option<String>,
-    flatrate: Vec<Provider>,
-    free: Vec<Provider>,
-    ads: Vec<Provider>,
-    rent: Vec<Provider>,
-    buy: Vec<Provider>,
-}
-
-/// Die Fassung mit Werbung heißt bei TMDB eigens, etwa „Netflix Standard with Ads“. Hier zählt sie als derselbe Dienst.
-pub fn plain_name(name: &str) -> &str {
-    name.strip_suffix(" with Ads").map_or(name, |n| n.strip_suffix(" Standard").unwrap_or(n))
-}
-
-/// Jeder Anbieter einmal. Die Fassung mit Werbung entfällt, wenn es ihn auch ohne gibt.
-fn distinct(all: Vec<Provider>) -> Vec<Provider> {
-    let mut out: Vec<Provider> = vec![];
-    for mut provider in all {
-        provider.logo = provider.logo.filter(|l| is_image_path(l));
-        let plain = plain_name(&provider.name);
-        match out.iter_mut().find(|p| plain_name(&p.name) == plain) {
-            Some(known) if provider.name == plain => *known = provider,
-            Some(_) => {}
-            None => out.push(provider),
-        }
-    }
-    out
-}
-
-/// Läden, in denen man nur leiht oder kauft. In der Auswahl der eigenen Dienste wären sie irreführend:
-/// Apple TV, Google Play, Amazon Video, maxdome Store, Microsoft Store, Sky Store.
-const SHOPS: [i64; 6] = [2, 3, 10, 20, 68, 130];
-
-#[derive(Deserialize)]
-struct ServiceList {
-    results: Vec<RawService>,
-}
-
-#[derive(Deserialize)]
-struct RawService {
-    #[serde(flatten)]
-    provider: Provider,
-    display_priority: Option<i64>,
-    #[serde(default)]
-    display_priorities: HashMap<String, i64>,
 }
 
 #[derive(Deserialize)]
@@ -312,6 +250,7 @@ impl Raw {
                 genres: (!genres.is_empty()).then(|| genres.join(", ")),
                 trailer: self.videos.and_then(|v| trailer(v.results)),
             },
+            dates: if kind == Kind::Film { dates(self.release_date.as_deref(), self.release_dates) } else { vec![] },
             season_list: self.seasons.into_iter().filter(|s| s.season_number > 0).map(season).collect(),
             kind,
             tmdb_id: self.id,
@@ -382,7 +321,7 @@ impl Tmdb {
     }
 
     pub async fn title(&self, kind: Kind, id: i64) -> AppResult<Title> {
-        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", "external_ids,videos"), ("include_video_language", "de,en"), GERMAN]).await?;
+        let raw: Raw = self.get(&format!("/{}/{id}", kind.path()), &[("append_to_response", if kind == Kind::Film { "external_ids,videos,release_dates" } else { "external_ids,videos" }), ("include_video_language", "de,en"), GERMAN]).await?;
         Ok(raw.into_title(kind))
     }
 
@@ -413,33 +352,6 @@ impl Tmdb {
         }
         let found: RawPage = self.get("/search/tv", &query).await?;
         Ok(found.rows().map(|raw| raw.into_title(Kind::Serie)).collect())
-    }
-
-    /// Anbieter in Deutschland. Fehlt der Eintrag, läuft der Titel dort nirgends.
-    pub async fn providers(&self, kind: Kind, id: i64) -> AppResult<Providers> {
-        let mut found: ByCountry = self.get(&format!("/{}/{id}/watch/providers", kind.path()), &[]).await?;
-        let offers = found.results.remove("DE").unwrap_or_default();
-        Ok(Providers {
-            link: offers.link.filter(|l| l.starts_with("https://www.themoviedb.org/")),
-            subscription: distinct(offers.flatrate),
-            free: distinct([offers.free, offers.ads].concat()),
-            buy: distinct([offers.rent, offers.buy].concat()),
-        })
-    }
-
-    /// Alle Dienste in Deutschland, die bekanntesten zuerst.
-    pub async fn services(&self) -> AppResult<Vec<Provider>> {
-        let query = [("watch_region", "DE"), GERMAN];
-        let (films, shows): (ServiceList, ServiceList) = tokio::try_join!(self.get("/watch/providers/movie", &query), self.get("/watch/providers/tv", &query))?;
-        let mut all: Vec<(i64, Provider)> = films
-            .results
-            .into_iter()
-            .chain(shows.results)
-            .filter(|s| !SHOPS.contains(&s.provider.id))
-            .map(|s| (s.display_priorities.get("DE").copied().or(s.display_priority).unwrap_or(i64::MAX), s.provider))
-            .collect();
-        all.sort_by_key(|(priority, _)| *priority);
-        Ok(all.into_iter().map(|(_, p)| Provider { logo: p.logo.filter(|l| is_image_path(l)), ..p }).collect())
     }
 
     /// Plakate zum Auswählen: deutsche, englische und solche ohne Text, die beliebtesten zuerst.

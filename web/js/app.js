@@ -12,6 +12,7 @@ import { openAddFilm, searchView } from './search.js';
 import { servicesView } from './streaming.js';
 import { statsView } from './stats.js';
 import { titleView } from './title.js';
+import { upcomingView } from './upcoming.js';
 
 initShell();
 const router = startRouter({
@@ -25,6 +26,7 @@ const router = startRouter({
     { path: '/suche', tab: 'suche', view: searchView },
     { path: '/titel/:kind/:id', view: titleView },
     { path: '/neu', tab: 'sammlung', view: newsView },
+    { path: '/starts', tab: 'sammlung', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },
     { path: '/bewertungen', tab: 'statistik', view: ratedView },

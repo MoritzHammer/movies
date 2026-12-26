@@ -19,6 +19,10 @@ services:
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       JELLYFIN_USERS: ${JELLYFIN_USERS:-}
+      # Leer heißt: keine Nachricht am Starttag.
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

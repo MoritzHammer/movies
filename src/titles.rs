@@ -18,8 +18,8 @@ use crate::{
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
 const MAX_AGE: &str = "-1 month";
-/// Serien, die jemand schaut oder vorgemerkt hat, öfter: Neue Staffeln sollen bald auffallen.
-const MAX_AGE_SHOW: &str = "-7 days";
+/// Serien, die jemand schaut oder vorgemerkt hat, und neue Filme der Watchlist öfter: Staffeln und Termine sollen bald auffallen.
+const MAX_AGE_NEWS: &str = "-7 days";
 /// So viele Fehler hintereinander heißen: TMDB ist weg, morgen weiter.
 const GIVE_UP_AFTER: u32 = 5;
 
@@ -134,6 +134,10 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
             .execute(&mut *tx)
             .await?;
     }
+    sqlx::query("DELETE FROM title_dates WHERE title_id = ?").bind(id).execute(&mut *tx).await?;
+    for (what, day) in title.dates {
+        sqlx::query("INSERT INTO title_dates (title_id, what, day) SELECT ?1, ?2, date(?3) WHERE date(?3) IS NOT NULL").bind(id).bind(what).bind(day).execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     Ok(id)
 }
@@ -177,10 +181,12 @@ async fn refresh_old(app: &Movies) -> AppResult<u32> {
         "SELECT kind, tmdb_id FROM titles t WHERE tmdb_votes IS NULL OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
             OR (kind = 'serie' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2)
                 AND (EXISTS (SELECT 1 FROM viewings WHERE title_id = t.id) OR EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id)))
+            OR (kind = 'film' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) AND COALESCE(year, 9999) >= strftime('%Y', 'now') - 1
+                AND EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id AND deleted_at IS NULL))
          ORDER BY fetched_at",
     )
     .bind(MAX_AGE)
-    .bind(MAX_AGE_SHOW)
+    .bind(MAX_AGE_NEWS)
     .fetch_all(&app.kit.db)
     .await?;
     let (mut done, mut failed) = (0, 0);

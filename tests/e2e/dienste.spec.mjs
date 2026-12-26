@@ -12,7 +12,7 @@ const service = (page, name) => page.locator('.service').filter({ has: page.getB
 
 test('Dienste wählen, danach zeigt die Watchlist nur, was dort läuft', async ({ page }) => {
   await page.goto('/#/?status=watchlist');
-  await page.getByRole('link', { name: 'Was läuft bei meinen Diensten?' }).click();
+  await page.getByRole('link', { name: 'Meine Dienste wählen' }).click();
   // Die Fassung mit Werbung ist derselbe Dienst, Läden stehen nicht da.
   await expect(service(page, 'Netflix')).toHaveCount(1);
   await expect(page.getByText('Amazon Video', { exact: true })).toHaveCount(0);
