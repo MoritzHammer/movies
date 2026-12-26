@@ -9,6 +9,7 @@ mod news;
 mod omdb;
 mod posters;
 mod search;
+mod streaming;
 #[cfg(test)]
 mod testing;
 mod titles;
@@ -63,6 +64,7 @@ async fn build(mut config: KitConfig, tmdb: Tmdb, jellyseerr: Option<Jellyseerr>
         .merge(omdb::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
+        .merge(streaming::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
         .merge(watchlist::routes(movies.clone()));
     let router = app::<Web>(&movies.kit, api);
@@ -74,6 +76,7 @@ async fn main() -> anyhow::Result<()> {
     init_logging();
     let (movies, router) = build(KitConfig::from_env("movies")?, Tmdb::from_env()?, Jellyseerr::from_env(), Jellyfin::from_env()?, Letterboxd::from_env()?, Omdb::from_env()?).await?;
     tokio::spawn(titles::refresh_daily(movies.clone()));
+    tokio::spawn(streaming::refresh_daily(movies.clone()));
     tokio::spawn(letterboxd::sync_hourly(movies.clone()));
     serve(&movies.kit, router).await
 }

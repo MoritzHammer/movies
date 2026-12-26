@@ -20,4 +20,6 @@ Mit `JELLYFIN_URL` und `JELLYFIN_API_KEY` in der `.env` erscheint, was du in Jel
 
 Mit `OMDB_API_KEY` in der `.env` stehen auf jeder Titelseite auch die Bewertungen von IMDb und Rotten Tomatoes. Den kostenlosen Schlüssel gibt es auf [omdbapi.com](https://www.omdbapi.com/apikey.aspx), er reicht für 1.000 Anfragen am Tag und nur für private Nutzung. Der Server fragt je Titel höchstens einmal täglich, erst beim Öffnen der Seite. Für Serien fehlt der Wert von Rotten Tomatoes oft.
 
+Unter „Mehr“ wählst du deine Streamingdienste. Die Watchlist zeigt dann auf Wunsch nur, was dort im Abo oder kostenlos läuft. Der Server sieht dafür je vorgemerktem Titel einmal am Tag nach.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

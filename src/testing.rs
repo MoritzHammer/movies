@@ -87,8 +87,19 @@ async fn find(Path(id): Path<String>) -> Json<Value> {
     })
 }
 
+fn service_id(name: &str) -> i64 {
+    match name { "Netflix" => 8, "Netflix with Ads" => 1796, "WOW with Ads" => 30, "Apple TV" => 2, _ => 15 }
+}
+
+/// Alle Dienste, bei Filmen und Serien verschieden. „Apple TV“ ist nur ein Laden.
+async fn services(Path(kind): Path<String>) -> Json<Value> {
+    let service = |name: &str, priority: i64| json!({ "provider_id": service_id(name), "provider_name": name, "logo_path": "/l.jpg", "display_priority": 99, "display_priorities": { "DE": priority } });
+    let films = vec![service("Apple TV", 0), service("WOW with Ads", 3), service("Netflix", 1)];
+    Json(json!({ "results": if kind == "movie" { films } else { vec![service("Netflix with Ads", 2), service("Netflix", 1)] } }))
+}
+
 async fn providers(Path((kind, _)): Path<(String, i64)>) -> Json<Value> {
-    let offer = |name: &str, logo: &str| json!({ "provider_id": 1, "provider_name": name, "logo_path": logo, "display_priority": 1 });
+    let offer = |name: &str, logo: &str| json!({ "provider_id": service_id(name), "provider_name": name, "logo_path": logo, "display_priority": 1 });
     let us = json!({ "link": "https://www.themoviedb.org/x", "flatrate": [offer("Hulu", "/h.jpg")] });
     let de = json!({ "link": "https://www.themoviedb.org/movie/949/watch?locale=DE",
         "flatrate": [offer("Netflix with Ads", "/w.jpg"), offer("Netflix", "/n.jpg"), offer("WOW with Ads", "//boese.example/x.jpg")],
@@ -177,6 +188,7 @@ pub async fn fake_tmdb() -> String {
         .route("/search/tv", get(search_shows))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
+        .route("/watch/providers/{kind}", get(services))
         .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))
         // Statt eines Bildes die Adresse, damit der Test sieht, was geholt wurde.
         .route("/t/p/{size}/{file}", get(|uri: axum::http::Uri| async move { Json(uri.path().to_string()) }));

@@ -25,7 +25,8 @@ const FILMS = [
 ];
 const IMDB = { 949: 'tt0113277', 603: 'tt0133093', 78: 'tt0083658', 1396: 'tt0903747' };
 const RUNTIME = { 949: { runtime: 170 }, 78: { runtime: 117 }, 335984: { runtime: 164 }, 603: { runtime: 136 }, 1396: { episode_run_time: [], last_episode_to_air: { runtime: 47 } } };
-const offer = (provider_name) => ({ provider_name, logo_path: `/${provider_name.toLowerCase().replaceAll(' ', '')}.jpg` });
+const SERVICES = { Netflix: 8, 'Amazon Prime Video': 9, WOW: 30, 'Disney Plus': 337, 'RTL+': 298, 'Joyn Plus': 421, 'ARD Mediathek': 219, ZDF: 537, Arte: 234, 'Paramount Plus': 531, 'Apple TV Plus': 350, MUBI: 11, 'Crunchyroll': 283, 'Netflix Standard with Ads': 1796, MagentaTV: 178, 'Apple TV': 2, 'Amazon Video': 10 };
+const offer = (provider_name) => ({ provider_id: SERVICES[provider_name], provider_name, logo_path: `/${provider_name.toLowerCase().replaceAll(' ', '')}.jpg` });
 const OFFERS = { link: 'https://www.themoviedb.org/movie/949/watch?locale=DE', flatrate: ['Netflix', 'Amazon Prime Video', 'WOW'].map(offer), rent: ['Apple TV', 'Amazon Video', 'MagentaTV'].map(offer) };
 // Breaking Bad hat fünf alte Staffeln. Bei Dark ist die dritte erst 2026 erschienen, mit zwei Folgen je Staffel.
 const DAYS = { 1396: ['2008-01-20', '2009-03-08', '2010-03-21', '2011-07-17', '2012-07-15'], 70523: ['2017-12-01', '2019-06-21', '2026-02-01'] };
@@ -69,6 +70,7 @@ createServer((req, res) => {
     if (pathname === '/movie/19/watch/providers') return send(503, { status_code: 9, success: false });
     return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') ? { DE: OFFERS } : {} });
   }
+  if (pathname.startsWith('/watch/providers/')) return send(200, { results: Object.keys(SERVICES).map((name, i) => ({ ...offer(name), display_priority: 0, display_priorities: { DE: i } })) });
   const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
   if (images) return send(200, { posters: images.poster_path ? ['', '-2', '-3'].map((n) => ({ file_path: `/${images.id}${n}.jpg` })) : [] });
   const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
