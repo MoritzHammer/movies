@@ -10,6 +10,7 @@ use bauhaus_kit::AppResult;
 use sqlx::SqliteConnection;
 
 use super::parse::{Row, Source, What};
+use crate::corrections::Rules;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 struct Existing {
@@ -72,14 +73,55 @@ pub struct Plan {
     /// Titel, die von der Watchlist gehen, weil sie seit dem Vormerken gesehen wurden.
     pub seen: Vec<i64>,
     pub present: usize,
+    /// Zeilen, die von Hand gelöscht oder entfernt wurden. Sie bleiben weg.
+    pub removed: usize,
+}
+
+/// Was der Nutzer einzeln gelöscht hat, jeweils mit dem Tag des Löschens.
+struct Gone {
+    keys: HashSet<String>,
+    seen: HashMap<i64, String>,
+    listed: HashMap<i64, String>,
+}
+
+impl Gone {
+    async fn load(db: &mut SqliteConnection, user_id: i64) -> AppResult<Self> {
+        let viewings: Vec<(i64, String, String)> =
+            sqlx::query_as("SELECT title_id, import_key, substr(deleted_at, 1, 10) FROM viewings WHERE user_id = ? AND deleted_at IS NOT NULL AND import_key IS NOT NULL ORDER BY deleted_at").bind(user_id).fetch_all(&mut *db).await?;
+        let listed: Vec<(i64, String)> = sqlx::query_as("SELECT title_id, substr(deleted_at, 1, 10) FROM watchlist WHERE user_id = ? AND deleted_at IS NOT NULL").bind(user_id).fetch_all(db).await?;
+        Ok(Self {
+            keys: viewings.iter().map(|(_, key, _)| key.clone()).collect(),
+            seen: viewings.into_iter().map(|(title_id, _, day)| (title_id, day)).collect(),
+            listed: listed.into_iter().collect(),
+        })
+    }
+
+    /// live: Es gibt noch andere Sichtungen. Dann zählt nur genau die gelöschte, sonst alles bis zum Tag des Löschens.
+    fn has(&self, title_id: i64, row: &Row, live: bool) -> bool {
+        let until = |days: &HashMap<i64, String>| days.get(&title_id).is_some_and(|day| row.date <= *day);
+        match row.what {
+            What::Watchlist => !live && until(&self.listed),
+            What::Viewing if self.keys.contains(&row.key) => true,
+            _ => !live && until(&self.seen),
+        }
+    }
 }
 
 pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)]) -> AppResult<Plan> {
+    let rules = Rules::load(&mut *db, user_id).await?;
+    let mut plan = Plan::default();
+    let total = rows.len();
+    let rows: Vec<(i64, &Row)> = rows.iter().filter_map(|&(title_id, row)| Some((rules.apply(title_id, &row.date)?, row))).collect();
     let existing: Vec<Existing> = sqlx::query_as("SELECT id, title_id, watched_on, rating, note, source, import_key FROM viewings WHERE user_id = ? AND deleted_at IS NULL")
         .bind(user_id)
         .fetch_all(&mut *db)
         .await?;
     let listed: Vec<(i64, String, bool)> = sqlx::query_as("SELECT title_id, substr(created_at, 1, 10), started_at IS NOT NULL FROM watchlist WHERE user_id = ? AND deleted_at IS NULL").bind(user_id).fetch_all(&mut *db).await?;
+
+    let gone = Gone::load(&mut *db, user_id).await?;
+    let live: HashSet<i64> = existing.iter().map(|e| e.title_id).collect();
+    let rows: Vec<(i64, &Row)> = rows.into_iter().filter(|(title_id, row)| !gone.has(*title_id, row, live.contains(title_id))).collect();
+    plan.removed = total - rows.len();
 
     let mut by_title: HashMap<i64, Vec<Existing>> = HashMap::new();
     for e in existing {
@@ -89,7 +131,6 @@ pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)])
     for (title_id, row) in rows.iter().filter(|(_, r)| r.what != What::Watchlist) {
         groups.entry(*title_id).or_default().push(row);
     }
-    let mut plan = Plan::default();
     for (&title_id, rows) in &groups {
         let have = by_title.get(&title_id).map_or(&[][..], Vec::as_slice);
         let (from_imdb, from_letterboxd): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|r| r.source == Source::Imdb);
@@ -230,7 +271,7 @@ impl Plan {
                 .await?;
         }
         for new in &self.insert {
-            // Gleiche Kennung gibt es hier nur bei Gelöschtem. Es kommt mit dem Stand aus der Datei zurück.
+            // Gleiche Kennung gibt es hier nur bei Einträgen, die ein früherer Import ersetzt hat.
             sqlx::query(
                 "INSERT INTO viewings (user_id, title_id, watched_on, rating, note, source, import_key) VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (user_id, import_key) WHERE import_key IS NOT NULL DO UPDATE SET deleted_at = NULL, title_id = excluded.title_id,

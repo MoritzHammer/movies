@@ -6,11 +6,11 @@ use axum::{
     routing::{delete, get, post},
     Json, Router,
 };
-use bauhaus_kit::{AppError, AppResult, CurrentUser};
+use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, Transaction};
 
-use crate::{diary::found, titles, tmdb::Kind, tmdb::Title, Movies};
+use crate::{corrections, diary::found, titles, tmdb::Kind, tmdb::Title, Movies};
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -87,6 +87,8 @@ async fn add(extract::State(app): extract::State<Movies>, user: CurrentUser, Jso
         return Err(AppError::bad("„Schaue ich gerade“ gibt es nur bei Serien."));
     }
     let title_id = titles::title_id(&app, input.kind, input.tmdb_id).await?;
+    let mut tx = begin_write(&app.kit.db).await?;
+    corrections::forget_removal(&mut tx, &user, title_id).await?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO watchlist (user_id, title_id, started_at, state) VALUES (?1, ?2, CASE WHEN ?3 THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END, ?4)
          ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL,
@@ -99,8 +101,9 @@ async fn add(extract::State(app): extract::State<Movies>, user: CurrentUser, Jso
     .bind(title_id)
     .bind(started)
     .bind(input.state)
-    .fetch_one(&app.kit.db)
+    .fetch_one(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))))
 }
 

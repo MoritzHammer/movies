@@ -103,6 +103,8 @@ struct Preview {
     notes: usize,
     ignored: BTreeSet<&'static str>,
     present: usize,
+    /// Von Hand Gelöschtes, das auch beim Import wegbleibt.
+    removed: usize,
     skipped: usize,
     replaced: Vec<Replaced>,
     unclear: Vec<Unclear>,
@@ -227,6 +229,7 @@ async fn preview(app: &Movies, user: &CurrentUser, prepared: &Prepared) -> AppRe
         notes: plan.notes(),
         ignored: prepared.parsed.ignored.clone(),
         present: plan.present,
+        removed: plan.removed,
         skipped: prepared.parsed.skipped,
         replaced,
         unclear,

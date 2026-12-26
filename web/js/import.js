@@ -35,6 +35,7 @@ const preview = (p) => {
     [p.filled, 'Eintrag bekommt fehlende Sterne oder Notiz', 'Einträge bekommen fehlende Sterne oder Notiz'],
     [p.notes, 'Kritik wird zur Notiz', 'Kritiken werden zur Notiz'],
     [p.present, 'schon vorhanden, bleibt', 'schon vorhanden, bleiben'],
+    [p.removed, 'hast du gelöscht, bleibt weg', 'hast du gelöscht, bleiben weg'],
     [p.skipped, 'ausgelassen, etwa eine einzelne Folge', 'ausgelassen, etwa einzelne Folgen'],
   ].filter(([n]) => n);
   return html`

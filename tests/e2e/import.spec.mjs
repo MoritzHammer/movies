@@ -78,16 +78,17 @@ test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async
 });
 
 test('Mehrere einzelne Dateien, Kritik, IMDb-Watchlist und Serie', async ({ page }) => {
+  // Andere Titel als oben: Was dort gelöscht wurde, käme hier nicht zurück.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/import');
   await page.locator('[data-file]').setInputFiles([
     file('diary.csv', `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
-2025-03-02,Heat,1995,https://boxd.it/a,4.5,,,2025-03-01
-2025-04-02,Breaking Bad,2008,https://boxd.it/b,5,,,2025-04-01
+2025-03-02,Matrix,1999,https://boxd.it/m,4.5,,,2025-03-01
+2025-04-02,Dark,2017,https://boxd.it/k,5,,,2025-04-01
 2025-05-02,Zwilling,2017,https://boxd.it/d,4,,,2025-05-01
 `),
     file('reviews.csv', `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
-2025-03-02,Heat,1995,https://boxd.it/a,4.5,,"<i>Kaffee</i>, Größe",,2025-03-01
+2025-03-02,Matrix,1999,https://boxd.it/m,4.5,,"<i>Kaffee</i>, Größe",,2025-03-01
 `),
     file('comments.csv', 'Date,Content,Comment\n2025-01-01,https://boxd.it/x,Hallo\n'),
     file('WATCHLIST.csv', `Position,Const,Created,Modified,Description,Title,Title Type,Year,Your Rating,Date Rated
@@ -105,7 +106,7 @@ test('Mehrere einzelne Dateien, Kritik, IMDb-Watchlist und Serie', async ({ page
   await page.goto('/#/tagebuch');
   await expect(row(page)).toHaveCount(3);
   await expect(row(page).filter({ hasText: 'Zwilling' })).toContainText('Serie');
-  await page.goto('/#/titel/film/949');
+  await page.goto('/#/titel/film/603');
   await expect(row(page)).toContainText('Kaffee, Größe');
 });
 

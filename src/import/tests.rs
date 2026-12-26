@@ -259,3 +259,40 @@ async fn imdb_watchlist_und_was_seitdem_gesehen_wurde() {
     let (_, left) = call(&app, "alice", "GET", "/api/watchlist", None).await;
     assert_eq!(left.as_array().unwrap().iter().map(|t| &t["title"]).collect::<Vec<_>>(), [&json!("Heat")]);
 }
+
+#[tokio::test]
+async fn entferntes_und_berichtigtes_kommt_nicht_zurueck() {
+    let (_, app) = app("import-korrektur").await;
+    let zip = letterboxd("2025-03-02,Heat,1995,https://boxd.it/a,4,,,2025-03-01\n", "2025-03-02,Heat,1995,https://boxd.it/h,4\n");
+    for user in ["alice", "bob", "carol"] {
+        upload(&app, user, zip.clone()).await;
+        confirm(&app, user, json!([])).await;
+    }
+    // Alice entfernt den Titel, Bob berichtigt ihn, Carol löscht nur den einen Eintrag.
+    let mine = "/api/titles/film/949/mine";
+    assert_eq!(call(&app, "alice", "DELETE", mine, None).await.0, 204);
+    assert_eq!(call(&app, "bob", "PUT", mine, Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await.0, 204);
+    let id = call(&app, "carol", "GET", "/api/diary", None).await.1[0]["id"].clone();
+    assert_eq!(call(&app, "carol", "DELETE", &format!("/api/diary/{id}"), None).await.0, 204);
+    let imdb = "Const,Your Rating,Date Rated,Title,Title Type,Year\ntt0113277,8,2020-05-01,Heat,Movie,1995\n";
+    for (user, expected) in [("alice", vec![]), ("bob", vec![entry("Breaking Bad", "2025-03-01", 8)]), ("carol", vec![])] {
+        for file in [zip.clone(), imdb.as_bytes().to_vec()] {
+            let preview = upload(&app, user, file).await;
+            assert_eq!((&preview["new"], preview["removed"] != 0), (&json!(0), user != "bob"), "{user}: {preview}");
+            confirm(&app, user, json!([])).await;
+            assert_eq!(diary(&app, user).await, expected, "{user}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn von_der_watchlist_genommenes_bleibt_weg() {
+    let (_, app) = app("import-watchlist-weg").await;
+    let zip = zip_file(&[("watchlist.csv", "Date,Name,Year,Letterboxd URI\n2025-03-05,Heat,1995,https://boxd.it/h\n")]);
+    upload(&app, "alice", zip.clone()).await;
+    confirm(&app, "alice", json!([])).await;
+    let id = call(&app, "alice", "GET", "/api/watchlist", None).await.1[0]["id"].clone();
+    assert_eq!(call(&app, "alice", "DELETE", &format!("/api/watchlist/{id}"), None).await.0, 204);
+    let preview = upload(&app, "alice", zip).await;
+    assert_eq!((&preview["watchlist"], &preview["removed"]), (&json!(0), &json!(1)));
+}

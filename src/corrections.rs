@@ -1,0 +1,285 @@
+//! „Aus meiner Sammlung entfernen“ und „Falscher Titel?“: alle eigenen Einträge eines Titels auf einmal.
+//! Die Regel bleibt gespeichert, damit kein Import und kein Feed das Entfernte oder Falsche wieder anlegt.
+
+use std::collections::HashMap;
+
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    routing::{delete, post},
+    Json, Router,
+};
+use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
+use serde::{Deserialize, Serialize};
+use sqlx::{Sqlite, SqliteConnection, Transaction};
+
+use crate::{titles, tmdb::Kind, Movies};
+
+pub fn routes(app: Movies) -> Router {
+    Router::new()
+        .route("/titles/{kind}/{tmdb_id}/mine", delete(remove).put(correct))
+        .route("/titles/{kind}/{tmdb_id}/mine/restore", post(restore))
+        .with_state(app)
+}
+
+/// Alles, was „Rückgängig“ braucht.
+#[derive(Default, Serialize, Deserialize)]
+struct Before {
+    viewings: Vec<OldViewing>,
+    /// Zeile auf der Watchlist, die verschwunden ist.
+    watchlist: Option<i64>,
+    /// Zeile auf der Watchlist, die der richtige Titel dafür bekommen hat.
+    listed: Option<i64>,
+    favorite: Option<i64>,
+    /// Frühere Korrekturen, die auf diesen Titel zeigten.
+    pointing_here: Vec<i64>,
+}
+
+#[derive(Serialize, Deserialize, sqlx::FromRow)]
+struct OldViewing {
+    id: i64,
+    season: Option<i64>,
+    source: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    kind: Kind,
+    tmdb_id: i64,
+}
+
+type Tx = Transaction<'static, Sqlite>;
+
+/// Regeln eines Nutzers: falscher Titel, richtiger Titel oder keiner, und bis zu welchem Tag sie gelten.
+pub struct Rules(HashMap<i64, (Option<i64>, String)>);
+
+impl Rules {
+    pub async fn load(db: &mut SqliteConnection, user_id: i64) -> AppResult<Self> {
+        let rows: Vec<(i64, Option<i64>, String)> = sqlx::query_as("SELECT title_id, to_title_id, day FROM corrections WHERE user_id = ?").bind(user_id).fetch_all(db).await?;
+        Ok(Self(rows.into_iter().map(|(from, to, day)| (from, (to, day))).collect()))
+    }
+
+    /// Wohin ein Eintrag von diesem Tag gehört. None heißt: nicht anlegen. Neueres als die Korrektur gilt wie angegeben.
+    pub fn apply(&self, title_id: i64, day: &str) -> Option<i64> {
+        match self.0.get(&title_id) {
+            Some((to, until)) if day <= until.as_str() => *to,
+            _ => Some(title_id),
+        }
+    }
+}
+
+/// Von Hand wieder Eingetragenes ist nicht mehr entfernt.
+pub async fn forget_removal(db: &mut SqliteConnection, user: &CurrentUser, title_id: i64) -> AppResult<()> {
+    sqlx::query("DELETE FROM corrections WHERE user_id = ? AND title_id = ? AND to_title_id IS NULL").bind(user.id).bind(title_id).execute(db).await?;
+    Ok(())
+}
+
+async fn known(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<i64> {
+    let id = sqlx::query_scalar("SELECT id FROM titles WHERE kind = ? AND tmdb_id = ?").bind(kind).bind(tmdb_id).fetch_optional(&app.kit.db).await?;
+    id.ok_or(AppError::NotFound)
+}
+
+/// Nimmt den Titel überall weg außer aus dem Tagebuch und merkt sich, was da war.
+async fn take_away(tx: &mut Tx, user: &CurrentUser, title_id: i64) -> AppResult<Before> {
+    let before = Before {
+        viewings: sqlx::query_as("SELECT id, season, source FROM viewings WHERE user_id = ? AND title_id = ? AND deleted_at IS NULL").bind(user.id).bind(title_id).fetch_all(&mut **tx).await?,
+        watchlist: crate::watchlist::take_off(tx, user, title_id).await?,
+        listed: None,
+        favorite: sqlx::query_scalar("DELETE FROM favorites WHERE user_id = ? AND title_id = ? RETURNING position").bind(user.id).bind(title_id).fetch_optional(&mut **tx).await?,
+        pointing_here: sqlx::query_scalar("SELECT title_id FROM corrections WHERE user_id = ? AND to_title_id = ?").bind(user.id).bind(title_id).fetch_all(&mut **tx).await?,
+    };
+    if before.viewings.is_empty() && before.watchlist.is_none() && before.favorite.is_none() {
+        return Err(AppError::NotFound);
+    }
+    Ok(before)
+}
+
+async fn remember(tx: &mut Tx, user: &CurrentUser, title_id: i64, to: Option<i64>, before: &Before) -> AppResult<()> {
+    // Wer hin und zurück korrigiert, landet wieder beim Anfang.
+    sqlx::query("DELETE FROM corrections WHERE user_id = ?1 AND title_id = ?2").bind(user.id).bind(to).execute(&mut **tx).await?;
+    sqlx::query("UPDATE corrections SET to_title_id = ? WHERE user_id = ? AND to_title_id = ?").bind(to).bind(user.id).bind(title_id).execute(&mut **tx).await?;
+    sqlx::query(
+        "INSERT INTO corrections (user_id, title_id, to_title_id, day, before) VALUES (?, ?, ?, date('now', 'localtime', '+1 day'), ?)
+         ON CONFLICT (user_id, title_id) DO UPDATE SET to_title_id = excluded.to_title_id, day = excluded.day, before = excluded.before",
+    )
+    .bind(user.id)
+    .bind(title_id)
+    .bind(to)
+    .bind(serde_json::to_string(before)?)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+async fn remove(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<StatusCode> {
+    let title_id = known(&app, kind, tmdb_id).await?;
+    let mut tx = begin_write(&app.kit.db).await?;
+    let before = take_away(&mut tx, &user, title_id).await?;
+    sqlx::query("UPDATE viewings SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE user_id = ? AND title_id = ? AND deleted_at IS NULL")
+        .bind(user.id)
+        .bind(title_id)
+        .execute(&mut *tx)
+        .await?;
+    remember(&mut tx, &user, title_id, None, &before).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Hängt alles an den richtigen Titel. Datum, Sterne und Notiz bleiben. Danach gilt es als von Hand
+/// eingetragen, und eine Staffel bleibt nur, wenn es sie beim richtigen Titel gibt.
+async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>, Json(target): Json<Target>) -> AppResult<StatusCode> {
+    if (kind, tmdb_id) == (target.kind, target.tmdb_id) {
+        return Err(AppError::bad("Das ist derselbe Titel."));
+    }
+    let title_id = known(&app, kind, tmdb_id).await?;
+    let to = titles::title_id(&app, target.kind, target.tmdb_id).await?;
+    let mut tx = begin_write(&app.kit.db).await?;
+    let mut before = take_away(&mut tx, &user, title_id).await?;
+    sqlx::query(
+        "UPDATE viewings SET title_id = ?1, source = NULL, season = CASE WHEN season <= (SELECT seasons FROM titles WHERE id = ?1 AND kind = 'serie') THEN season END
+         WHERE user_id = ?2 AND title_id = ?3 AND deleted_at IS NULL",
+    )
+    .bind(to)
+    .bind(user.id)
+    .bind(title_id)
+    .execute(&mut *tx)
+    .await?;
+    if let Some(old) = before.watchlist {
+        before.listed = sqlx::query_scalar(
+            "INSERT INTO watchlist (user_id, title_id, created_at, started_at, state)
+             SELECT w.user_id, t.id, w.created_at, CASE WHEN t.kind = 'serie' THEN w.started_at END, CASE WHEN t.kind = 'serie' THEN w.state END
+             FROM watchlist w JOIN titles t ON t.id = ?1 WHERE w.id = ?2 AND w.user_id = ?3
+             ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = excluded.started_at, state = excluded.state
+                WHERE deleted_at IS NOT NULL
+             RETURNING id",
+        )
+        .bind(to)
+        .bind(old)
+        .bind(user.id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    }
+    if let (Some(position), true) = (before.favorite, kind == target.kind) {
+        sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
+    }
+    // Ist die Zuordnung beim Import von Hand bestätigt worden, gilt ab jetzt die neue.
+    sqlx::query("UPDATE import_matches SET title_id = ? WHERE user_id = ? AND title_id = ?").bind(to).bind(user.id).bind(title_id).execute(&mut *tx).await?;
+    remember(&mut tx, &user, title_id, Some(to), &before).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// „Rückgängig“ für beides.
+async fn restore(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<StatusCode> {
+    let title_id = known(&app, kind, tmdb_id).await?;
+    let mut tx = begin_write(&app.kit.db).await?;
+    let row: Option<(Option<i64>, String)> = sqlx::query_as("DELETE FROM corrections WHERE user_id = ? AND title_id = ? RETURNING to_title_id, before").bind(user.id).bind(title_id).fetch_optional(&mut *tx).await?;
+    let (to, before) = row.ok_or(AppError::NotFound)?;
+    let before: Before = serde_json::from_str(&before)?;
+    for old in before.viewings {
+        sqlx::query("UPDATE viewings SET title_id = ?, season = ?, source = ?, deleted_at = NULL WHERE id = ? AND user_id = ?")
+            .bind(title_id)
+            .bind(old.season)
+            .bind(old.source)
+            .bind(old.id)
+            .bind(user.id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("UPDATE watchlist SET deleted_at = NULL WHERE id = ? AND user_id = ?").bind(before.watchlist).bind(user.id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE watchlist SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ? AND user_id = ?").bind(before.listed).bind(user.id).execute(&mut *tx).await?;
+    if let Some(position) = before.favorite {
+        sqlx::query("DELETE FROM favorites WHERE user_id = ? AND title_id = ? AND position = ?").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
+        sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(title_id).bind(position).execute(&mut *tx).await?;
+    }
+    sqlx::query("UPDATE import_matches SET title_id = ?1 WHERE user_id = ?2 AND title_id = ?3").bind(title_id).bind(user.id).bind(to).execute(&mut *tx).await?;
+    sqlx::query("UPDATE corrections SET to_title_id = ? WHERE user_id = ? AND title_id IN (SELECT value FROM json_each(?))")
+        .bind(title_id)
+        .bind(user.id)
+        .bind(serde_json::to_string(&before.pointing_here)?)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::Router;
+    use bauhaus_kit::testing::call;
+    use serde_json::{json, Value};
+
+    use crate::testing::app;
+
+    const HEAT: &str = "/api/titles/film/949/mine";
+    const SHOW: &str = "/api/titles/serie/1396/mine";
+
+    async fn fill(app: &Router, user: &str) {
+        for (path, body) in [
+            ("/api/diary", json!({ "kind": "serie", "tmdb_id": 1396, "season": 2, "watched_on": "2026-01-02", "rating": 9, "note": "toll" })),
+            ("/api/diary", json!({ "kind": "serie", "tmdb_id": 1396, "watched_on": "2025-01-02" })),
+            ("/api/watchlist", json!({ "kind": "serie", "tmdb_id": 1396, "state": "pausiert" })),
+        ] {
+            assert_eq!(call(app, user, "POST", path, Some(body)).await.0, 201);
+        }
+        assert_eq!(call(app, user, "PUT", "/api/favorites/serie", Some(json!({ "tmdb_ids": [1396] }))).await.0, 204);
+    }
+
+    async fn all(app: &Router, user: &str) -> [Value; 3] {
+        let get = async |path: &str| call(app, user, "GET", path, None).await.1;
+        [get("/api/diary").await, get("/api/watchlist").await, get("/api/favorites").await]
+    }
+
+    /// Pflichttest für jeden Bereich: Ein zweiter Nutzer darf nichts sehen und nichts ändern.
+    #[tokio::test]
+    async fn zweiter_nutzer_kommt_nicht_an_fremde_daten() {
+        let (_, app) = app("korrektur").await;
+        fill(&app, "alice").await;
+        let before = all(&app, "alice").await;
+        let film = Some(json!({ "kind": "film", "tmdb_id": 949 }));
+        assert_eq!(call(&app, "bob", "DELETE", SHOW, None).await.0, 404);
+        assert_eq!(call(&app, "bob", "PUT", SHOW, film.clone()).await.0, 404);
+        fill(&app, "bob").await;
+        assert_eq!(call(&app, "bob", "PUT", SHOW, film).await.0, 204);
+        assert_eq!(all(&app, "alice").await, before);
+
+        assert_eq!(call(&app, "alice", "DELETE", SHOW, None).await.0, 204);
+        assert_eq!(all(&app, "alice").await, [json!([]), json!([]), json!([])]);
+        assert_eq!(call(&app, "bob", "POST", SHOW, None).await.0, 405);
+        assert_eq!(call(&app, "bob", "POST", &format!("{SHOW}/restore"), None).await.0, 204);
+        assert_eq!(all(&app, "alice").await, [json!([]), json!([]), json!([])]);
+        assert_eq!(call(&app, "alice", "POST", &format!("{SHOW}/restore"), None).await.0, 204);
+        assert_eq!(all(&app, "alice").await, before);
+        assert_eq!(call(&app, "alice", "POST", &format!("{SHOW}/restore"), None).await.0, 404);
+    }
+
+    #[tokio::test]
+    async fn richtiger_titel_behaelt_datum_sterne_und_notiz() {
+        let (_, app) = app("korrektur-titel").await;
+        fill(&app, "alice").await;
+        let before = all(&app, "alice").await;
+        assert_eq!(call(&app, "alice", "PUT", SHOW, Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await.0, 400);
+        assert_eq!(call(&app, "alice", "PUT", SHOW, Some(json!({ "kind": "film", "tmdb_id": 5 }))).await.0, 404);
+        assert_eq!(call(&app, "alice", "PUT", SHOW, Some(json!({ "kind": "film", "tmdb_id": 949 }))).await.0, 204);
+        let [diary, watchlist, favorites] = all(&app, "alice").await;
+        assert_eq!((&diary[0]["title"], &diary[0]["season"], &diary[0]["rating"], &diary[0]["note"], &diary[0]["watched_on"]), (&json!("Heat"), &Value::Null, &json!(9), &json!("toll"), &json!("2026-01-02")));
+        assert_eq!(diary[1]["title"], "Heat");
+        assert_eq!((&watchlist[0]["title"], &watchlist[0]["started"], &watchlist[0]["state"]), (&json!("Heat"), &json!(false), &Value::Null));
+        // Ein Film kommt nicht in die Reihe der Serien.
+        assert_eq!(favorites, json!([]));
+
+        assert_eq!(call(&app, "alice", "POST", &format!("{SHOW}/restore"), None).await.0, 204);
+        assert_eq!(all(&app, "alice").await, before);
+    }
+
+    #[tokio::test]
+    async fn hin_und_zurueck_geht() {
+        let (movies, app) = app("korrektur-zurueck").await;
+        call(&app, "alice", "POST", "/api/diary", Some(json!({ "kind": "film", "tmdb_id": 949, "watched_on": "2026-01-02" }))).await;
+        assert_eq!(call(&app, "alice", "PUT", HEAT, Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await.0, 204);
+        assert_eq!(call(&app, "alice", "PUT", SHOW, Some(json!({ "kind": "film", "tmdb_id": 949 }))).await.0, 204);
+        assert_eq!(all(&app, "alice").await[0][0]["title"], "Heat");
+        let rules: Vec<(i64, i64)> = sqlx::query_as("SELECT f.tmdb_id, t.tmdb_id FROM corrections c JOIN titles f ON f.id = c.title_id JOIN titles t ON t.id = c.to_title_id").fetch_all(&movies.kit.db).await.unwrap();
+        assert_eq!(rules, [(1396, 949)]);
+    }
+}

@@ -2,6 +2,8 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
+import { toast } from '/kit/js/ui.js';
+import { openCorrect, removeTitle } from './correct.js';
 import { filmFacts, openViewing, poster } from './film.js';
 import { openLetterboxd } from './log-letterboxd.js';
 import { openPosters } from './posters.js';
@@ -66,7 +68,7 @@ export async function titleView({ root, params, signal }) {
         <div class="title-poster">${poster(film, 'w500')}</div>
         <div class="stack">
           <div class="stack stack--tight">
-            <h1 class="serif-heading">${film.title}</h1>
+            <h1 class="serif-heading" tabindex="-1">${film.title}</h1>
             <p class="meta-label">${[filmFacts(film), film.genres].filter(Boolean).join(' · ')}</p>
             <div class="meta-label title-ratings" data-ratings>${ratingsLine(film)}</div>
           </div>
@@ -83,6 +85,7 @@ export async function titleView({ root, params, signal }) {
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Staffeln</h2><ul class="list">${seasonRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}</section>
+          ${viewings.length || film.watchlist_id ? html`<div class="row"><button type="button" class="btn" data-correct>Falscher Titel?</button><button type="button" class="btn btn--danger" data-remove>Aus meiner Sammlung entfernen</button></div>` : ''}
         </div>
       </div>`);
 
@@ -97,6 +100,18 @@ export async function titleView({ root, params, signal }) {
     $('[data-posters]', root).addEventListener('click', () => openPosters({ film, onChanged: load }));
     $('[data-letterboxd]', root)?.addEventListener('click', () => openLetterboxd(film, entry));
     $('[data-share]', root)?.addEventListener('click', () => openShare({ ...film, ...shared }));
+
+    $('[data-correct]', root)?.addEventListener('click', () => openCorrect(film));
+    $('[data-remove]', root)?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        await removeTitle(film, load);
+        $('h1', root)?.focus();
+      } catch (err) {
+        e.target.disabled = false;
+        toast(err.message, { kind: 'error' });
+      }
+    });
 
     for (const btn of root.querySelectorAll('[data-rate]')) {
       const season = Number(btn.dataset.rate);
