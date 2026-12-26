@@ -11,6 +11,7 @@ mod news;
 mod ntfy;
 mod omdb;
 mod own;
+mod people;
 mod posters;
 mod search;
 mod streaming;
@@ -102,6 +103,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(letterboxd::routes(movies.clone()))
         .merge(news::routes(movies.clone()))
         .merge(omdb::routes(movies.clone()))
+        .merge(people::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
         .merge(streaming::routes(movies.clone()))

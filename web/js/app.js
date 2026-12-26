@@ -7,6 +7,7 @@ import { diaryView } from './diary.js';
 import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
+import { personView } from './person.js';
 import { initQuickMenu } from './quick.js';
 import { ratedView } from './rated.js';
 import { reviewView } from './review.js';
@@ -27,6 +28,7 @@ const router = startRouter({
     { path: '/watchlist', tab: 'sammlung', view: () => location.replace('#/?status=watchlist') },
     { path: '/suche', tab: 'suche', view: searchView },
     { path: '/titel/:kind/:id', view: titleView },
+    { path: '/person/:id', view: personView },
     { path: '/neu', tab: 'sammlung', view: newsView },
     { path: '/starts', tab: 'sammlung', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },

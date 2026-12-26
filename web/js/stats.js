@@ -5,6 +5,7 @@ import { unratedTitles } from './catchup.js';
 import { mountFavorites } from './favorites.js';
 import { decimal } from './film.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
+import { barList, mountTaste, showBars } from './taste.js';
 
 const CELL = 14;
 const STEP = 17;
@@ -54,11 +55,6 @@ const columns = (bars) => {
   const max = Math.max(1, ...bars.map((b) => b.n));
   return html`<ul class="columns">${bars.map((b) => html`<li aria-label="${b.long ?? b.label}: ${b.n}" title="${b.long ?? b.label}: ${b.n}">
     <span class="column-value">${b.n || ''}</span><span class="column-bar" data-value="${(100 * b.n) / max}"></span><span class="column-label">${b.label}</span></li>`)}</ul>`;
-};
-
-const barList = (bars) => {
-  const max = Math.max(1, ...bars.map((b) => b.n));
-  return html`<ul class="stack">${bars.map((b) => html`<li class="bar-row"><span>${b.label}</span><strong>${b.n.toLocaleString('de-DE')}</strong><span class="bar-track"><span data-value="${(100 * b.n) / max}"></span></span></li>`)}</ul>`;
 };
 
 const perMonth = (entries) => MONTHS.map((label, i) => ({
@@ -146,9 +142,11 @@ export async function statsView({ root, query, signal }) {
               ...[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => ({ label, n: list.filter((f) => f.state === key).length })).filter((b) => b.n)]),
             { label: 'Auf der Watchlist', n: list.filter((f) => !f.started).length },
           ]), 'Titel insgesamt, über alle Jahre')}
-        </div>`);
+        </div>
+        <div data-taste></div>`);
 
-    for (const bar of el.querySelectorAll('[data-value]')) bar.style.setProperty('--value', `${bar.dataset.value}%`);
+    showBars(el);
+    mountTaste($('[data-taste]', el), period, signal);
     const scroll = $('.heat-scroll', el);
     // Am Handy passt nicht alles hin: Das Neueste zuerst zeigen.
     if (!year || Number(year) === new Date().getFullYear()) {

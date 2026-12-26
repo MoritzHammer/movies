@@ -42,16 +42,27 @@ fn allowed(headers: &HeaderMap, query: &HashMap<String, String>) -> bool {
     token || query.get("api_key").is_some_and(|k| k == "kurz")
 }
 
+fn credits() -> Value {
+    json!({ "cast": [{ "id": 1158, "name": "Al Pacino", "profile_path": "/pacino.jpg", "character": "Vincent Hanna", "order": 0 }, { "id": 380, "name": "Robert De Niro", "character": "Neil McCauley", "order": 1 }],
+        "crew": [{ "id": 638, "name": "Michael Mann", "job": "Director" }, { "id": 638, "name": "Michael Mann", "job": "Producer" }] })
+}
+
+async fn person(Path(id): Path<i64>) -> (StatusCode, Json<Value>) {
+    if id == 1158 { (StatusCode::OK, Json(json!({ "id": id, "name": "Al Pacino", "profile_path": "/pacino.jpg" }))) } else { (StatusCode::NOT_FOUND, Json(json!({}))) }
+}
+
 async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
     if !allowed(&headers, &query) {
         return (StatusCode::UNAUTHORIZED, Json(json!({ "status_code": 7, "success": false })));
     }
     match (kind.as_str(), id) {
-        ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" } })))),
-        ("movie", 950) => (StatusCode::OK, Json(json!({ "id": 950, "title": "Bald", "original_title": "Soon", "release_date": "2998-01-01", "release_dates": { "results": [
+        ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" },
+            "genres": [{ "name": "Krimi" }], "origin_country": ["US"], "credits": credits() })))),
+        ("movie", 950) => (StatusCode::OK, Json(json!({ "id": 950, "title": "Bald", "original_title": "Soon", "genres": [{ "name": "Drama" }], "origin_country": ["DE"], "credits": credits(), "release_date": "2998-01-01", "release_dates": { "results": [
             { "iso_3166_1": "DE", "release_dates": [{ "release_date": "2998-06-01T00:00:00.000Z", "type": 4 }, { "release_date": "2998-03-01T00:00:00.000Z", "type": 3 }] }] } }))),
         ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "genres": [{ "id": 18, "name": "Drama" }, { "id": 80, "name": "Krimi" }],
-            "videos": { "results": [{ "key": "abc-DE_1", "site": "YouTube", "type": "Trailer", "iso_639_1": "de", "official": true }] }, "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
+            "videos": { "results": [{ "key": "abc-DE_1", "site": "YouTube", "type": "Trailer", "iso_639_1": "de", "official": true }] }, "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "origin_country": ["US"],
+            "created_by": [{ "id": 66633, "name": "Vince Gilligan" }], "aggregate_credits": { "cast": [{ "id": 17419, "name": "Bryan Cranston", "order": 0, "roles": [{ "character": "Walter White" }] }] }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
 }
@@ -201,7 +212,7 @@ pub async fn serve(router: Router) -> String {
 }
 
 pub async fn fake_tmdb() -> String {
-    let router = Router::new().route("/{kind}/{id}", get(title)).route("/search/movie", get(search_films))
+    let router = Router::new().route("/{kind}/{id}", get(title)).route("/person/{id}", get(person)).route("/search/movie", get(search_films))
         .route("/search/tv", get(search_shows))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
