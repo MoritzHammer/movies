@@ -1,6 +1,7 @@
 // Statistik aus Tagebuch und Watchlist, im Browser gerechnet. So geht sie auch offline.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { unratedTitles } from './catchup.js';
 import { mountFavorites } from './favorites.js';
 import { decimal } from './film.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
@@ -99,6 +100,7 @@ export async function statsView({ root, query, signal }) {
   }
   const years = yearsOf(all);
   const again = rewatched(all);
+  const missing = unratedTitles(all).length;
   const period = readPeriod(query, years);
 
   const draw = () => {
@@ -122,8 +124,9 @@ export async function statsView({ root, query, signal }) {
     render(el, html`
         ${periodBar(period, years)}
         <div><a class="btn" href="${periodLink('#/rueckblick', { jahr: year })}">Jahresrückblick zum Teilen</a></div>
-        ${panel('Deine Bewertungen', rated.length ? html`<div class="rating-columns" data-rating-columns>${columns(perStar(rated))}</div>
-          <div><a class="btn" href="${periodLink('#/bewertungen', period)}">Alle nach Sternen ansehen</a></div>` : html`<p class="body-copy">Noch keine Bewertung.</p>`,
+        ${panel('Deine Bewertungen', html`${rated.length ? html`<div class="rating-columns" data-rating-columns>${columns(perStar(rated))}</div>
+          <div><a class="btn" href="${periodLink('#/bewertungen', period)}">Alle nach Sternen ansehen</a></div>` : html`<p class="body-copy">Noch keine Bewertung.</p>`}
+          ${missing ? html`<div><a class="btn" href="#/nachholen">${count(missing, 'Titel', 'Titel')} ohne Sterne nachholen</a></div>` : ''}`,
           rated.length ? `${count(rated.length, 'Titel', 'Titel')} mit Sternen, am häufigsten ${mostGiven(rated)} ★` : '')}
         <ul class="kpi-grid">${kpis.map(([color, value, label]) => html`<li class="kpi kpi--${color}"><span class="big-number">${value}</span><span class="meta-label">${label}</span></li>`)}</ul>
         ${panel(year ? `Kalender ${year}` : 'Letzte 12 Monate', html`
