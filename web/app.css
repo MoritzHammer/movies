@@ -208,3 +208,6 @@
 .memory { display: flex; align-items: center; gap: var(--space-3); height: 100%; padding: var(--space-3); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: var(--radius-md); overflow-wrap: anywhere; }
 .memory .poster { flex: none; width: 48px; }
 .memory .film-main { min-width: 0; }
+
+/* Langes Drücken öffnet das Schnellmenü, nicht das Bildmenü oder die Vorschau von Safari. */
+a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
