@@ -175,6 +175,7 @@ export async function collectionView({ root, query, signal }) {
           : html`<button type="button" class="btn" data-mine aria-pressed="${!!mine}">Nur meine Dienste</button>`}
         ${jellyfin?.connected || there ? html`<button type="button" class="btn" data-there aria-pressed="${!!there}">Auf Jellyfin</button>` : ''}
         <a class="btn" href="#/starts">Kommende Starts</a>
+        <a class="btn" href="#/gruppen">Gruppen</a>
         ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
         ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}
         ${jellyfin?.problem ? html`<div class="alert-box" role="alert">${jellyfin.problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}</div>` : ''}

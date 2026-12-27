@@ -4,8 +4,9 @@ import { $ } from '/kit/js/dom.js';
 // Erster Teil der Adresse: Name, Ebene und wohin es ohne Vorgeschichte geht. Ebene 0 sind die Hauptziele.
 const PAGES = {
   '': ['Sammlung', 0], tagebuch: ['Tagebuch', 0], suche: ['Suche', 0], entdecken: ['Entdecken', 0], mehr: ['Mehr', 0],
-  statistik: ['Statistik', 1, 'mehr'], neu: ['Neu für dich', 1, 'mehr'], starts: ['Kommende Starts', 1, 'mehr'], dienste: ['Meine Dienste', 1, 'mehr'], darstellung: ['Darstellung', 1, 'mehr'], import: ['Import und Export', 1, 'mehr'], aufraeumen: ['Aufräumen', 1, 'mehr'],
+  statistik: ['Statistik', 1, 'mehr'], gruppen: ['Gruppen', 1, 'mehr'], neu: ['Neu für dich', 1, 'mehr'], starts: ['Kommende Starts', 1, 'mehr'], dienste: ['Meine Dienste', 1, 'mehr'], darstellung: ['Darstellung', 1, 'mehr'], import: ['Import und Export', 1, 'mehr'], aufraeumen: ['Aufräumen', 1, 'mehr'],
   rueckblick: ['Jahresrückblick', 2, 'statistik'], bewertungen: ['Deine Bewertungen', 2, 'statistik'],
+  gruppe: ['Gruppe', 2, 'gruppen'],
   titel: ['Titel', 3, ''], person: ['Person', 3, ''],
 };
 
