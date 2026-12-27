@@ -21,9 +21,9 @@ const start = (error) => html`
   ${error ? html`<div class="alert-box" role="alert">${error}</div>` : ''}
   <div><input type="file" data-file hidden multiple aria-label="Dateien" accept=".zip,.csv,application/zip,text/csv"><button type="button" class="btn btn--primary" data-pick>Dateien auswählen</button></div>`;
 
-const running = ({ done, total }) => html`
+const running = ({ done = 0, total }) => html`
   <p class="body-copy" role="status">${total ? `${done} von ${total} Titeln zugeordnet …` : 'Dateien werden gelesen …'}</p>
-  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="progress" aria-hidden="true"><span data-vars="--value:${(100 * done) / Math.max(total, 1)}%"></span></div>
   <div><button type="button" class="btn" data-discard>Abbrechen</button></div>`;
 
 const preview = (p) => {
@@ -107,7 +107,6 @@ export async function importView({ root, signal, onLeave }) {
   function show(state) {
     if (state.status === 'running') {
       render(el, running(state));
-      $('.progress span', el).style.setProperty('--value', `${(100 * state.done) / Math.max(state.total, 1)}%`);
       timer = setTimeout(() => refresh().catch((err) => { if (!signal.aborted) show({ status: 'failed', message: err.message }); }), POLL);
     } else render(el, state.status === 'ready' ? preview(state) : start(state.message));
     const input = $('[data-file]', el);

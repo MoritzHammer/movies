@@ -8,6 +8,8 @@ test.beforeEach(async ({ page, request }) => { await fakePosters(page); await cl
 test.afterEach(({ request }) => request.delete('/api/jellyfin'));
 
 test('Mit eigenem Konto verbinden, Watchlist filtern und trennen', async ({ page, request }) => {
+  // Unter der Maus wechselt ein Knopf sonst gerade die Farbe, während der Kontrast gemessen wird.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mark(request, 'film', 949);
   await mark(request, 'film', 78);
   await page.goto('/#/?status=watchlist');

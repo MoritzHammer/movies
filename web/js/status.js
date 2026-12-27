@@ -89,10 +89,10 @@ export function mountStatus(el, { film, refresh, rest = false }) {
 
   function draw() {
     const status = statusOf(current);
-    const button = (key, label) => html`<button type="button" data-status="${key}" aria-pressed="${String(status === key)}" title="${label}">${ICONS[key]}<span>${label}</span></button>`;
+    const button = (key, label) => html`<button type="button" data-status="${key}" aria-pressed="${status === key}" title="${label}">${ICONS[key]}<span>${label}</span></button>`;
     render(el, html`<div data-stars></div>
       <div class="states" role="group" aria-label="Status">${button('watchlist', 'Watchlist')}${current.kind === 'serie' ? button('laeuft', 'Schaue ich') : ''}${button('gesehen', 'Gesehen')}</div>
-      ${rest && current.kind === 'serie' && status ? html`<div class="row" role="group" aria-label="Schaust du nicht weiter?">${[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => html`<button type="button" class="btn" data-status="${key}" aria-pressed="${String(status === key)}">${label}</button>`)}</div>` : ''}`);
+      ${rest && current.kind === 'serie' && status ? html`<div class="row" role="group" aria-label="Schaust du nicht weiter?">${[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => html`<button type="button" class="btn" data-status="${key}" aria-pressed="${status === key}">${label}</button>`)}</div>` : ''}`);
     mountStars($('[data-stars]', el), { value: latest(current.viewings)?.rating ?? null, onChange: (value) => change(() => rate(current, value, update)) });
     for (const btn of el.querySelectorAll('[data-status]')) btn.addEventListener('click', () => choose[btn.dataset.status]());
   }

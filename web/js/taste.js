@@ -9,11 +9,8 @@ const regions = new Intl.DisplayNames('de', { type: 'region' });
 /** Zeilen mit Balken. Mit href führt der Name zu einer Seite. */
 export const barList = (bars) => {
   const max = Math.max(1, ...bars.map((b) => b.n));
-  return html`<ul class="stack">${bars.map((b) => html`<li class="bar-row">${b.href ? html`<a class="bar-link" href="${b.href}">${b.label}</a>` : html`<span>${b.label}</span>`}<strong>${b.n.toLocaleString('de-DE')}</strong><span class="bar-track"><span data-value="${(100 * b.n) / max}"></span></span></li>`)}</ul>`;
+  return html`<ul class="stack">${bars.map((b) => html`<li class="bar-row">${b.href ? html`<a class="bar-link" href="${b.href}">${b.label}</a>` : html`<span>${b.label}</span>`}<strong>${b.n.toLocaleString('de-DE')}</strong><span class="bar-track"><span data-vars="--value:${(100 * b.n) / max}%"></span></span></li>`)}</ul>`;
 };
-
-/** Die Länge setzt erst das Skript, weil die CSP style-Attribute verbietet. */
-export const showBars = (el) => { for (const bar of el.querySelectorAll('[data-value]')) bar.style.setProperty('--value', `${bar.dataset.value}%`); };
 
 /** Lädt nach. Ohne Antwort fehlt nur dieser Teil. */
 export async function mountTaste(el, period, signal) {
@@ -36,5 +33,4 @@ export async function mountTaste(el, period, signal) {
       ${panel('Genres', top.genres.map((g) => ({ label: g.name, n: g.n })))}
       ${panel('Länder', top.countries.map((c) => ({ label: regions.of(c.name), n: c.n })))}
     </div></div>`);
-  showBars(el);
 }
