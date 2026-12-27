@@ -21,6 +21,7 @@ pub fn routes(app: Movies) -> Router {
         .route("/titles/{kind}/{tmdb_id}/posters", get(list))
         .route("/titles/{kind}/{tmdb_id}/poster", put(choose))
         .route("/diary/{id}/poster", get(image))
+        .route("/favorites/{kind}/{tmdb_id}/poster", get(favorite_image))
         .with_state(app)
 }
 
@@ -73,6 +74,26 @@ async fn image(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>
     .fetch_optional(&app.kit.db)
     .await?
     .flatten();
+    send(&app, path).await
+}
+
+/// Dasselbe für einen eigenen Lieblingstitel. Der muss nicht im Tagebuch stehen.
+async fn favorite_image(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<impl IntoResponse> {
+    let path: Option<String> = sqlx::query_scalar(
+        "SELECT COALESCE(p.path, t.poster) FROM favorites f JOIN titles t ON t.id = f.title_id
+         LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = f.user_id
+         WHERE f.user_id = ? AND t.kind = ? AND t.tmdb_id = ?",
+    )
+    .bind(user.id)
+    .bind(kind)
+    .bind(tmdb_id)
+    .fetch_optional(&app.kit.db)
+    .await?
+    .flatten();
+    send(&app, path).await
+}
+
+async fn send(app: &Movies, path: Option<String>) -> AppResult<impl IntoResponse> {
     let (kind, bytes) = app.tmdb.image(&path.ok_or(AppError::NotFound)?).await?;
     Ok(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=3600".into())], bytes))
 }
@@ -108,6 +129,19 @@ mod tests {
 
         assert_eq!(call(&app, "alice", "PUT", "/api/titles/film/949/poster", choose(None)).await.0, 204);
         assert_eq!(call(&app, "alice", "GET", "/api/diary", None).await.1[0]["poster"], "/heat.jpg");
+    }
+
+    /// Zum Teilen: nur die eigenen Lieblingstitel, mit dem selbst gewählten Plakat.
+    #[tokio::test]
+    async fn plakat_eines_lieblingstitels_nur_fuer_den_eigenen_nutzer() {
+        let (_, app) = app("plakat-lieblinge").await;
+        let image = "/api/favorites/film/949/poster";
+        assert_eq!(call(&app, "alice", "PUT", "/api/favorites/film", Some(json!({ "tmdb_ids": [949] }))).await.0, 204);
+        assert_eq!(call(&app, "alice", "GET", image, None).await, (200, json!("/t/p/w780/heat.jpg")));
+        assert_eq!(call(&app, "bob", "GET", image, None).await.0, 404);
+        assert_eq!(call(&app, "alice", "GET", "/api/favorites/serie/949/poster", None).await.0, 404);
+        call(&app, "alice", "PUT", "/api/titles/film/949/poster", Some(json!({ "path": "/heat-2.jpg" }))).await;
+        assert_eq!(call(&app, "alice", "GET", image, None).await, (200, json!("/t/p/w780/heat-2.jpg")));
     }
 
     #[tokio::test]

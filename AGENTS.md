@@ -18,7 +18,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/titles.rs`: Daten zu Filmen und Serien, gemeinsam für alle Nutzer. Eindeutig sind erst Art (`film`, `serie`) und TMDB-Nummer zusammen.
 - Alles Persönliche steht in `viewings` (eine Zeile je Sichtung, `season` leer heißt Film oder ganze Serie), `watchlist` (mit `started_at` heißt „Schaue ich gerade“, `state` macht daraus „Pausiert“ oder „Abgebrochen“), `poster_choices`, `favorites` und `dismissals`. Wer ein Plakat ausgibt, nimmt `COALESCE(p.path, t.poster)`.
 - `src/import/`: Datei lesen (`parse`), Titel zuordnen (`lookup`), Änderungen planen (`plan`). Vorschau und Übernahme nutzen denselben Plan. Jede Letterboxd-CSV geht auch einzeln, und in jeder Reihenfolge muss dasselbe herauskommen. Letterboxd führt auch Miniserien; steht ihr ein gleichnamiger Film aus dem Jahr gegenüber, wird gefragt. `viewings.source` ist leer bei allem, was von Hand kommt oder geändert wurde, das rührt kein Import an.
-- `src/favorites.rs`, `web/js/favorites.js`: je vier Lieblingsfilme und Lieblingsserien. Gespeichert wird immer die ganze Reihe einer Art.
+- `src/favorites.rs`, `web/js/favorites.js`: je vier Lieblingsfilme und Lieblingsserien. Gespeichert wird immer die ganze Reihe einer Art. `web/js/favorites-share.js` macht daraus ein Bild zum Teilen.
 - `web/js/stats.js`: Statistik, rechnet im Browser aus Tagebuch und Watchlist und geht deshalb offline.
 - `web/js/review.js`: Jahresrückblick als Bild. Gemeinsames mit „Teilen“ (Plakat, Sterne, Teilen-Menü) steht in `web/js/canvas.js`.
 - `web/js/rated.js`: eigene Bewertungen nach Sternen und die Auswahl von Art und Jahr. Verteilung, Schnitt und Seite zählen gleich: jeder Titel und jede Staffel einmal, mit den neuesten Sternen.
