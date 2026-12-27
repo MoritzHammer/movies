@@ -19,6 +19,7 @@ import { servicesView } from './streaming.js';
 import { statsView } from './stats.js';
 import { tidyView } from './tidy.js';
 import { titleView } from './title.js';
+import { tonightView } from './tonight.js';
 import { upcomingView } from './upcoming.js';
 
 initShell();
@@ -34,6 +35,7 @@ const router = startRouter({
     { path: '/watchlist', tab: 'sammlung', view: () => location.replace('#/?status=watchlist') },
     { path: '/suche', tab: 'suche', view: searchView },
     { path: '/entdecken', tab: 'entdecken', view: discoverView },
+    { path: '/heute', tab: 'entdecken', view: tonightView },
     { path: '/titel/:kind/:id', view: titleView },
     { path: '/person/:id', view: personView },
     { path: '/neu', tab: 'sammlung', view: newsView },
