@@ -26,6 +26,10 @@ function measure(maxControls) {
   if (filled.length > 1) out.push(`${filled.length} gefüllte Hauptknöpfe im ersten Blick`);
   if (firstView.length > maxControls) out.push(`${firstView.length} Bedienelemente im ersten Blick, höchstens ${maxControls}`);
 
+  const nav = [...document.querySelectorAll('.bottom-nav a')].filter(shown);
+  if (nav.length > 5) out.push(`${nav.length} Ziele in der unteren Leiste, höchstens 5`);
+  if (nav.length && nav.at(-1).dataset.tab !== 'mehr') out.push('Letztes Ziel der unteren Leiste ist nicht „Mehr“');
+
   // Kontrast: nur Text auf einfarbigem Grund, Bilder werden übersprungen.
   const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   const over = (color, base) => {
@@ -38,7 +42,7 @@ function measure(maxControls) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const el = walker.currentNode.parentElement;
-    if (!walker.currentNode.data.trim() || !shown(el) || el.closest(':disabled, .poster, .skip-link, script, style')) continue;
+    if (!walker.currentNode.data.trim() || !shown(el) || el.closest(':disabled, .poster, .skip-link, .visually-hidden, script, style')) continue;
     const chain = [];
     for (let p = el; p && p !== document.body; p = p.parentElement) chain.unshift(getComputedStyle(p).backgroundColor);
     const bg = chain.reduce((base, c) => over(c, base), paper);

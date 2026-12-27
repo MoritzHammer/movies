@@ -1,8 +1,9 @@
 // Kern des Service Workers. Die App ruft in /sw.js kitServiceWorker({ version, shell, apiCache }) auf.
 // version und shell setzt der Server aus dem Inhalt aller Web-Dateien ein, nichts wird von Hand gezählt.
+// push: true, wenn die App das Feature `notify` nutzt.
 // API-Antworten werden nur gespeichert, wenn ihr Pfad ausdrücklich in apiCache steht.
 /* exported kitServiceWorker */
-function kitServiceWorker({ version, shell, apiCache = [] }) {
+function kitServiceWorker({ version, shell, apiCache = [], push = false, icon = '/icons/icon-192.png' }) {
   const SHELL = `kit-shell-${version}`;
   const DATA = 'kit-data';
   const OWNER = '/__kit_owner';
@@ -67,5 +68,42 @@ function kitServiceWorker({ version, shell, apiCache = [] }) {
     if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith('/api/')) event.respondWith(handleApi(event.request, url));
     else if (event.request.method === 'GET') event.respondWith(handleShell(event.request, url));
+  });
+
+  if (!push) return;
+  self.addEventListener('push', (event) => {
+    // Ohne sichtbare Meldung entzieht der Browser die Erlaubnis, darum auch bei unlesbarem Inhalt eine zeigen.
+    let msg = {};
+    try { msg = event.data.json(); } catch { /* bleibt leer */ }
+    const buttons = msg.buttons || [];
+    event.waitUntil(self.registration.showNotification(msg.title || 'Neue Nachricht', {
+      body: msg.body || '', icon, tag: msg.tag || undefined, lang: 'de',
+      data: { url: msg.url || '/', paths: buttons.map((b) => b.path) },
+      actions: buttons.map((b, i) => ({ action: String(i), title: b.label })),
+    }));
+  });
+
+  /** Der Knopf ist ein Link zum einmaligen Gebrauch. Er wirkt auch, wenn die Sitzung abgelaufen ist. */
+  async function press(path) {
+    let ok = false;
+    try { ok = (await fetch(path, { method: 'POST', redirect: 'manual' })).ok; } catch { /* offline */ }
+    if (!ok) await self.registration.showNotification('Das hat nicht geklappt', { body: 'Bitte öffne die App und erledige es dort.', icon, lang: 'de', data: { url: '/', paths: [] } });
+    for (const client of await self.clients.matchAll()) client.postMessage('kit:changed');
+  }
+
+  async function openApp(target) {
+    const url = new URL(target, self.location.origin);
+    if (url.origin !== self.location.origin) return;
+    const [client] = await self.clients.matchAll({ type: 'window' });
+    if (!client) { await self.clients.openWindow(url); return; }
+    await client.focus();
+    if (client.url !== url.href) await client.navigate(url);
+  }
+
+  self.addEventListener('notificationclick', (event) => {
+    const { url, paths } = event.notification.data;
+    event.notification.close();
+    const path = event.action && paths[Number(event.action)];
+    event.waitUntil(path ? press(path) : openApp(url));
   });
 }

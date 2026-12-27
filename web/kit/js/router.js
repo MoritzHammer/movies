@@ -45,6 +45,9 @@ export function startRouter({ routes, appName, home = '/' }) {
       if (route && link.dataset.tab === route.tab) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
+    // Am Handy gehört alles, was nicht in der unteren Leiste steht, zu „Mehr“.
+    const nav = $('.bottom-nav');
+    if (route?.tab && nav && !$('[aria-current="page"]', nav)) $('[data-tab="mehr"]', nav)?.setAttribute('aria-current', 'page');
     document.title = route?.title ? `${route.title} · ${appName}` : appName;
     if (!first) { scrollTo(0, 0); $('#main')?.focus({ preventScroll: true }); }
     first = false;

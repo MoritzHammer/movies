@@ -55,6 +55,30 @@ test('Rückgängig geht auch auf einer anderen Seite', async ({ page }) => {
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
+test('Doppeltipp auf die Lupe öffnet die Suche und wählt das Feld aus', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await fakePosters(page);
+  const lens = page.locator('.bottom-nav a[data-tab="suche"]');
+  const input = page.getByRole('searchbox');
+  await page.goto('/#/tagebuch');
+  await expect(page.getByRole('heading', { name: 'Tagebuch', level: 1 })).toBeVisible();
+  await lens.tap();
+  await lens.tap();
+  await expect(input).toBeFocused();
+  await page.keyboard.type('heat');
+  await expect(row(page).first()).toContainText('Heat');
+
+  // Ist die Suche schon offen, bleibt die Eingabe stehen und wird beim Tippen ersetzt.
+  await input.blur();
+  await lens.tap();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('heat');
+  await page.keyboard.type('donau');
+  await expect(input).toHaveValue('donau');
+  await context.close();
+});
+
 test('Zweite Sichtung wird ein eigener Eintrag, Datum ist heute', async ({ page }) => {
   await page.goto('/#/suche?q=heat');
   await expect(row(page).first()).toContainText('Gesehen');
