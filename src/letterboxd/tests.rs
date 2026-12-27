@@ -204,6 +204,25 @@ async fn ausfall_von_tmdb_wird_nachgeholt() {
 }
 
 #[tokio::test]
+async fn aufgeraeumtes_bleibt_vorgemerkt_bis_zur_naechsten_sichtung() {
+    let (feed, movies, app) = app("feed-aufraeumen").await;
+    feed.set(&[(1, "2026-01-02", "")]);
+    connect(&app, "alice").await;
+    assert_eq!(call(&app, "alice", "POST", "/api/titles/film/949/mine/tidy", Some(json!({ "watchlist": true }))).await.0, 200);
+    // Eine alte Sichtung, die der Feed erst jetzt zeigt, kommt nicht dazu.
+    feed.set(&[(1, "2026-01-02", ""), (2, "2025-01-02", "")]);
+    sync_all(&movies).await.unwrap();
+    assert!(diary(&app, "alice").await.is_empty());
+    assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1[0]["title"], "Heat");
+    // Heute wirklich gesehen: Das zählt.
+    let today: String = sqlx::query_scalar("SELECT date('now', 'localtime')").fetch_one(&movies.kit.db).await.unwrap();
+    feed.set(&[(1, "2026-01-02", ""), (3, &today, "4.0")]);
+    sync_all(&movies).await.unwrap();
+    assert_eq!(diary(&app, "alice").await, [day(&today, 8)]);
+    assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1, json!([]));
+}
+
+#[tokio::test]
 async fn entferntes_und_berichtigtes_kommt_nicht_zurueck() {
     let (feed, movies, app) = app("feed-korrektur").await;
     feed.set(&[(1, "2026-01-02", "4.0")]);
