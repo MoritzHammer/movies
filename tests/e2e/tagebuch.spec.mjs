@@ -60,7 +60,9 @@ test('Anderes Plakat wählen und zurücknehmen', async ({ page }) => {
   await page.goto('/#/tagebuch');
   await expect(row(page).first().locator('img')).toHaveAttribute('src', /\/949-3\.jpg$/);
   await page.goto('/#/titel/film/949');
+  const restored = page.waitForResponse((r) => r.url().endsWith('/poster') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await restored; // Erst gespeichert, dann weiter.
   await page.goto('/#/tagebuch');
   await expect(row(page).first().locator('img')).toHaveAttribute('src', /\/949\.jpg$/);
 });
