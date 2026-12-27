@@ -65,7 +65,7 @@ struct NewItem {
 async fn list(extract::State(app): extract::State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Item>>> {
     let rows = sqlx::query_as(
         "SELECT w.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
-            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, w.started_at IS NOT NULL AS started, w.state,
+            t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, t.genres, w.started_at IS NOT NULL AS started, w.state,
             (SELECT MAX(v.season) + 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = w.user_id AND v.deleted_at IS NULL
                 HAVING MAX(v.season) < t.seasons) AS next_season,
             date(COALESCE(w.started_at, w.created_at)) AS added_on
@@ -213,6 +213,7 @@ mod tests {
         assert_eq!(entry["watchlist_id"], Value::Null);
         assert_eq!(titles(&app, "alice").await, ["Heat"]);
         assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1[0]["runtime"], 170);
+        assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1[0]["genres"], "Krimi");
     }
 
     #[tokio::test]

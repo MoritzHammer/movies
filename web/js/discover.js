@@ -4,8 +4,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
 import { tag } from './collection.js';
 import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
-import { loadJellyfin } from './jellyfin.js';
-import { justWatch, loadStreaming } from './streaming.js';
+import { justWatch, loadShelf } from './streaming.js';
 
 const FIRST = 12; // So viele Plakate stehen ohne „Alle“ da.
 const CLOSED_KEY = 'movies.entdecken.zu';
@@ -83,24 +82,19 @@ function mountDraw(root, key, path, signal) {
 /** Nur Vorgemerktes, das noch nicht angefangen ist und bei den eigenen Diensten, IPTV oder Jellyfin läuft. */
 async function mountShelf(el, signal) {
   render(el, html`<p class="meta-label" role="status">Ich sehe nach, was wo läuft …</p>`);
-  let list, streaming, jellyfin;
+  let shelf;
   try {
-    [list, streaming, jellyfin] = await Promise.all([
-      api.get('/api/watchlist', { signal }), loadStreaming(signal),
-      loadJellyfin(signal).catch(() => ({ connected: false, titles: new Set() })),
-    ]);
+    shelf = await loadShelf(signal);
   } catch (err) {
     if (!signal.aborted) render(el, html`<div class="alert-box" role="alert">${err.message}</div>`);
     return;
   }
   if (signal.aborted) return;
-  const places = (f) => [...(jellyfin.titles.has(`${f.kind}/${f.tmdb_id}`) ? [{ name: 'Jellyfin', logo: null }] : []), ...(streaming.titles.get(`${f.kind}/${f.tmdb_id}`) ?? [])];
-  const films = list.filter((f) => !f.started && !f.state && places(f).length);
-  const problems = [streaming.problem, jellyfin.problem].filter(Boolean);
-  const problem = problems.length ? html`<div class="alert-box" role="alert">${problems.join(' ')} Einige Angaben fehlen oder sind älter.</div>` : '';
+  const { list, films, places, chosen } = shelf;
+  const problem = shelf.problem ? html`<div class="alert-box" role="alert">${shelf.problem}</div>` : '';
   if (films.length) {
     mountWall(el, 'regal', films, (f) => tag({ ...f, watchlist_id: f.id, viewings: [] }, places(f)), html`${problem}<p class="hint">Angaben von ${justWatch}.</p>`);
-  } else if (!streaming.chosen && !jellyfin.connected) {
+  } else if (!chosen) {
     render(el, html`<p class="body-copy">Wähle deine Streamingdienste, dann steht hier, was von deiner Watchlist gerade läuft.</p><div><a class="btn" href="#/dienste">Meine Dienste wählen</a></div>`);
   } else {
     render(el, html`${problem}<p class="body-copy">${list.length ? 'Von deiner Watchlist läuft gerade nichts bei deinen Diensten.' : 'Deine Watchlist ist noch leer.'}</p>`);
@@ -141,6 +135,8 @@ export async function discoverView({ root, signal }) {
   render(root, html`
     <div class="page-head"><h1 class="section-title" tabindex="-1">Entdecken</h1></div>
     <div class="stack">
+      <a class="panel tonight-link" href="#/heute"><span class="film-main"><strong class="shelf-title">Was schauen wir heute?</strong><span class="meta-label">Drei Vorschläge von deiner Watchlist, nach Zeit und Lust</span></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
       ${section('ueberraschung', 'Überraschungsfilm', 'Ein guter Film, der dir noch fehlt', html`
         <div class="discover-bar"><select class="select" data-source aria-label="Woher">${SOURCES.map(([key, label]) => html`<option value="${key}" ${key === kept.source ? 'selected' : ''}>${label}</option>`)}</select>
           <button type="button" class="btn btn--primary" data-draw="ueberraschung">Film ziehen</button></div><div data-drawn="ueberraschung" aria-live="polite"></div>`, closed)}

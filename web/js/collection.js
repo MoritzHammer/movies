@@ -74,9 +74,10 @@ function openTip(films, placesOf) {
     const on = placesOf(last);
     render(el, html`
       <div class="film-head" role="status">${poster(last, 'w342')}<div class="grow"><p class="serif-heading">${last.title}</p><p class="meta-label">${filmInfo(last)}</p>${on ? html`<p class="body-copy">Läuft bei ${on.map((s) => s.name).join(', ')}</p>` : ''}</div></div>
-      <div class="form-actions"><button type="button" class="btn" data-again>Noch einmal</button><a class="btn btn--primary" href="${filmLink(last)}">Ansehen</a></div>`);
+      <div class="form-actions"><button type="button" class="btn" data-again>Noch einmal</button><a class="btn btn--primary" href="${filmLink(last)}">Ansehen</a></div>
+      <a class="btn" href="#/heute">Nach Zeit und Lust auswählen</a>`);
     $('[data-again]', el).addEventListener('click', () => { draw(); $('[data-again]', el).focus(); });
-    $('a', el).addEventListener('click', () => modal.close());
+    for (const link of el.querySelectorAll('a')) link.addEventListener('click', () => modal.close());
   };
   draw();
 }
