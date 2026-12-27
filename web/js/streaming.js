@@ -2,7 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
-import { mountJellyfin } from './jellyfin.js';
+import { loadJellyfin, mountJellyfin } from './jellyfin.js';
 
 const FIRST = 12; // So viele stehen ohne Suche da.
 
@@ -16,6 +16,22 @@ const iptvHint = ({ fetched_at: at, films, shows, problem }) => html`<p class="h
 export async function loadStreaming(signal) {
   const { chosen, titles, problem } = await api.get('/api/streaming', { signal });
   return { chosen, problem, titles: new Map(titles.map((t) => [`${t.kind}/${t.tmdb_id}`, t.services])) };
+}
+
+/** Die Watchlist und was davon noch nicht angefangen ist und bei den eigenen Diensten, IPTV oder Jellyfin läuft. places nennt, wo. */
+export async function loadShelf(signal) {
+  const [list, streaming, jellyfin] = await Promise.all([
+    api.get('/api/watchlist', { signal }), loadStreaming(signal),
+    loadJellyfin(signal).catch(() => ({ connected: false, titles: new Set() })),
+  ]);
+  const places = ({ kind, tmdb_id: id }) => [...(jellyfin.titles.has(`${kind}/${id}`) ? [{ name: 'Jellyfin', logo: null }] : []), ...(streaming.titles.get(`${kind}/${id}`) ?? [])];
+  const problems = [streaming.problem, jellyfin.problem].filter(Boolean);
+  return {
+    list, places,
+    films: list.filter((f) => !f.started && !f.state && places(f).length),
+    chosen: streaming.chosen || jellyfin.connected,
+    problem: problems.length ? `${problems.join(' ')} Einige Angaben fehlen oder sind älter.` : null,
+  };
 }
 
 export const logo = (service) => (service.logo ? html`<img src="https://image.tmdb.org/t/p/w92${service.logo}" alt="" loading="lazy" decoding="async">` : '');

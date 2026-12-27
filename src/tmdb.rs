@@ -94,7 +94,7 @@ pub struct Title {
     pub countries: Option<String>,
 }
 
-/// Nur für die Seite eines Titels, deshalb fehlen diese Angaben in Listen.
+/// Für die Seite eines Titels. In Listen fehlen diese Angaben, nur die Watchlist nennt die Genres.
 #[derive(Debug, Clone, Default, Serialize, sqlx::FromRow)]
 #[sqlx(default)]
 pub struct About {

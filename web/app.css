@@ -249,6 +249,21 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .discover-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .wall .rank { position: absolute; top: 0; left: 0; min-width: 28px; padding: var(--space-1) var(--space-2); background: var(--ink); border-radius: var(--radius-md) 0 var(--radius-md) 0; color: var(--paper); font-size: var(--text-sm); font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
 
+/* „Was schauen wir heute?“: am Handy untereinander, am Rechner drei nebeneinander mit großem Plakat. */
+.tonight-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; }
+.tonight-link svg { flex: none; width: 16px; height: 16px; }
+/* Bricht in mehrere Reihen um, dann trennt auch dazwischen eine Linie. */
+.tonight-moods button, .tonight-moods button + button { margin: -1px 0 0 -1px; border: 0; border-top: 1px solid var(--line-strong); border-left: 1px solid var(--line-strong); }
+.tonight { display: grid; gap: var(--space-4); }
+.tonight-film { display: flex; align-items: center; gap: var(--space-4); overflow-wrap: anywhere; }
+.tonight-film .poster { flex: none; display: block; width: 96px; border-radius: var(--radius-md); }
+.tonight-film .film-main { flex: 1; min-width: 0; }
+@media (min-width: 641px) {
+  .tonight { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px; }
+  .tonight-film { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+  .tonight-film .poster { width: 100%; }
+}
+
 /* Bunt: eigene Flächen gehen mit den Tönen des Kits mit. */
 .is-bunt .kpi, .is-bunt .news-hint, .is-bunt .memory { background: var(--bunt-surface-blue); }
 .is-bunt .kpi--red { background: var(--bunt-surface-red); }
