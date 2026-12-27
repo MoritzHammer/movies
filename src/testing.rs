@@ -70,8 +70,14 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
         ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "genres": [{ "id": 18, "name": "Drama" }, { "id": 80, "name": "Krimi" }],
             "videos": { "results": [{ "key": "abc-DE_1", "site": "YouTube", "type": "Trailer", "iso_639_1": "de", "official": true }] }, "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "origin_country": ["US"],
             "created_by": [{ "id": 66633, "name": "Vince Gilligan" }], "aggregate_credits": { "cast": [{ "id": 17419, "name": "Bryan Cranston", "order": 0, "roles": [{ "character": "Walter White" }] }] }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
+        ("movie", 238) => (StatusCode::OK, Json(json!({ "id": 238, "title": "Der Pate (neu)", "release_date": "1972-03-14", "poster_path": "/pate.jpg" }))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
+}
+
+/// Zum Entdecken gibt es nur zwei Filme, auf jeder Seite dieselben.
+async fn two_films() -> Json<Value> {
+    Json(json!({ "page": 1, "total_pages": 3, "results": [heat(), { "id": 950, "title": "Bald", "release_date": "2998-01-01" }] }))
 }
 
 /// Deutsche Titel, wie die Suche sie holt. Bei „Obsession“ ist eine Zeile unbrauchbar.
@@ -220,7 +226,7 @@ pub async fn serve(router: Router) -> String {
 
 pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/person/{id}", get(person)).route("/person/{id}/movie_credits", get(movie_credits)).route("/search/movie", get(search_films))
-        .route("/search/tv", get(search_shows))
+        .route("/search/tv", get(search_shows)).route("/movie/top_rated", get(two_films)).route("/discover/movie", get(two_films))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
         .route("/watch/providers/{kind}", get(services))

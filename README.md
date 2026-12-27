@@ -32,4 +32,6 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
 
+„Entdecken“ zieht Überraschungsfilme, auch nach Genre, zeigt Verfügbares von der Watchlist und acht Bestenlisten: Sight and Sound (Kritik und Regie), American Film Institute, BBC Culture (seit 2000 und Weltkino), Oscar, Goldene Palme und die bestbewerteten Filme bei TMDB.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

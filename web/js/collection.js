@@ -50,7 +50,7 @@ function merge(diary, watchlist) {
 }
 
 /** Gelb für Sterne, Blau für Laufendes, sonst ein Zeichen. */
-function tag(film, services) {
+export function tag(film, services) {
   const status = statusOf(film);
   if (status === 'watchlist' && services) return html`<span class="badge badge--service">${logo(services[0])}<span class="${services[0].logo ? 'visually-hidden' : ''}">Läuft bei ${services[0].name}</span></span>`;
   if (status === 'laeuft') return html`<span class="badge badge--active">${nextSeason(film) ? `Staffel ${nextSeason(film)}` : 'Läuft'}</span>`;
