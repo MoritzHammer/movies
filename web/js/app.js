@@ -7,6 +7,7 @@ import { initBack } from './back.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
 import { discoverView } from './discover.js';
+import { groupsView, groupView } from './groups.js';
 import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
@@ -38,6 +39,8 @@ const router = startRouter({
     { path: '/heute', tab: 'entdecken', view: tonightView },
     { path: '/titel/:kind/:id', view: titleView },
     { path: '/person/:id', view: personView },
+    { path: '/gruppen', tab: 'mehr', view: groupsView },
+    { path: '/gruppe/:id', tab: 'mehr', view: groupView },
     { path: '/neu', tab: 'sammlung', view: newsView },
     { path: '/starts', tab: 'sammlung', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },

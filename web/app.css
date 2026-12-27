@@ -249,6 +249,13 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .discover-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .wall .rank { position: absolute; top: 0; left: 0; min-width: 28px; padding: var(--space-1) var(--space-2); background: var(--ink); border-radius: var(--radius-md) 0 var(--radius-md) 0; color: var(--paper); font-size: var(--text-sm); font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
 
+/* Gruppen */
+.group-pick { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 600; overflow-wrap: anywhere; }
+.group-pick input { flex: none; width: 20px; height: 20px; }
+.group-rename { display: flex; gap: var(--space-2); }
+.group-rename .input { flex: 1 1 0; min-width: 0; }
+.group-add svg { width: 20px; height: 20px; }
+
 /* „Was schauen wir heute?“: am Handy untereinander, am Rechner drei nebeneinander mit großem Plakat. */
 .tonight-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; }
 .tonight-link svg { flex: none; width: 16px; height: 16px; }

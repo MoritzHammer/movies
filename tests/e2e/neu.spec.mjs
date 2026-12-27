@@ -74,7 +74,7 @@ test.describe(() => {
   test.use(NO_WORKER);
   test('Klemmt Jellyfin, bleibt die Sammlung lesbar und die Seite nennt den Grund', async ({ page, request }) => {
     await log(request, { tmdb_id: 949 });
-    await page.route('**/api/news', (r) => r.fulfill({ json: { seasons: [], seen: [], more: false, jellyfin: true, problem: 'Jellyfin ist gerade nicht erreichbar.' } }));
+    await page.route('**/api/news', (r) => r.fulfill({ json: { invitations: [], seasons: [], seen: [], more: false, jellyfin: true, problem: 'Jellyfin ist gerade nicht erreichbar.' } }));
     await page.goto('/');
     await expect(card(page)).toHaveCount(1);
     await expect(page.locator('.news-hint')).toHaveCount(0);

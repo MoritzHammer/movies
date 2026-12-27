@@ -1,5 +1,5 @@
-//! „Neu für dich“: neue Staffeln gesehener Serien und in Jellyfin fertig Geschautes.
-//! Beides wird bei jedem Aufruf berechnet. Gespeichert ist nur, was jemand ausgeblendet hat.
+//! „Neu für dich“: Einladungen in Gruppen, neue Staffeln gesehener Serien und in Jellyfin fertig Geschautes.
+//! Alles wird bei jedem Aufruf berechnet. Gespeichert ist nur, was jemand ausgeblendet hat.
 
 use axum::{
     extract::State,
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use crate::{
-    jellyfin, titles,
+    groups, jellyfin, titles,
     tmdb::{Kind, Title},
     Movies,
 };
@@ -60,6 +60,8 @@ struct Seen {
 
 #[derive(Serialize)]
 struct News {
+    /// Einladungen in Gruppen, auf die der Nutzer noch nicht geantwortet hat.
+    invitations: Vec<groups::Group>,
     seasons: Vec<NewSeason>,
     seen: Vec<Seen>,
     /// Es gibt mehr Vorschläge als gezeigt.
@@ -76,7 +78,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ne
         Err(problem) => (vec![], Some(problem)),
     };
     let (seen, more) = finished(&app, &user, open).await?;
-    Ok(Json(News { seasons, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
+    Ok(Json(News { invitations: groups::invitations(&app, &user).await?, seasons, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
 }
 
 /// Erschienen, nachdem der Nutzer mit der Serie angefangen hat, und noch nicht gesehen. Ältere Staffeln
@@ -314,7 +316,7 @@ mod tests {
         log(&app, "alice", show(Some(1), "2020-01-01")).await;
         let own = news(&app, "alice").await;
         assert_eq!((own["seasons"].as_array().unwrap().len(), own["seen"].as_array().unwrap().len()), (1, 2));
-        assert_eq!(news(&app, "bob").await, json!({ "seasons": [], "seen": [], "more": false, "jellyfin": true, "problem": null }));
+        assert_eq!(news(&app, "bob").await, json!({ "invitations": [], "seasons": [], "seen": [], "more": false, "jellyfin": true, "problem": null }));
 
         let (status, gone) = call(&app, "alice", "POST", "/api/news/dismiss-seen", None).await;
         assert_eq!(status, 201);
