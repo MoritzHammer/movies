@@ -12,6 +12,7 @@
 .btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .btn--accent { background: var(--yellow); color: var(--on-yellow); }
 .btn--danger { color: var(--red); border-color: var(--red); }
+.modal-dialog .btn--danger:not(:hover) { background: var(--paper); } /* auf Glas reicht Rot sonst nicht für 4,5:1 */
 .btn:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
 @media (hover: hover) {
   .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled) { background: var(--ink); color: var(--paper); border-color: var(--ink); }

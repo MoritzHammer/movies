@@ -57,6 +57,7 @@ test('Eigene Serie mit Staffeln', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'puppentheater', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Staffel/ })).toHaveCount(2);
   await page.getByRole('button', { name: 'Watchlist' }).click();
+  await expect(page.getByRole('button', { name: 'Watchlist' })).toHaveAttribute('aria-pressed', 'true'); // Erst gespeichert, dann weiter.
   await page.goto('/#/?status=watchlist');
   await expect(card(page, 'puppentheater')).toBeVisible();
 });
