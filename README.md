@@ -30,4 +30,6 @@ Mit `XTREAM_URL`, `XTREAM_USERNAME` und `XTREAM_PASSWORD` in der `.env` gleicht 
 
 Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ein. Solche Titel sieht nur, wer sie angelegt hat. „Falscher Titel?“ auf der Titelseite hängt alle Einträge an den richtigen Titel um, „Aus meiner Sammlung entfernen“ nimmt sie weg. Import und Letterboxd holen beides nicht zurück.
 
+„Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
+
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

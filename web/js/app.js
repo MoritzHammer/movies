@@ -4,7 +4,6 @@ import { startRouter } from '/kit/js/router.js';
 import { initShell } from '/kit/js/shell.js';
 import { appearanceView } from './appearance.js';
 import { initBack } from './back.js';
-import { catchUpView } from './catchup.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
 import { importView } from './import.js';
@@ -17,6 +16,7 @@ import { reviewView } from './review.js';
 import { openAddFilm, searchView } from './search.js';
 import { servicesView } from './streaming.js';
 import { statsView } from './stats.js';
+import { tidyView } from './tidy.js';
 import { titleView } from './title.js';
 import { upcomingView } from './upcoming.js';
 
@@ -39,7 +39,9 @@ const router = startRouter({
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },
     { path: '/bewertungen', tab: 'statistik', view: ratedView },
-    { path: '/nachholen', tab: 'statistik', view: catchUpView },
+    { path: '/aufraeumen', tab: 'mehr', view: tidyView },
+    // Alte Lesezeichen aus 0.4.0 und 0.5.0.
+    { path: '/nachholen', tab: 'mehr', view: () => location.replace('#/aufraeumen') },
     { path: '/dienste', tab: 'mehr', view: servicesView },
     { path: '/darstellung', tab: 'mehr', view: appearanceView },
     { path: '/import', tab: 'mehr', view: importView },

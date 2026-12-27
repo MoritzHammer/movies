@@ -264,18 +264,19 @@ async fn imdb_watchlist_und_was_seitdem_gesehen_wurde() {
 async fn entferntes_und_berichtigtes_kommt_nicht_zurueck() {
     let (_, app) = app("import-korrektur").await;
     let zip = letterboxd("2025-03-02,Heat,1995,https://boxd.it/a,4,,,2025-03-01\n", "2025-03-02,Heat,1995,https://boxd.it/h,4\n");
-    for user in ["alice", "bob", "carol"] {
+    for user in ["alice", "bob", "carol", "dave"] {
         upload(&app, user, zip.clone()).await;
         confirm(&app, user, json!([])).await;
     }
-    // Alice entfernt den Titel, Bob berichtigt ihn, Carol löscht nur den einen Eintrag.
+    // Alice entfernt den Titel, Bob berichtigt ihn, Carol löscht nur den einen Eintrag, Dave hat ihn doch nicht gesehen.
     let mine = "/api/titles/film/949/mine";
     assert_eq!(call(&app, "alice", "DELETE", mine, None).await.0, 204);
     assert_eq!(call(&app, "bob", "PUT", mine, Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await.0, 204);
     let id = call(&app, "carol", "GET", "/api/diary", None).await.1[0]["id"].clone();
     assert_eq!(call(&app, "carol", "DELETE", &format!("/api/diary/{id}"), None).await.0, 204);
+    assert_eq!(call(&app, "dave", "POST", &format!("{mine}/tidy"), Some(json!({ "watchlist": true }))).await.0, 200);
     let imdb = "Const,Your Rating,Date Rated,Title,Title Type,Year\ntt0113277,8,2020-05-01,Heat,Movie,1995\n";
-    for (user, expected) in [("alice", vec![]), ("bob", vec![entry("Breaking Bad", "2025-03-01", 8)]), ("carol", vec![])] {
+    for (user, expected) in [("alice", vec![]), ("bob", vec![entry("Breaking Bad", "2025-03-01", 8)]), ("carol", vec![]), ("dave", vec![])] {
         for file in [zip.clone(), imdb.as_bytes().to_vec()] {
             let preview = upload(&app, user, file).await;
             assert_eq!((&preview["new"], preview["removed"] != 0), (&json!(0), user != "bob"), "{user}: {preview}");
@@ -283,6 +284,7 @@ async fn entferntes_und_berichtigtes_kommt_nicht_zurueck() {
             assert_eq!(diary(&app, user).await, expected, "{user}");
         }
     }
+    assert_eq!(call(&app, "dave", "GET", "/api/watchlist", None).await.1[0]["title"], "Heat");
 }
 
 #[tokio::test]
