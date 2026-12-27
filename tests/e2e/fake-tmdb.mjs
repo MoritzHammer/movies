@@ -90,10 +90,10 @@ createServer((req, res) => {
     const films = FILMS.filter((f) => f.id === 949 || f.id === 78 || (pathname === '/person/1158/movie_credits' && (f.id >= 1000 && f.id < 1025 || f.id === 1)));
     return send(200, pathname === '/person/638/movie_credits' ? { cast: [], crew: films.map((f) => ({ ...f, job: 'Director' })) } : { cast: films, crew: [] });
   }
-  // Zum Entdecken: Bestbewertete ohne den Film ohne Plakat, je Genre nur ein Film.
+  // Zum Entdecken: Bestbewertete ohne den Film ohne Plakat, je Genre nur „Blade Runner 2049“. Den importiert kein anderer Test: Was hier vorgemerkt und gelöscht wird, käme dort nicht zurück.
   if (pathname === '/movie/top_rated' || pathname === '/discover/movie') {
     const page = Number(searchParams.get('page') ?? 1);
-    const all = FILMS.filter((f) => f.kind === 'movie' && f.id !== 1 && (!searchParams.has('with_genres') || f.id === 78));
+    const all = FILMS.filter((f) => f.kind === 'movie' && f.id !== 1 && (!searchParams.has('with_genres') || f.id === 335984));
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE) });
   }
   const person = [MANN, ...CAST, ...CREDITS[1396].aggregate_credits.cast].find((p) => pathname === `/person/${p.id}`);

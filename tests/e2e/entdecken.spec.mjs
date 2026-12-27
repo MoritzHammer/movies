@@ -32,10 +32,10 @@ test('Film nach Genre ziehen und vormerken, er bleibt beim Zurückgehen stehen',
   const genre = panel(page, 'Nach Genre');
   await genre.getByLabel('Genre').selectOption('Krimi');
   await genre.getByRole('button', { name: 'Film ziehen' }).click();
-  await expect(genre).toContainText('Blade Runner');
+  await expect(genre).toContainText('Blade Runner 2049');
   await expect(genre).toContainText('Hoch bewertet bei TMDB');
   await genre.getByRole('link', { name: 'Ansehen' }).click();
-  await expect(page.getByRole('heading', { name: 'Blade Runner', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Blade Runner 2049', level: 1 })).toBeVisible();
   await page.goBack();
   await expect(genre.getByLabel('Genre')).toHaveValue('80');
   await genre.getByRole('button', { name: '+ Watchlist' }).click();
@@ -102,7 +102,7 @@ test('Mit gezogenem Film und ganzer Liste gelten die Designregeln', async ({ pag
     const genre = panel(page, 'Nach Genre');
     await genre.getByLabel('Genre').selectOption('Krimi');
     await genre.locator('[data-draw]').click();
-    await expect(genre).toContainText('Blade Runner');
+    await expect(genre).toContainText('Blade Runner 2049');
     await settled();
     expect(await designProblems(page)).toEqual([]);
     await page.locator('[data-list="palme"]').click();
