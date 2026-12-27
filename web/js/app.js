@@ -6,6 +6,7 @@ import { appearanceView } from './appearance.js';
 import { initBack } from './back.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
+import { discoverView } from './discover.js';
 import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
@@ -32,6 +33,7 @@ const router = startRouter({
     // Alte Lesezeichen aus 0.1.0.
     { path: '/watchlist', tab: 'sammlung', view: () => location.replace('#/?status=watchlist') },
     { path: '/suche', tab: 'suche', view: searchView },
+    { path: '/entdecken', tab: 'entdecken', view: discoverView },
     { path: '/titel/:kind/:id', view: titleView },
     { path: '/person/:id', view: personView },
     { path: '/neu', tab: 'sammlung', view: newsView },

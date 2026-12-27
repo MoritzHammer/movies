@@ -2,6 +2,7 @@
 
 mod credits;
 mod dates;
+mod discover;
 mod offers;
 
 use std::time::Duration;

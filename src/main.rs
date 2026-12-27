@@ -1,5 +1,6 @@
 mod corrections;
 mod diary;
+mod discover;
 mod export;
 mod favorites;
 mod import;
@@ -95,6 +96,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
     let api = diary::routes(movies.clone())
         .merge(own::routes(movies.clone()))
         .merge(corrections::routes(movies.clone()))
+        .merge(discover::routes(movies.clone()))
         .merge(export::routes(movies.clone()))
         .merge(favorites::routes(movies.clone()))
         .merge(import::routes(movies.clone()))

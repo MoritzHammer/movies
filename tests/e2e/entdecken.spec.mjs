@@ -1,0 +1,128 @@
+import { expect, test } from '@playwright/test';
+import { designProblems } from '../../kit/design.mjs';
+import { NO_WORKER, clear, fakePosters, log } from './helpers.mjs';
+
+test.beforeEach(async ({ page, request }) => { await fakePosters(page); await clear(request); });
+
+const panel = (page, name) => page.getByRole('region', { name, exact: true });
+const later = (request, tmdb_id) => request.post('/api/watchlist', { data: { kind: 'film', tmdb_id } });
+
+test('Unten fünf Ziele wie in der Bibliothek, die Statistik am Handy unter Mehr', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/entdecken');
+  const nav = page.locator('.bottom-nav a');
+  await expect(nav).toHaveText(['Sammlung', 'Tagebuch', 'Suche', 'Entdecken', 'Mehr']);
+  await expect(nav.nth(3)).toHaveAttribute('aria-current', 'page');
+  // Auch auf dem schmalsten Handy ragt kein Ziel aus der Leiste.
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.locator('.bottom-nav').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await nav.nth(4).click();
+  await page.getByRole('link', { name: 'Statistik Lieblingstitel' }).click();
+  await expect(page.getByRole('heading', { name: 'Statistik', level: 1 })).toBeVisible();
+  await expect(page.locator('#back a')).toHaveText('← Mehr');
+  await page.goto('/#/rueckblick');
+  await expect(page.locator('#back a')).toHaveText('← Statistik');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('.nav-tabs').getByRole('link', { name: 'Statistik' }).click();
+  await expect(page.locator('#back')).toBeHidden();
+});
+
+test('Film nach Genre ziehen und vormerken, er bleibt beim Zurückgehen stehen', async ({ page }) => {
+  await page.goto('/#/entdecken');
+  const genre = panel(page, 'Nach Genre');
+  await genre.getByLabel('Genre').selectOption('Krimi');
+  await genre.getByRole('button', { name: 'Film ziehen' }).click();
+  await expect(genre).toContainText('Blade Runner 2049');
+  await expect(genre).toContainText('Hoch bewertet bei TMDB');
+  await genre.getByRole('link', { name: 'Ansehen' }).click();
+  await expect(page.getByRole('heading', { name: 'Blade Runner 2049', level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(genre.getByLabel('Genre')).toHaveValue('80');
+  await genre.getByRole('button', { name: '+ Watchlist' }).click();
+  await expect(genre.getByRole('button', { name: 'Auf der Watchlist' })).toBeDisabled();
+  // Mehr kennt das nachgebaute TMDB in dem Genre nicht, und Vorgemerktes kommt nicht wieder.
+  await genre.getByRole('button', { name: 'Noch einen ziehen' }).click();
+  await expect(genre.getByRole('alert')).toContainText('nichts Neues');
+});
+
+test('Überraschungsfilm aus der gewählten Quelle', async ({ page }) => {
+  await page.goto('/#/entdecken');
+  const surprise = panel(page, 'Überraschungsfilm');
+  await surprise.getByLabel('Woher').selectOption('TMDB');
+  const request = page.waitForRequest('**/api/discover/surprise?quelle=tmdb');
+  await surprise.getByRole('button', { name: 'Film ziehen' }).click();
+  await request;
+  await expect(surprise.locator('.discover-film')).toContainText('Hoch bewertet bei TMDB');
+  await expect(surprise.getByRole('button', { name: 'Noch einen ziehen' })).toBeFocused();
+});
+
+test('Aus deinem Regal zeigt nur Verfügbares von der Watchlist', async ({ page, request }) => {
+  await page.goto('/#/entdecken');
+  const shelf = panel(page, 'Aus deinem Regal');
+  await expect(shelf.getByRole('link', { name: 'Meine Dienste wählen' })).toBeVisible();
+  await later(request, 949);
+  await later(request, 603);
+  await request.put('/api/streaming/services', { data: { ids: [8] } });
+  await page.reload();
+  await expect(shelf.locator('.wall a')).toHaveCount(1);
+  await expect(shelf.locator('.wall a')).toContainText('Läuft bei Netflix');
+});
+
+test('Bestenlisten mit Platz, Gesehenem und allen Titeln', async ({ page, request }) => {
+  await log(request, { tmdb_id: 949, rating: 9 });
+  await later(request, 603);
+  await page.goto('/#/entdecken');
+  const lists = panel(page, 'Bestenlisten');
+  await expect(lists.locator('.wall a')).toHaveCount(12);
+  await expect(lists.locator('.wall a').first()).toContainText('Platz 1: Heat, 1995');
+  await expect(lists.locator('.wall a').first()).toContainText('4,5 ★');
+  await expect(lists.locator('.wall a').nth(1)).toContainText('Watchlist');
+  await expect(lists).toContainText('1 von 37 gesehen');
+  await lists.getByRole('button', { name: 'Alle 37 anzeigen' }).click();
+  await expect(lists.locator('.wall a')).toHaveCount(37);
+  await expect(lists.locator('.wall a').nth(12)).toBeFocused();
+
+  // Eine feste Liste. Filme, die TMDB nicht kennt, stehen mit dem Namen aus der Liste da.
+  await lists.getByRole('button', { name: 'Regie', exact: true }).click();
+  await expect(lists.getByRole('heading', { level: 3 })).toHaveText('Beste Filme aller Zeiten, gewählt von Regieleuten');
+  await expect(lists.locator('.wall a').first()).toContainText('Platz 1: 2001: Odyssee im Weltraum, 1968');
+  await expect(lists.getByRole('link', { name: 'Sight and Sound, 2022' })).toHaveAttribute('href', /^https:\/\/www\.bfi\.org\.uk\//);
+  await page.locator('summary', { hasText: 'Bestenlisten' }).click();
+  await page.reload();
+  await expect(panel(page, 'Überraschungsfilm').getByRole('button')).toBeVisible();
+  await expect(lists.locator('.wall')).toBeHidden();
+});
+
+test('Mit gezogenem Film und ganzer Liste gelten die Designregeln', async ({ page }) => {
+  // Knöpfe blenden um, erst danach stimmt ihr Kontrast.
+  const settled = () => expect.poll(() => page.evaluate(() => !document.querySelector('button[data-draw]:disabled') && document.getAnimations().length === 0)).toBe(true);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#/entdecken');
+    const genre = panel(page, 'Nach Genre');
+    await genre.getByLabel('Genre').selectOption('Krimi');
+    await genre.locator('[data-draw]').click();
+    await expect(genre).toContainText('Blade Runner 2049');
+    await settled();
+    expect(await designProblems(page)).toEqual([]);
+    await page.locator('[data-list="palme"]').click();
+    await expect(panel(page, 'Bestenlisten').getByRole('heading', { level: 3 })).toHaveText('Goldene Palme von Cannes');
+    await page.evaluate(() => scrollTo(0, 0));
+    await settled();
+    expect(await designProblems(page)).toEqual([]);
+    await page.reload();
+  }
+});
+
+test.describe(() => {
+  test.use(NO_WORKER);
+  test('Eine Liste, die nicht lädt, lässt sich noch einmal holen', async ({ page }) => {
+    await page.route('**/api/discover/lists/tmdb', (r) => r.fulfill({ status: 502, contentType: 'application/json', body: '{"message":"TMDB ist gerade nicht erreichbar."}' }));
+    await page.goto('/#/entdecken');
+    const lists = panel(page, 'Bestenlisten');
+    await expect(lists.getByRole('alert')).toContainText('nicht erreichbar');
+    await page.unroute('**/api/discover/lists/tmdb');
+    await lists.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await expect(lists.locator('.wall a')).toHaveCount(12);
+  });
+});
