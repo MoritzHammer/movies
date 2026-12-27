@@ -1,6 +1,9 @@
+import { initBackground } from '/kit/js/backgrounds.js';
 import { $ } from '/kit/js/dom.js';
 import { startRouter } from '/kit/js/router.js';
 import { initShell } from '/kit/js/shell.js';
+import { appearanceView } from './appearance.js';
+import { initBack } from './back.js';
 import { catchUpView } from './catchup.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
@@ -18,6 +21,8 @@ import { titleView } from './title.js';
 import { upcomingView } from './upcoming.js';
 
 initShell();
+initBackground();
+initBack();
 const router = startRouter({
   // Ohne title an den Seiten steht im Browser-Tab immer nur „Movies“, so will es Moritz.
   appName: 'Movies',
@@ -36,6 +41,7 @@ const router = startRouter({
     { path: '/bewertungen', tab: 'statistik', view: ratedView },
     { path: '/nachholen', tab: 'statistik', view: catchUpView },
     { path: '/dienste', tab: 'mehr', view: servicesView },
+    { path: '/darstellung', tab: 'mehr', view: appearanceView },
     { path: '/import', tab: 'mehr', view: importView },
     { path: '/mehr', tab: 'mehr', view: moreView },
   ],

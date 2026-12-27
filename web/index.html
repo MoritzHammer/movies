@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-bg="schlicht">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="/kit/css/base.css">
   <link rel="stylesheet" href="/kit/css/components.css">
   <link rel="stylesheet" href="/kit/css/shell.css">
+  <link rel="stylesheet" href="/kit/css/backgrounds.css">
+  <link rel="stylesheet" href="/kit/css/bunt.css">
   <link rel="stylesheet" href="/app.css">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
@@ -35,7 +37,7 @@
     </div>
   </header>
 
-  <main id="main" class="main-shell" tabindex="-1"><div id="view-root" class="wrap"></div></main>
+  <main id="main" class="main-shell" tabindex="-1"><div id="back" class="wrap" hidden><a class="back-link" href="#/"><span aria-hidden="true">←</span> <span data-label></span></a></div><div id="view-root" class="wrap"></div></main>
 
   <nav class="bottom-nav" aria-label="Hauptziele">
     <a href="#/" data-tab="sammlung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h16v10H4zM4 10V5h16v5M9 5l-2 5M15 5l-2 5"/></svg>Sammlung</a>

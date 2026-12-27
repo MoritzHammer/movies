@@ -202,7 +202,7 @@ test.describe(() => {
 
 test('Darstellung bleibt nach dem Neuladen, System folgt dem Gerät', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/#/mehr');
+  await page.goto('/#/darstellung');
   const night = () => page.evaluate(() => document.documentElement.classList.contains('is-night'));
   await page.getByRole('button', { name: 'Nacht' }).click();
   await page.reload();
@@ -238,7 +238,15 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
-designTests(test, expect, ['#/', '#/?status=watchlist', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/person/1158', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/dienste', '#/starts', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/bewertungen', '#/rueckblick', '#/nachholen', '#/bewertungen?art=serie', '#/gibt-es-nicht'], { prepare: fakePosters });
+const VIEWS = ['#/', '#/?status=watchlist', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/person/1158', '#/suche', '#/suche?q=serienfilm', '#/mehr', '#/darstellung', '#/dienste', '#/starts', '#/import', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/bewertungen', '#/rueckblick', '#/nachholen', '#/bewertungen?art=serie', '#/gibt-es-nicht'];
+designTests(test, expect, VIEWS, { prepare: fakePosters });
+
+test.describe('Bunt', () => {
+  designTests(test, expect, VIEWS, { prepare: async (page) => {
+    await fakePosters(page);
+    await page.addInitScript(() => { localStorage.setItem('mh_bunt', '1'); });
+  } });
+});
 
 test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Seite liefert', async ({ page }) => {
   const plain = [];
