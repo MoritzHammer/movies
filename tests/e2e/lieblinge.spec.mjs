@@ -69,6 +69,33 @@ test.describe('Ohne Service Worker', () => {
   });
 });
 
+test('Lieblingstitel als Bild teilen, einzeln oder zusammen', async ({ page, request }) => {
+  await choose(request, 'film', [949, 78]);
+  await page.goto('/#/statistik');
+  await expect(page.getByRole('button', { name: 'Lieblingsserien teilen' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lieblingsfilme teilen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilen' });
+  await expect(dialog.getByRole('img', { name: 'Lieblingsfilme: Heat, Blade Runner.' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Beide' })).toHaveCount(0);
+  // Beide Titel stehen über Eck. Ihre Plakate sind blau und kommen wirklich im Bild an.
+  const pixel = (x, y) => dialog.locator('canvas').evaluate((el, at) => [...el.getContext('2d').getImageData(...at, 1, 1).data].slice(0, 3), [x, y]);
+  for (const at of [[300, 600], [780, 1400]]) {
+    const [r, , b] = await pixel(...at);
+    expect(b - r, `Plakat bei ${at}`).toBeGreaterThan(80);
+  }
+  await page.keyboard.press('Escape');
+
+  await choose(request, 'serie', [1396]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Lieblingsserien teilen' }).click();
+  await expect(dialog.getByRole('img', { name: 'Lieblingsserien: Breaking Bad.' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Beide' }).click();
+  await expect(dialog.getByRole('img', { name: 'Lieblingsfilme: Heat, Blade Runner. Lieblingsserien: Breaking Bad.' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Bild speichern' }).click();
+  expect((await download).suggestedFilename()).toBe('lieblingsfilme-und-lieblingsserien.jpg');
+});
+
 test('Bewertungen stehen nach Sternen, eine Säule führt dorthin', async ({ page, request }) => {
   await log(request, { tmdb_id: 949, rating: 4, watched_on: '2025-01-02' });
   await log(request, { tmdb_id: 949, rating: 9 });
@@ -104,6 +131,10 @@ test('Volle Statistik und Dialoge halten die Designregeln ein', async ({ page, r
       expect(await designProblems(page), `${path} bei ${width}`).toEqual([]);
     }
     await page.getByRole('button', { name: 'Lieblingsfilme ändern' }).click();
+    expect(await designProblems(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Lieblingsfilme teilen' }).click();
+    await expect(page.getByRole('dialog').locator('canvas')).toBeVisible();
     expect(await designProblems(page)).toEqual([]);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Lieblingsserie auswählen, Platz 4' }).click();

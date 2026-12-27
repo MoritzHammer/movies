@@ -6,13 +6,15 @@ const STAR_PATH = 'M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.6L12 17.3 6.1 20.5l1.2-6.6-
 
 export const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-/** null, wenn es kein Plakat gibt oder es sich nicht laden lässt. */
-export async function loadPoster(film) {
-  if (!film.poster) return null;
+/** null, wenn sich das Bild nicht laden lässt. */
+export async function loadImage(src) {
   const img = new Image();
-  img.src = `/api/diary/${film.id}/poster?${new URLSearchParams({ v: film.poster })}`;
+  img.src = src;
   try { await img.decode(); return img; } catch { return null; }
 }
+
+/** Plakat eines eigenen Eintrags, null, wenn es keins gibt. */
+export const loadPoster = async (film) => (film.poster ? loadImage(`/api/diary/${film.id}/poster?${new URLSearchParams({ v: film.poster })}`) : null);
 
 /** Zeilen, die in die Breite passen. Was nicht in max Zeilen passt, endet mit „…“. */
 export function wrapText(ctx, text, width, max) {
