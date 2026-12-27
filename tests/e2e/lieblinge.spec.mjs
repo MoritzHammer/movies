@@ -111,3 +111,13 @@ test('Volle Statistik und Dialoge halten die Designregeln ein', async ({ page, r
     await page.keyboard.press('Escape');
   }
 });
+
+test('Balken und Säulen haben die Länge ihrer Zahl', async ({ page, request }) => {
+  await clear(request);
+  await log(request, { tmdb_id: 949, rating: 8 });
+  await page.goto('/#/statistik');
+  const bar = page.locator('.bar-row', { hasText: 'Filme' }).locator('.bar-track');
+  await expect.poll(() => bar.evaluate((el) => el.firstElementChild.offsetWidth / el.offsetWidth)).toBe(1);
+  await expect.poll(() => page.locator('.rating-columns .column-bar').evaluateAll((all) => all.filter((el) => el.offsetHeight > 20).length)).toBe(1);
+  await expect(page.locator('[data-vars]')).toHaveCount(0);
+});

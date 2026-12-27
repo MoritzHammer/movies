@@ -1,5 +1,7 @@
 /* Nur Eigenes dieser App, ausschließlich mit Tokens aus /kit/css/tokens.css. */
 .film-main { display: flex; flex-direction: column; gap: 2px; }
+/* Fünf Ziele passen mit dem Abstand aus Kit 0.6.2 nicht auf 320 px. Fällt weg, sobald das Kit es selbst regelt. */
+.bottom-nav a { min-width: var(--tap); padding-inline: min(var(--space-2), 2vw); }
 .text-link { text-decoration: underline; text-underline-offset: 0.15em; }
 
 /* Plakat in Zeilen und im Dialog: Der Anfangsbuchstabe liegt unter dem Bild. */

@@ -66,7 +66,7 @@ export async function diaryView({ root, query, signal }) {
         ${back.entries.length && !count ? memory(back) : ''}
         <div class="row row--between">
           <div class="seg-group" role="group" aria-label="Ansicht">
-            <button type="button" data-view="liste" aria-pressed="${String(!grid)}">Liste</button><button type="button" data-view="plakate" aria-pressed="${String(grid)}">Plakate</button>
+            <button type="button" data-view="liste" aria-pressed="${!grid}">Liste</button><button type="button" data-view="plakate" aria-pressed="${grid}">Plakate</button>
           </div>
           <button type="button" class="btn" data-filter>${count ? `Filter (${count})` : 'Filter'}</button>
         </div>

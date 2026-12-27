@@ -34,7 +34,7 @@ export const periodLink = (path, period) => {
 /** Filme oder Serien und das Jahr. */
 export const periodBar = ({ jahr, art }, years) => html`
   <div class="row row--between">
-    <div class="seg-group" role="group" aria-label="Filme oder Serien">${KINDS.map(([key, label]) => html`<button type="button" data-kind="${key}" aria-pressed="${String(key === art)}">${label}</button>`)}</div>
+    <div class="seg-group" role="group" aria-label="Filme oder Serien">${KINDS.map(([key, label]) => html`<button type="button" data-kind="${key}" aria-pressed="${key === art}">${label}</button>`)}</div>
     <select class="select sort-select" data-year aria-label="Jahr"><option value="">Alle Jahre</option>${years.map((y) => html`<option value="${y}" ${y === jahr ? 'selected' : ''}>${y}</option>`)}</select>
   </div>`;
 

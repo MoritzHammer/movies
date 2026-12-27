@@ -5,7 +5,7 @@ import { unratedTitles } from './catchup.js';
 import { mountFavorites } from './favorites.js';
 import { decimal } from './film.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
-import { barList, mountTaste, showBars } from './taste.js';
+import { barList, mountTaste } from './taste.js';
 
 const CELL = 14;
 const STEP = 17;
@@ -50,11 +50,11 @@ const calendarSvg = ({ cells, labels, width, height }, label) => html`
     ${cells.map((c, i) => html`<rect data-cell="${i}" class="heat-${c.level}${c.today ? ' heat-today' : ''}" x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="2"><title>${c.text}</title></rect>`)}
   </svg>`;
 
-/** Säulen mit Zahl darüber. Die Höhe setzt draw(), weil die CSP style-Attribute verbietet. */
+/** Säulen mit Zahl darüber. */
 const columns = (bars) => {
   const max = Math.max(1, ...bars.map((b) => b.n));
   return html`<ul class="columns">${bars.map((b) => html`<li aria-label="${b.long ?? b.label}: ${b.n}" title="${b.long ?? b.label}: ${b.n}">
-    <span class="column-value">${b.n || ''}</span><span class="column-bar" data-value="${(100 * b.n) / max}"></span><span class="column-label">${b.label}</span></li>`)}</ul>`;
+    <span class="column-value">${b.n || ''}</span><span class="column-bar" data-vars="--value:${(100 * b.n) / max}%"></span><span class="column-label">${b.label}</span></li>`)}</ul>`;
 };
 
 const perMonth = (entries) => MONTHS.map((label, i) => ({
@@ -145,7 +145,6 @@ export async function statsView({ root, query, signal }) {
         </div>
         <div data-taste></div>`);
 
-    showBars(el);
     mountTaste($('[data-taste]', el), period, signal);
     const scroll = $('.heat-scroll', el);
     // Am Handy passt nicht alles hin: Das Neueste zuerst zeigen.

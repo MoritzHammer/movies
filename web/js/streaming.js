@@ -44,7 +44,7 @@ export async function servicesView({ root, signal }) {
 
   const input = $('#service-search', root);
   const draw = () => {
-    const button = (s) => html`<li><button type="button" class="service" data-service="${all.indexOf(s)}" aria-pressed="${String(s.chosen)}">${logo(s)}<span>${s.name}</span></button></li>`;
+    const button = (s) => html`<li><button type="button" class="service" data-service="${all.indexOf(s)}" aria-pressed="${s.chosen}">${logo(s)}<span>${s.name}</span></button></li>`;
     const q = input.value.trim().toLowerCase();
     const found = q ? all.filter((s) => !first.includes(s) && s.name.toLowerCase().includes(q)).slice(0, FIRST) : [];
     render($('[data-first]', root), html`${first.map(button)}`);
