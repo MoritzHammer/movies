@@ -25,7 +25,7 @@ a[href], button:not(:disabled), summary, select:not(:disabled), label[for], [rol
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 main:focus { outline: none; }
 
-.wrap { width: 100%; max-width: var(--wrap-max); margin-inline: auto; padding-inline: var(--wrap-pad); }
+.wrap { width: 100%; max-width: var(--wrap-max); margin-inline: auto; padding-inline: max(var(--wrap-pad), env(safe-area-inset-left)) max(var(--wrap-pad), env(safe-area-inset-right)); }
 .main-shell { flex: 1 0 auto; padding-block: clamp(24px, 3vw, 36px) var(--space-7); }
 
 .section-title, .shelf-title, .modal-title, .wordmark { font-family: var(--font-display); font-weight: 900; line-height: 1.04; letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }

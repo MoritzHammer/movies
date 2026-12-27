@@ -17,11 +17,14 @@ function messageOf(data) {
   return null;
 }
 
-async function request(method, url, body, { signal, credentials = 'same-origin', cache } = {}) {
+async function request(method, url, body, { signal, credentials = 'same-origin', cache, once } = {}) {
   // redirect manual: Eine abgelaufene Sitzung leitet auf die Anmeldeseite des Proxys um, das ist kein JSON.
   const opts = { method, signal, credentials, cache, redirect: 'manual', headers: {} };
   if (body instanceof FormData || body instanceof Blob) opts.body = body;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+
+  // Kennung des Auftrags: Kommt er zweimal an, wirkt er nur einmal (siehe outbox.js).
+  if (once) opts.headers['X-Kit-Once'] = once;
 
   let res;
   try {
@@ -78,6 +81,6 @@ export const api = {
   get: (url, opts) => (opts ? request('GET', url, undefined, opts) : take(url) || request('GET', url)),
   post: (url, body = {}, opts) => request('POST', url, body, opts),
   put: (url, body = {}, opts) => request('PUT', url, body, opts),
-  /** del(url, { body, signal }): Manche Löschungen brauchen eine Bestätigung im Body. */
+  /** del(url, { body, signal, once }): Manche Löschungen brauchen eine Bestätigung im Body. */
   del: (url, { body, ...opts } = {}) => request('DELETE', url, body, opts),
 };
