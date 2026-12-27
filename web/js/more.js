@@ -12,6 +12,7 @@ export function moreView({ root }) {
       <section class="stack stack--tight"><h2 class="shelf-title">Ansehen</h2><ul class="list">
         ${row('#/neu', 'Neu für dich', 'Neue Staffeln und Vorschläge aus Jellyfin')}
         ${row('#/starts', 'Kommende Starts', 'Filme deiner Watchlist und neue Staffeln, auf Wunsch mit Nachricht')}
+        ${row('#/aufraeumen', 'Aufräumen', 'Gesehenes ohne Sterne bewerten, vormerken oder entfernen')}
       </ul></section>
       <section class="stack stack--tight"><h2 class="shelf-title">Einstellen</h2><ul class="list">
         ${row('#/dienste', 'Meine Dienste', 'Deine Abos und Jellyfin für die Watchlist')}

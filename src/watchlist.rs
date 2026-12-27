@@ -134,6 +134,21 @@ pub async fn take_off(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser,
     Ok(id)
 }
 
+/// Merkt den Titel vor und gibt die Zeile zurück. Steht er schon darauf, bleibt alles, wie es ist.
+pub async fn put_on(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64) -> AppResult<Option<i64>> {
+    let id = sqlx::query_scalar(
+        "INSERT INTO watchlist (user_id, title_id) VALUES (?, ?)
+         ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = NULL, state = NULL
+            WHERE deleted_at IS NOT NULL
+         RETURNING id",
+    )
+    .bind(user.id)
+    .bind(title_id)
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(id)
+}
+
 /// Beendet „Schaue ich gerade“ mit der letzten erschienenen Staffel. Nur Vorgemerktes bleibt stehen.
 pub async fn finish(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64, season: i64) -> AppResult<Option<i64>> {
     let done: bool = sqlx::query_scalar(
