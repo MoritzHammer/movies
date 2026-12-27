@@ -51,6 +51,13 @@ async fn person(Path(id): Path<i64>) -> (StatusCode, Json<Value>) {
     if id == 1158 { (StatusCode::OK, Json(json!({ "id": id, "name": "Al Pacino", "profile_path": "/pacino.jpg" }))) } else { (StatusCode::NOT_FOUND, Json(json!({}))) }
 }
 
+/// „Heat“ zweimal, dazu Produktion, Erotik und eine unbrauchbare Zeile.
+async fn movie_credits() -> Json<Value> {
+    let film = |id: i64, votes: i64, extra: Value| with(json!({ "id": id, "title": format!("Film {id}"), "release_date": "", "vote_count": votes, "adult": false }), extra);
+    Json(json!({ "id": 1158, "cast": [film(12, 3, json!({})), film(949, 7000, json!({ "character": "Vincent Hanna" })), film(13, 9, json!({ "adult": true })), { "id": 14, "title": null }],
+        "crew": [film(949, 7000, json!({ "job": "Director" })), film(950, 50, json!({ "job": "Director" })), film(15, 99, json!({ "job": "Producer" }))] }))
+}
+
 async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
     if !allowed(&headers, &query) {
         return (StatusCode::UNAUTHORIZED, Json(json!({ "status_code": 7, "success": false })));
@@ -212,7 +219,7 @@ pub async fn serve(router: Router) -> String {
 }
 
 pub async fn fake_tmdb() -> String {
-    let router = Router::new().route("/{kind}/{id}", get(title)).route("/person/{id}", get(person)).route("/search/movie", get(search_films))
+    let router = Router::new().route("/{kind}/{id}", get(title)).route("/person/{id}", get(person)).route("/person/{id}/movie_credits", get(movie_credits)).route("/search/movie", get(search_films))
         .route("/search/tv", get(search_shows))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))

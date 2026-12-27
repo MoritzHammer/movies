@@ -1,10 +1,12 @@
-// Besetzung und Regie: die Liste auf der Seite eines Titels und die Seite einer Person mit dem, was man von ihr kennt.
+// Besetzung und Regie: die Liste auf der Seite eines Titels und die Seite einer Person mit dem, was man von ihr kennt und was noch fehlt.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { filmLink, poster } from './film.js';
 
 const FIRST = 6; // So viele stehen ohne „Alle“ da.
+const FIRST_FILMS = 12;
+let expanded; // Person, deren Filme alle da stehen. Bleibt so nach dem Schnellmenü und beim Zurückgehen.
 const ROLES = { regie: 'Regie', idee: 'Serienidee' };
 export const personLink = (person) => `#/person/${person.id}`;
 const photo = (person, size) => poster({ title: person.name, poster: person.photo }, size);
@@ -40,6 +42,25 @@ const card = (t) => html`
 
 const shelf = (title, list) => (list.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">${title}</h2><ul class="wall">${list.map(card)}</ul></section>` : '');
 
+/** Filme, die weder gesehen noch vorgemerkt sind. Kommen von TMDB, ohne bleibt der Rest der Seite lesbar. */
+async function unsavedFilms(el, id, signal) {
+  const title = html`<h2 class="shelf-title">Noch nicht gespeichert</h2>`;
+  let films;
+  try {
+    films = await api.get(`/api/people/${id}/films`, { signal });
+  } catch (err) {
+    if (!signal.aborted) render(el, html`${title}<p class="meta-label" role="status">${err.message}</p>`);
+    return;
+  }
+  const draw = () => {
+    const shown = expanded === id ? films : films.slice(0, FIRST_FILMS);
+    render(el, films.length ? html`${title}<ul class="wall">${shown.map(card)}</ul>
+      ${shown.length < films.length ? html`<div><button type="button" class="btn" data-all>Alle ${films.length} anzeigen</button></div>` : ''}` : html``);
+    $('[data-all]', el)?.addEventListener('click', () => { expanded = id; draw(); el.querySelectorAll('.wall a')[FIRST_FILMS].focus(); });
+  };
+  draw();
+}
+
 export async function personView({ root, params, signal }) {
   const { name, photo: image, titles } = await api.get(`/api/people/${params.id}`, { signal });
   const seen = titles.filter((t) => t.seen);
@@ -47,5 +68,7 @@ export async function personView({ root, params, signal }) {
     <div class="person-head">${photo({ name, photo: image }, 'w342')}<div class="stack stack--tight"><h1 class="serif-heading" tabindex="-1">${name}</h1>
       <p class="meta-label">${seen.length ? `${seen.length} Titel gesehen` : 'Noch nichts gesehen'}</p></div></div>
     <div class="stack stack--loose">${shelf('Gesehen', seen)}${shelf('Auf deiner Watchlist', titles.filter((t) => !t.seen))}
-      ${titles.length ? '' : html`<div class="state-box"><h2 class="panel-title">Noch nichts dabei</h2><p class="body-copy">Hier steht, was du mit ${name} gesehen oder vorgemerkt hast.</p></div>`}</div>`);
+      ${titles.length ? '' : html`<div class="state-box"><h2 class="panel-title">Noch nichts dabei</h2><p class="body-copy">Hier steht, was du mit ${name} gesehen oder vorgemerkt hast.</p></div>`}
+      <section class="stack stack--tight" data-unsaved></section></div>`);
+  await unsavedFilms($('[data-unsaved]', root), params.id, signal);
 }

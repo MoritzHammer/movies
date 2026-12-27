@@ -84,6 +84,12 @@ createServer((req, res) => {
     return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') ? { DE: OFFERS } : {} });
   }
   if (pathname.startsWith('/watch/providers/')) return send(200, { results: Object.keys(SERVICES).map((name, i) => ({ ...offer(name), display_priority: 0, display_priorities: { DE: i } })) });
+  // Al Pacino spielt auch in allen Serienfilmen, Michael Mann führt nur bei zwei Filmen Regie. Bei Bryan Cranston fällt TMDB aus.
+  if (pathname === '/person/17419/movie_credits') return send(503, { status_code: 9, success: false });
+  if (pathname.endsWith('/movie_credits')) {
+    const films = FILMS.filter((f) => f.id === 949 || f.id === 78 || (pathname === '/person/1158/movie_credits' && (f.id >= 1000 && f.id < 1025 || f.id === 1)));
+    return send(200, pathname === '/person/638/movie_credits' ? { cast: [], crew: films.map((f) => ({ ...f, job: 'Director' })) } : { cast: films, crew: [] });
+  }
   const person = [MANN, ...CAST, ...CREDITS[1396].aggregate_credits.cast].find((p) => pathname === `/person/${p.id}`);
   if (person) return send(200, person);
   const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
