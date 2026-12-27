@@ -1,6 +1,8 @@
 //! Besetzung und Regie: wer mitspielt, was ein Nutzer von jemandem gesehen hat und seine häufigsten Namen,
 //! Genres und Länder. Die Angaben zu Personen gehören allen, was gesehen ist, nur dem Nutzer.
 
+use std::collections::HashSet;
+
 use axum::{
     extract::{Path, Query, State},
     routing::get,
@@ -11,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, Transaction};
 
 use crate::{
-    tmdb::{Kind, Person},
+    tmdb::{Kind, Person, Title},
     Movies,
 };
 
@@ -19,7 +21,7 @@ use crate::{
 const TOP: i64 = 10;
 
 pub fn routes(app: Movies) -> Router {
-    Router::new().route("/people/{id}", get(show)).route("/stats/top", get(top)).with_state(app)
+    Router::new().route("/people/{id}", get(show)).route("/people/{id}/films", get(unsaved)).route("/stats/top", get(top)).with_state(app)
 }
 
 /// Ersetzt die Personen eines Titels.
@@ -101,6 +103,24 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>)
     .fetch_all(&app.kit.db)
     .await?;
     Ok(Json(Page { name, photo, titles }))
+}
+
+/// Filme dieser Person, die der Nutzer weder gesehen noch vorgemerkt noch unter den Lieblingen hat.
+/// Eine eigene Abfrage, damit die Seite auch ohne TMDB aufgeht.
+async fn unsaved(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<Json<Vec<Title>>> {
+    let mut films = app.tmdb.films_of(id).await?;
+    let saved: Vec<i64> = sqlx::query_scalar(
+        "SELECT t.tmdb_id FROM titles t WHERE t.kind = 'film' AND (
+            EXISTS (SELECT 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = ?1 AND v.deleted_at IS NULL)
+            OR EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = t.id AND w.user_id = ?1 AND w.deleted_at IS NULL)
+            OR EXISTS (SELECT 1 FROM favorites f WHERE f.title_id = t.id AND f.user_id = ?1))",
+    )
+    .bind(user.id)
+    .fetch_all(&app.kit.db)
+    .await?;
+    let saved: HashSet<i64> = saved.into_iter().collect();
+    films.retain(|film| !saved.contains(&film.tmdb_id));
+    Ok(Json(films))
 }
 
 #[derive(Deserialize)]
@@ -209,6 +229,26 @@ mod tests {
         call(&app, "bob", "POST", "/api/watchlist", Some(json!({ "kind": "film", "tmdb_id": 949 }))).await;
         let titles = show(&app, "bob", "/api/people/1158").await["titles"].clone();
         assert_eq!((titles.as_array().unwrap().len(), &titles[0]["seen"], &titles[0]["rating"]), (1, &json!(false), &Value::Null));
+    }
+
+    #[tokio::test]
+    async fn nicht_gespeicherte_filme_je_nutzer() {
+        let (_, app) = app("personen-ungespeichert").await;
+        let ids = async |user: &str| show(&app, user, "/api/people/1158/films").await.as_array().unwrap().iter().map(|f| f["tmdb_id"].as_i64().unwrap()).collect::<Vec<_>>();
+        // Meiste Stimmen zuerst, jeder einmal, ohne Produktion, Erotik und Unbrauchbares.
+        assert_eq!(ids("alice").await, [949, 950, 12]);
+        log(&app, "alice", "film", 949, None, "2026-01-02").await;
+        let (_, entry) = call(&app, "alice", "POST", "/api/watchlist", Some(json!({ "kind": "film", "tmdb_id": 950 }))).await;
+        assert_eq!(ids("alice").await, [12]);
+        assert_eq!(ids("bob").await, [949, 950, 12]);
+        // Von der Watchlist entfernt heißt wieder nicht gespeichert. Ein Liebling zählt als gespeichert.
+        assert_eq!(call(&app, "alice", "DELETE", &format!("/api/watchlist/{}", entry["id"]), None).await.0, 204);
+        assert_eq!(ids("alice").await, [950, 12]);
+        assert_eq!(call(&app, "bob", "PUT", "/api/favorites/film", Some(json!({ "tmdb_ids": [950] }))).await.0, 204);
+        assert_eq!(ids("bob").await, [949, 12]);
+
+        let (_, off) = app_with("personen-ungespeichert-ausfall", UNREACHABLE.into()).await;
+        assert_eq!(call(&off, "alice", "GET", "/api/people/1158/films", None).await.0, 502);
     }
 
     #[tokio::test]

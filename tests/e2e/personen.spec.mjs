@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { designProblems } from '../../kit/design.mjs';
 import { NO_WORKER, card, clear, fakePosters, log } from './helpers.mjs';
 
+const shelf = (page, name) => page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+
 test.beforeEach(async ({ page, request }) => { await fakePosters(page); await clear(request); });
 
 test('Von der Filmseite zur Person und zu ihren anderen Titeln', async ({ page, request }) => {
@@ -18,7 +20,8 @@ test('Von der Filmseite zur Person und zu ihren anderen Titeln', async ({ page, 
   await people.nth(1).click();
   await expect(page.getByRole('heading', { name: 'Al Pacino', level: 1 })).toBeVisible();
   await expect(page.getByText('1 Titel gesehen')).toBeVisible();
-  await expect(card(page)).toHaveCount(2);
+  await expect(shelf(page, 'Gesehen').locator('a')).toHaveCount(1);
+  await expect(shelf(page, 'Auf deiner Watchlist').locator('a')).toHaveCount(1);
   await expect(card(page).first()).toContainText('4,5 ★');
   expect(await designProblems(page)).toEqual([]);
   await card(page).nth(1).click();
@@ -28,6 +31,36 @@ test('Von der Filmseite zur Person und zu ihren anderen Titeln', async ({ page, 
   await expect(page.locator('.person').first()).toContainText('Serienidee');
   await page.locator('.person').nth(1).click();
   await expect(page.getByText('Hier steht, was du mit Bryan Cranston gesehen oder vorgemerkt hast.')).toBeVisible();
+});
+
+test('Filme einer Person, die nirgends gespeichert sind', async ({ page, request }) => {
+  await log(request, { tmdb_id: 949 });
+  await page.goto('/#/person/1158');
+  const unsaved = shelf(page, 'Noch nicht gespeichert').locator('.wall a');
+  await expect(unsaved).toHaveCount(12);
+  await expect(unsaved.first()).toContainText('Blade Runner');
+  await expect(unsaved.filter({ hasText: 'Heat' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Alle 27 anzeigen' }).click();
+  await expect(unsaved).toHaveCount(27);
+  await expect(unsaved.nth(12)).toBeFocused();
+  expect(await designProblems(page)).toEqual([]);
+
+  // Vorgemerkt rückt er nach oben, die Liste bleibt aufgeklappt.
+  await unsaved.first().click({ button: 'right' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Watchlist' }).click();
+  await page.keyboard.press('Escape');
+  await expect(unsaved).toHaveCount(26);
+  await expect(shelf(page, 'Auf deiner Watchlist').locator('a')).toContainText('Blade Runner');
+
+  await page.goto('/#/person/638');
+  await expect(card(page)).toHaveCount(2);
+  await expect(shelf(page, 'Noch nicht gespeichert')).toHaveCount(0);
+
+  // Ohne TMDB bleibt der Rest lesbar.
+  await log(request, { kind: 'serie', tmdb_id: 1396 });
+  await page.goto('/#/person/17419');
+  await expect(shelf(page, 'Gesehen').locator('a')).toHaveCount(1);
+  await expect(shelf(page, 'Noch nicht gespeichert')).toContainText('TMDB antwortet gerade nicht richtig');
 });
 
 test('Statistik nennt häufige Namen, Genres und Länder', async ({ page, request }) => {

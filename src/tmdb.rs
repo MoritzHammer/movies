@@ -131,10 +131,21 @@ struct RawPage {
 }
 
 impl RawPage {
-    /// Ein Treffer in unerwarteter Form fällt weg, statt die ganze Suche scheitern zu lassen.
     fn rows(self) -> impl Iterator<Item = Raw> {
-        self.results.into_iter().filter_map(|row| Raw::deserialize(row).inspect_err(|err| tracing::warn!(error = %err, "tmdb result skipped")).ok())
+        rows(self.results)
     }
+}
+
+/// Ein Treffer in unerwarteter Form fällt weg, statt die ganze Liste scheitern zu lassen.
+fn rows(list: Vec<Value>) -> impl Iterator<Item = Raw> {
+    list.into_iter().filter_map(|row| Raw::deserialize(row).inspect_err(|err| tracing::warn!(error = %err, "tmdb result skipped")).ok())
+}
+
+/// Alle Filme einer Person.
+#[derive(Deserialize)]
+struct Filmography {
+    cast: Vec<Value>,
+    crew: Vec<Value>,
 }
 
 /// Antwort von TMDB. Serien nennen die gleichen Angaben anders als Filme.
@@ -375,6 +386,19 @@ impl Tmdb {
         known(id)?;
         let found: RawName = self.get(&format!("/person/{id}"), &[GERMAN]).await?;
         Ok((found.name, found.profile_path.filter(|p| is_image_path(p))))
+    }
+
+    /// Filme, in denen jemand mitspielt oder Regie führt, jeder einmal und die mit den meisten Stimmen zuerst.
+    pub async fn films_of(&self, id: i64) -> AppResult<Vec<Title>> {
+        known(id)?;
+        let mut found: Filmography = self.get(&format!("/person/{id}/movie_credits"), &[GERMAN]).await?;
+        found.crew.retain(|row| row["job"] == "Director");
+        found.cast.append(&mut found.crew);
+        found.cast.retain(|row| row["adult"] != true);
+        let mut films: Vec<Title> = rows(found.cast).map(|raw| raw.into_title(Kind::Film)).collect();
+        films.sort_by_key(|film| (std::cmp::Reverse(film.tmdb_votes), film.tmdb_id));
+        films.dedup_by_key(|film| film.tmdb_id);
+        Ok(films)
     }
 
     /// Art und Nummer zu einer Kennung von IMDb.
