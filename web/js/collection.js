@@ -7,6 +7,7 @@ import { filmInfo, filmLink, poster } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
 import { loadJellyfin } from './jellyfin.js';
 import { mountNewsHint } from './news.js';
+import { positionShort, positionText } from './position.js';
 import { justWatch, loadStreaming, logo } from './streaming.js';
 import { ICONS, latest, mountStatus, nextSeason, statusOf } from './status.js';
 
@@ -25,7 +26,7 @@ const SORTS = {
 };
 const EMPTY = {
   '': ['Noch nichts in der Sammlung', 'Mit „+ Film“ trägst du ein, was du gesehen hast oder noch sehen willst.'],
-  laeuft: ['Du schaust gerade keine Serie', 'Tippe bei einer Serie auf „Schaue ich“, dann steht sie hier.'],
+  laeuft: ['Du schaust gerade nichts', 'Tippe bei einem Titel auf „Schaue ich“, dann steht er hier.'],
   gesehen: ['Noch nichts eingetragen', 'Mit „+ Film“ trägst du ein, was du gesehen hast.'],
   watchlist: ['Noch nichts vorgemerkt', 'Mit „+ Film“ suchst du etwas aus und tippst auf „Auf die Watchlist“.'],
 };
@@ -53,6 +54,7 @@ function merge(diary, watchlist) {
 export function tag(film, services) {
   const status = statusOf(film);
   if (status === 'watchlist' && services) return html`<span class="badge badge--service">${logo(services[0])}<span class="${services[0].logo ? 'visually-hidden' : ''}">Läuft bei ${services[0].name}</span></span>`;
+  if (status === 'laeuft' && positionText(film)) return html`<span class="badge badge--active"><span aria-hidden="true">${positionShort(film)}</span><span class="visually-hidden">${positionText(film)}</span></span>`;
   if (status === 'laeuft') return html`<span class="badge badge--active">${nextSeason(film) ? `Staffel ${nextSeason(film)}` : 'Läuft'}</span>`;
   if (status === 'pausiert') return html`<span class="badge badge--rest">Pausiert</span>`;
   if (status === 'abgebrochen') return html`<span class="badge badge--stopped">Abgebrochen</span>`;

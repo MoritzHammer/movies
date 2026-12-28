@@ -18,7 +18,7 @@ test('Serie pausieren, abbrechen und wieder aufnehmen', async ({ page, request }
   expect(await designProblems(page)).toEqual([]);
 
   await page.goto('/#/?status=laeuft');
-  await expect(page.getByText('Du schaust gerade keine Serie')).toBeVisible();
+  await expect(page.getByText('Du schaust gerade nichts')).toBeVisible();
   await page.getByRole('button', { name: '1 pausiert' }).click();
   await expect(card(page, 'Dark')).toContainText('Pausiert');
   await page.goto('/#/titel/serie/70523');

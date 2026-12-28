@@ -32,6 +32,10 @@ struct Item {
     state: Option<State>,
     /// Die Staffel nach der letzten eingetragenen, solange es eine gibt.
     next_season: Option<i64>,
+    /// Stand bei Angefangenem, siehe `position`.
+    at_season: Option<i64>,
+    at_episode: Option<i64>,
+    at_minute: Option<i64>,
     /// Tag, an dem der Titel dazukam oder angefangen wurde.
     added_on: String,
 }
@@ -50,6 +54,9 @@ pub struct Active {
     pub id: i64,
     pub started: bool,
     pub state: Option<State>,
+    pub at_season: Option<i64>,
+    pub at_episode: Option<i64>,
+    pub at_minute: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -68,9 +75,11 @@ async fn list(extract::State(app): extract::State<Movies>, user: CurrentUser) ->
             t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, t.genres, w.started_at IS NOT NULL AS started, w.state,
             (SELECT MAX(v.season) + 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = w.user_id AND v.deleted_at IS NULL
                 HAVING MAX(v.season) < t.seasons) AS next_season,
+            at.at_season, at.at_episode, at.at_minute,
             date(COALESCE(w.started_at, w.created_at)) AS added_on
          FROM watchlist w JOIN titles t ON t.id = w.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = w.user_id
+         LEFT JOIN positions at ON at.watchlist_id = w.id
          WHERE w.user_id = ? AND w.deleted_at IS NULL ORDER BY w.created_at DESC, w.id DESC",
     )
     .bind(user.id)
@@ -83,8 +92,8 @@ async fn list(extract::State(app): extract::State<Movies>, user: CurrentUser) ->
 /// „vorgemerkt“ und „Schaue ich gerade“.
 async fn add(extract::State(app): extract::State<Movies>, user: CurrentUser, Json(input): Json<NewItem>) -> AppResult<(StatusCode, Json<serde_json::Value>)> {
     let started = if input.state.is_some() { Some(true) } else { input.started };
-    if input.kind == Kind::Film && started == Some(true) {
-        return Err(AppError::bad("„Schaue ich gerade“ gibt es nur bei Serien."));
+    if input.kind == Kind::Film && input.state.is_some() {
+        return Err(AppError::bad("Pausieren und Abbrechen gibt es nur bei Serien."));
     }
     let title_id = titles::title_id(&app, &user, input.kind, input.tmdb_id).await?;
     let mut tx = begin_write(&app.kit.db).await?;
@@ -94,7 +103,9 @@ async fn add(extract::State(app): extract::State<Movies>, user: CurrentUser, Jso
          ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL,
             created_at = CASE WHEN deleted_at IS NULL THEN created_at ELSE excluded.created_at END,
             started_at = CASE WHEN deleted_at IS NULL AND COALESCE(?3, TRUE) THEN COALESCE(started_at, excluded.started_at) ELSE excluded.started_at END,
-            state = CASE WHEN deleted_at IS NULL AND ?3 IS NULL THEN state ELSE excluded.state END
+            state = CASE WHEN deleted_at IS NULL AND ?3 IS NULL THEN state ELSE excluded.state END,
+            at_season = CASE WHEN deleted_at IS NULL THEN at_season END, at_episode = CASE WHEN deleted_at IS NULL THEN at_episode END,
+            at_minute = CASE WHEN deleted_at IS NULL THEN at_minute END
          RETURNING id",
     )
     .bind(user.id)
@@ -138,7 +149,8 @@ pub async fn take_off(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser,
 pub async fn put_on(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64) -> AppResult<Option<i64>> {
     let id = sqlx::query_scalar(
         "INSERT INTO watchlist (user_id, title_id) VALUES (?, ?)
-         ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = NULL, state = NULL
+         ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = NULL, state = NULL,
+            at_season = NULL, at_episode = NULL, at_minute = NULL
             WHERE deleted_at IS NOT NULL
          RETURNING id",
     )
@@ -166,7 +178,8 @@ pub async fn finish(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, t
 
 pub async fn active(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Option<Active>> {
     let row = sqlx::query_as(
-        "SELECT w.id, w.started_at IS NOT NULL AS started, w.state FROM watchlist w JOIN titles t ON t.id = w.title_id
+        "SELECT w.id, w.started_at IS NOT NULL AS started, w.state, at.at_season, at.at_episode, at.at_minute
+         FROM watchlist w JOIN titles t ON t.id = w.title_id LEFT JOIN positions at ON at.watchlist_id = w.id
          WHERE w.user_id = ? AND w.deleted_at IS NULL AND t.kind = ? AND t.tmdb_id = ?",
     )
     .bind(user.id)
@@ -245,7 +258,7 @@ mod tests {
     #[tokio::test]
     async fn schaue_ich_gerade_bis_zur_letzten_staffel() {
         let (_, app) = app("watchlist-angefangen").await;
-        let film = json!({ "kind": "film", "tmdb_id": 949, "started": true });
+        let film = json!({ "kind": "film", "tmdb_id": 949, "state": "pausiert" });
         assert_eq!(call(&app, "alice", "POST", "/api/watchlist", Some(film)).await.0, 400);
 
         let first = async || call(&app, "alice", "GET", "/api/watchlist", None).await.1[0].clone();

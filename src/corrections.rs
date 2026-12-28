@@ -239,10 +239,12 @@ async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
     .await?;
     if let Some(old) = before.watchlist {
         before.listed = sqlx::query_scalar(
-            "INSERT INTO watchlist (user_id, title_id, created_at, started_at, state)
-             SELECT w.user_id, t.id, w.created_at, CASE WHEN t.kind = 'serie' THEN w.started_at END, CASE WHEN t.kind = 'serie' THEN w.state END
-             FROM watchlist w JOIN titles t ON t.id = ?1 WHERE w.id = ?2 AND w.user_id = ?3
-             ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = excluded.started_at, state = excluded.state
+            "INSERT INTO watchlist (user_id, title_id, created_at, started_at, state, at_season, at_episode, at_minute, at_viewing)
+             SELECT w.user_id, t.id, w.created_at, CASE WHEN t.kind = o.kind THEN w.started_at END, CASE WHEN t.kind = o.kind THEN w.state END,
+                CASE WHEN t.kind = o.kind THEN w.at_season END, CASE WHEN t.kind = o.kind THEN w.at_episode END, CASE WHEN t.kind = o.kind THEN w.at_minute END, w.at_viewing
+             FROM watchlist w JOIN titles o ON o.id = w.title_id JOIN titles t ON t.id = ?1 WHERE w.id = ?2 AND w.user_id = ?3
+             ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = excluded.started_at, state = excluded.state,
+                at_season = excluded.at_season, at_episode = excluded.at_episode, at_minute = excluded.at_minute, at_viewing = excluded.at_viewing
                 WHERE deleted_at IS NOT NULL
              RETURNING id",
         )
@@ -363,6 +365,17 @@ mod tests {
 
         assert_eq!(call(&app, "alice", "POST", &format!("{SHOW}/restore"), None).await.0, 204);
         assert_eq!(all(&app, "alice").await, before);
+    }
+
+    #[tokio::test]
+    async fn stand_geht_nur_zu_einem_titel_derselben_art_mit() {
+        let (_, app) = app("korrektur-stand").await;
+        call(&app, "alice", "PUT", "/api/watchlist/position", Some(json!({ "kind": "film", "tmdb_id": 949, "minute": 45 }))).await;
+        assert_eq!(call(&app, "alice", "PUT", HEAT, Some(json!({ "kind": "film", "tmdb_id": 950 }))).await.0, 204);
+        let first = async || all(&app, "alice").await[1][0].clone();
+        assert_eq!((&first().await["title"], &first().await["at_minute"]), (&json!("Bald"), &json!(45)));
+        assert_eq!(call(&app, "alice", "PUT", "/api/titles/film/950/mine", Some(json!({ "kind": "serie", "tmdb_id": 1396 }))).await.0, 204);
+        assert_eq!((&first().await["started"], &first().await["at_minute"]), (&json!(false), &Value::Null));
     }
 
     #[tokio::test]

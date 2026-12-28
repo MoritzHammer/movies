@@ -138,8 +138,8 @@ export async function statsView({ root, query, signal }) {
           ].filter(([k]) => !kind || k === kind).map(([, label, test]) => ({ label, n: entries.filter(test).length }))), 'Einträge im Tagebuch')}
           ${panel('Dein Stand', barList([
             { label: 'Gesehen', n: titles },
-            ...(kind === 'film' ? [] : [{ label: 'Schaue ich gerade', n: list.filter((f) => f.started && !f.state).length },
-              ...[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => ({ label, n: list.filter((f) => f.state === key).length })).filter((b) => b.n)]),
+            { label: 'Schaue ich gerade', n: list.filter((f) => f.started && !f.state).length },
+            ...[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => ({ label, n: list.filter((f) => f.state === key).length })).filter((b) => b.n),
             { label: 'Auf der Watchlist', n: list.filter((f) => !f.started).length },
           ]), 'Titel insgesamt, über alle Jahre')}
         </div>

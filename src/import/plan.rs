@@ -116,7 +116,7 @@ pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)])
         .bind(user_id)
         .fetch_all(&mut *db)
         .await?;
-    let listed: Vec<(i64, String, bool)> = sqlx::query_as("SELECT title_id, substr(created_at, 1, 10), started_at IS NOT NULL FROM watchlist WHERE user_id = ? AND deleted_at IS NULL").bind(user_id).fetch_all(&mut *db).await?;
+    let listed: Vec<(i64, String, bool)> = sqlx::query_as("SELECT w.title_id, substr(w.created_at, 1, 10), w.started_at IS NOT NULL AND t.kind = 'serie' FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ? AND w.deleted_at IS NULL").bind(user_id).fetch_all(&mut *db).await?;
 
     let gone = Gone::load(&mut *db, user_id).await?;
     let live: HashSet<i64> = existing.iter().map(|e| e.title_id).collect();
@@ -146,8 +146,9 @@ pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)])
             letterboxd(&mut plan, title_id, &from_letterboxd, have);
         }
     }
-    for (title_id, since, started) in &listed {
-        if !started && plan.insert.iter().any(|i| i.title_id == *title_id && i.date >= *since) {
+    // Eine angefangene Serie läuft weiter, ein angefangener Film ist danach gesehen.
+    for (title_id, since, running) in &listed {
+        if !running && plan.insert.iter().any(|i| i.title_id == *title_id && i.date >= *since) {
             plan.seen.push(*title_id);
         }
     }
@@ -290,7 +291,8 @@ impl Plan {
         for (title_id, date) in &self.watchlist {
             sqlx::query(
                 "INSERT INTO watchlist (user_id, title_id, created_at) VALUES (?, ?, ? || 'T12:00:00Z')
-                 ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = NULL, state = NULL",
+                 ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = NULL, state = NULL,
+                    at_season = NULL, at_episode = NULL, at_minute = NULL",
             )
             .bind(user_id)
             .bind(title_id)

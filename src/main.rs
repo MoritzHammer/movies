@@ -14,6 +14,7 @@ mod ntfy;
 mod omdb;
 mod own;
 mod people;
+mod position;
 mod posters;
 mod search;
 mod streaming;
@@ -113,7 +114,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(streaming::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
         .merge(upcoming::routes(movies.clone()))
-        .merge(watchlist::routes(movies.clone()));
+        .merge(watchlist::routes(movies.clone()))
+        .merge(position::routes(movies.clone()));
     let router = app::<Web>(&movies.kit, api);
     Ok((movies, router))
 }

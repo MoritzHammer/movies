@@ -4,6 +4,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { mountStars } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
 import { addToWatchlist, logViewing, openViewing, setStarted, setState, today } from './film.js';
+import { openPosition, positionText } from './position.js';
 
 const icon = (path) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>`;
 export const ICONS = { watchlist: icon('M6 4h12v16l-6-5-6 5z'), laeuft: icon('M7 4l12 8-12 8z'), gesehen: icon('M4 12l6 6L20 6') };
@@ -17,9 +18,10 @@ export const latest = (viewings, season = null) => {
 /** Was gerade gilt. Wieder Vorgemerktes zählt als vorgemerkt, auch wenn es schon gesehen ist. */
 export const statusOf = (film) => (film.watchlist_id ? film.state ?? (film.started ? 'laeuft' : 'watchlist') : film.viewings.length ? 'gesehen' : '');
 
-/** Die Staffel nach der letzten gesehenen einer angefangenen Serie. */
+/** Die Staffel, in der man gerade ist: laut Stand, sonst die nach der letzten gesehenen. Nur bei angefangenen Serien. */
 export const nextSeason = (film) => {
-  if (!film.started) return null;
+  if (!film.started || film.kind !== 'serie') return null;
+  if (film.at_season) return film.at_season;
   const next = Math.max(0, ...film.viewings.map((v) => v.season ?? 0)) + 1;
   return film.seasons && next > film.seasons ? null : next;
 };
@@ -46,7 +48,7 @@ async function rate(film, value, onChanged) {
 /**
  * film braucht viewings, watchlist_id und started. refresh() holt nach jeder Änderung den neuen Stand:
  * Es gibt den Titel zurück oder nichts, wenn die Ansicht sich selbst neu zeichnet.
- * rest zeigt bei Serien zusätzlich „Pausiert“ und „Abgebrochen“.
+ * rest zeigt zusätzlich den Stand und bei Serien „Pausiert“ und „Abgebrochen“.
  */
 export function mountStatus(el, { film, refresh, rest = false }) {
   let current = film;
@@ -84,6 +86,7 @@ export function mountStatus(el, { film, refresh, rest = false }) {
     laeuft: () => change(() => setStarted(current, statusOf(current) !== 'laeuft')),
     pausiert: () => change(() => setState(current, current.state === 'pausiert' ? null : 'pausiert')),
     abgebrochen: () => change(() => setState(current, current.state === 'abgebrochen' ? null : 'abgebrochen')),
+    stand: () => openPosition({ film: current, season: nextSeason(current), onChanged: update }),
     gesehen: () => openViewing({ film: { ...current, id: null, rating: null, note: null, season: nextSeason(current) }, onChanged: update }),
   };
 
@@ -91,7 +94,8 @@ export function mountStatus(el, { film, refresh, rest = false }) {
     const status = statusOf(current);
     const button = (key, label) => html`<button type="button" data-status="${key}" aria-pressed="${status === key}" title="${label}">${ICONS[key]}<span>${label}</span></button>`;
     render(el, html`<div data-stars></div>
-      <div class="states" role="group" aria-label="Status">${button('watchlist', 'Watchlist')}${current.kind === 'serie' ? button('laeuft', 'Schaue ich') : ''}${button('gesehen', 'Gesehen')}</div>
+      <div class="states" role="group" aria-label="Status">${button('watchlist', 'Watchlist')}${button('laeuft', 'Schaue ich')}${button('gesehen', 'Gesehen')}</div>
+      ${rest ? html`<div><button type="button" class="btn" data-status="stand">${positionText(current) ? `Stand: ${positionText(current)}` : 'Stand merken'}</button></div>` : ''}
       ${rest && current.kind === 'serie' && status ? html`<div class="row" role="group" aria-label="Schaust du nicht weiter?">${[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => html`<button type="button" class="btn" data-status="${key}" aria-pressed="${status === key}">${label}</button>`)}</div>` : ''}`);
     mountStars($('[data-stars]', el), { value: latest(current.viewings)?.rating ?? null, onChange: (value) => change(() => rate(current, value, update)) });
     for (const btn of el.querySelectorAll('[data-status]')) btn.addEventListener('click', () => choose[btn.dataset.status]());
