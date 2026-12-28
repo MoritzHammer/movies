@@ -298,3 +298,14 @@ async fn von_der_watchlist_genommenes_bleibt_weg() {
     let preview = upload(&app, "alice", zip).await;
     assert_eq!((&preview["watchlist"], &preview["removed"]), (&json!(0), &json!(1)));
 }
+
+#[tokio::test]
+async fn angefangener_film_ist_nach_dem_import_gesehen() {
+    let (_, app) = app("import-angefangen").await;
+    call(&app, "alice", "PUT", "/api/watchlist/position", Some(json!({ "kind": "film", "tmdb_id": 949, "minute": 45 }))).await;
+    let today = call(&app, "alice", "GET", "/api/watchlist", None).await.1[0]["added_on"].as_str().unwrap().to_string();
+    let file = format!("Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n{today},Heat,1995,https://boxd.it/1,4,,,{today}\n");
+    assert_eq!(upload(&app, "alice", zip_file(&[("diary.csv", &file)])).await["seen"], 1);
+    confirm(&app, "alice", json!([])).await;
+    assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1, json!([]));
+}

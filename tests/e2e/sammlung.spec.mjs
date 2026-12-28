@@ -143,7 +143,7 @@ test('Titelseite: Sterne tippen trägt ein, Rückgängig stellt die Watchlist wi
   await expect(page.getByText('Ein Kommissar jagt').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Trailer' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=trailer-949');
   await expect(status(page, 'Watchlist')).toHaveAttribute('aria-pressed', 'true');
-  await expect(status(page, 'Schaue ich')).toHaveCount(0);
+  await expect(status(page, 'Schaue ich')).toHaveAttribute('aria-pressed', 'false');
 
   await mine.locator('[data-star="5"]').click();
   await expect(status(page, 'Gesehen')).toHaveAttribute('aria-pressed', 'true');

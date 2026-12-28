@@ -87,7 +87,7 @@ const watching = (page) => page.getByRole('button', { name: 'Schaue ich', exact:
 
 test('„Schaue ich“ von der Suche bis zur letzten Staffel', async ({ page }) => {
   await page.goto('/#/?status=laeuft');
-  await expect(page.getByText('Du schaust gerade keine Serie')).toBeVisible();
+  await expect(page.getByText('Du schaust gerade nichts')).toBeVisible();
   await (await pick(page, 'dark')).getByRole('button', { name: 'Schaue ich gerade' }).click();
   await expect(card(page, 'Dark')).toContainText('Staffel 1');
   await card(page, 'Dark').click();
@@ -104,9 +104,6 @@ test('„Schaue ich“ von der Suche bis zur letzten Staffel', async ({ page }) 
 });
 
 test('Auf der Serienseite anfangen und wieder nur vormerken', async ({ page }) => {
-  await page.goto('/#/titel/film/949');
-  await expect(page.getByRole('button', { name: 'Gesehen', exact: true })).toBeVisible();
-  await expect(watching(page)).toHaveCount(0);
   await page.goto('/#/titel/serie/70523');
   await watching(page).click();
   await expect(watching(page)).toHaveAttribute('aria-pressed', 'true');

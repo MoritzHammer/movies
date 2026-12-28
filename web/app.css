@@ -81,6 +81,10 @@
 .wall-over .states span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wall-over .states [aria-pressed="true"], .wall-over .states button:hover { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
 
+/* Stand merken: Staffel, Folge und Minute nebeneinander. */
+.position-fields { display: flex; gap: var(--space-3); }
+.position-fields .field { flex: 1 1 0; }
+
 /* Seite eines Titels: am Handy untereinander, sonst Plakat links. */
 .title-page { display: grid; gap: var(--space-6); }
 .title-poster .poster { display: block; width: min(100%, 240px); margin-inline: auto; }

@@ -30,6 +30,8 @@ Mit `XTREAM_URL`, `XTREAM_USERNAME` und `XTREAM_PASSWORD` in der `.env` gleicht 
 
 Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ein. Solche Titel sieht nur, wer sie angelegt hat. „Falscher Titel?“ auf der Titelseite hängt alle Einträge an den richtigen Titel um, „Aus meiner Sammlung entfernen“ nimmt sie weg. Import und Letterboxd holen beides nicht zurück.
 
+„Stand merken“ auf der Titelseite hält fest, wo du gerade bist: bei Serien Staffel, Folge und Minute, bei Filmen die Minute. Der Stand steht auch auf dem Plakat unter „Läuft“ und verschwindet, sobald du den Film oder die Staffel als gesehen einträgst.
+
 „Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
 
 „Was schauen wir heute?“ unter „Entdecken“ und im Zufallstipp der Watchlist schlägt drei vorgemerkte Titel vor, die zu eurer Zeit und Lust passen und bei deinen Diensten laufen.

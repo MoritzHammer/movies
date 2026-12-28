@@ -51,26 +51,29 @@ struct Row {
     note: Option<String>,
     tmdb_id: i64,
     imdb_id: Option<String>,
+    episode: Option<i64>,
+    minute: Option<i64>,
 }
 
 async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<Response> {
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched_on AS date, v.rating, v.note, t.tmdb_id, t.imdb_id
+        "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched_on AS date, v.rating, v.note, t.tmdb_id, t.imdb_id, NULL AS episode, NULL AS minute
          FROM viewings v JOIN titles t ON t.id = v.title_id WHERE v.user_id = ?1 AND v.deleted_at IS NULL
          UNION ALL
-         SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' WHEN w.state = 'pausiert' THEN 'Pausiert' WHEN w.state = 'abgebrochen' THEN 'Abgebrochen' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, NULL, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id
-         FROM watchlist w JOIN titles t ON t.id = w.title_id WHERE w.user_id = ?1 AND w.deleted_at IS NULL
+         SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' WHEN w.state = 'pausiert' THEN 'Pausiert' WHEN w.state = 'abgebrochen' THEN 'Abgebrochen' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, at.at_season, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id, at.at_episode, at.at_minute
+         FROM watchlist w JOIN titles t ON t.id = w.title_id LEFT JOIN positions at ON at.watchlist_id = w.id WHERE w.user_id = ?1 AND w.deleted_at IS NULL
          ORDER BY 1, 7 DESC",
     )
     .bind(user.id)
     .fetch_all(&app.kit.db)
     .await?;
-    let head = ["Liste", "Art", "Titel", "Originaltitel", "Jahr", "Staffel", "Datum", "Sterne", "Notiz", "TMDB", "IMDb"];
+    let head = ["Liste", "Art", "Titel", "Originaltitel", "Jahr", "Staffel", "Datum", "Sterne", "Notiz", "TMDB", "IMDb", "Folge", "Minute"];
     let cells = rows.into_iter().map(|r| {
         let number = |n: Option<i64>| n.map(|n| n.to_string());
         vec![
             Some(r.list), Some(r.kind), Some(r.title), Some(r.original_title), number(r.year), number(r.season),
             Some(r.date), stars(r.rating), r.note, Some(r.tmdb_id).filter(|&id| !is_own(id)).map(|id| id.to_string()), r.imdb_id,
+            number(r.episode), number(r.minute),
         ]
     });
     file("movies.csv", &head, cells, csv::Writer::from_writer(vec![]))
@@ -136,11 +139,11 @@ mod tests {
 
         assert_eq!(
             text(&app, "alice", "/api/export/movies.csv").await,
-            "Liste,Art,Titel,Originaltitel,Jahr,Staffel,Datum,Sterne,Notiz,TMDB,IMDb\n\
-             Tagebuch,serie,Breaking Bad,Breaking Bad,2008,2,2026-01-03,5,,1396,tt0903747\n\
-             Tagebuch,film,Heat,\"The \"\"Heat\"\"\",1995,,2026-01-02,,,949,tt0113277\n\
-             Tagebuch,film,Heat,\"The \"\"Heat\"\"\",1995,,2025-01-02,4.5,\"Kino, \"\"Loge\"\"\",949,tt0113277\n\
-             Watchlist,serie,Breaking Bad,Breaking Bad,2008,,2026-01-05,,,1396,tt0903747\n"
+            "Liste,Art,Titel,Originaltitel,Jahr,Staffel,Datum,Sterne,Notiz,TMDB,IMDb,Folge,Minute\n\
+             Tagebuch,serie,Breaking Bad,Breaking Bad,2008,2,2026-01-03,5,,1396,tt0903747,,\n\
+             Tagebuch,film,Heat,\"The \"\"Heat\"\"\",1995,,2026-01-02,,,949,tt0113277,,\n\
+             Tagebuch,film,Heat,\"The \"\"Heat\"\"\",1995,,2025-01-02,4.5,\"Kino, \"\"Loge\"\"\",949,tt0113277,,\n\
+             Watchlist,serie,Breaking Bad,Breaking Bad,2008,,2026-01-05,,,1396,tt0903747,,\n"
         );
         assert_eq!(
             text(&app, "alice", "/api/export/letterboxd.csv").await,
@@ -149,7 +152,8 @@ mod tests {
              949,tt0113277,\"The \\\"Heat\\\"\",1995,,2026-01-02,true\n"
         );
         call(&app, "alice", "POST", "/api/watchlist", Some(json!({ "kind": "serie", "tmdb_id": 1396, "state": "pausiert" }))).await;
-        assert!(text(&app, "alice", "/api/export/movies.csv").await.contains("\nPausiert,serie,"));
+        call(&app, "alice", "PUT", "/api/watchlist/position", Some(json!({ "kind": "serie", "tmdb_id": 1396, "season": 3, "episode": 5, "minute": 23 }))).await;
+        assert!(text(&app, "alice", "/api/export/movies.csv").await.contains("\nPausiert,serie,Breaking Bad,Breaking Bad,2008,3,2026-01-05,,,1396,tt0903747,5,23\n"));
         sqlx::query("UPDATE viewings SET source = 'letterboxd' WHERE watched_on = '2025-01-02'").execute(&movies.kit.db).await.unwrap();
         assert_eq!(text(&app, "alice", "/api/export/letterboxd.csv").await.lines().count(), 2);
     }
