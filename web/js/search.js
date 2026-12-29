@@ -13,6 +13,7 @@ const LABELS = { film: 'Film', serie: 'Serie' };
 /**
  * Suchfeld mit Treffern. Gibt eine Funktion zurück, die laufende Anfragen beendet.
  * kind zeigt nur Filme oder nur Serien. suggestions stehen da, solange nichts gesucht wird.
+ * onPick bekommt den Titel und, außer bei selbst Eingetragenem, die angetippte Zeile.
  */
 export function mountSearch(el, { query = '', kind = '', suggestions = [], hint = '', onQuery, onPick }) {
   const id = `film-search-${++nextId}`;
@@ -84,7 +85,7 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
   });
   hits.addEventListener('click', (e) => {
     const film = e.target.closest('[data-film]');
-    if (film) onPick(films[film.dataset.film]);
+    if (film) onPick(films[film.dataset.film], film);
     else if (e.target.closest('[data-more]')) load(page + 1);
     else if (e.target.closest('[data-retry]')) load(1);
   });

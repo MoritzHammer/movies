@@ -24,6 +24,7 @@ import { titleView } from './title.js';
 import { tonightView } from './tonight.js';
 import { topTenView } from './top-ten.js';
 import { upcomingView } from './upcoming.js';
+import { yearListView } from './year-list.js';
 
 initShell();
 initBackground();
@@ -44,6 +45,7 @@ const router = startRouter({
     { path: '/gruppen', tab: 'mehr', view: groupsView },
     { path: '/gruppe/:id', tab: 'mehr', view: groupView },
     { path: '/neu', tab: 'sammlung', view: newsView },
+    { path: '/jahr', tab: 'sammlung', view: yearListView },
     { path: '/starts', tab: 'sammlung', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },

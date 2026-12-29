@@ -27,6 +27,7 @@ mod tmdb;
 mod top_ten;
 mod upcoming;
 mod watchlist;
+mod year_list;
 
 use std::sync::Arc;
 
@@ -121,7 +122,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(upcoming::routes(movies.clone()))
         .merge(watchlist::routes(movies.clone()))
         .merge(position::routes(movies.clone()))
-        .merge(priority::routes(movies.clone()));
+        .merge(priority::routes(movies.clone()))
+        .merge(year_list::routes(movies.clone()));
     let router = app::<Web>(&movies.kit, api);
     Ok((movies, router))
 }

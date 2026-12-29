@@ -63,6 +63,9 @@ async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
          UNION ALL
          SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' WHEN w.state = 'pausiert' THEN 'Pausiert' WHEN w.state = 'abgebrochen' THEN 'Abgebrochen' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, at.at_season, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id, at.at_episode, at.at_minute, CASE WHEN w.started_at IS NULL THEN w.priority END
          FROM watchlist w JOIN titles t ON t.id = w.title_id LEFT JOIN positions at ON at.watchlist_id = w.id WHERE w.user_id = ?1 AND w.deleted_at IS NULL
+         UNION ALL
+         SELECT 'Watchlist ' || y.year, t.kind, t.title, t.original_title, t.year, NULL, substr(y.added_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id, NULL, NULL, NULL
+         FROM year_list y JOIN titles t ON t.id = y.title_id WHERE y.user_id = ?1 AND y.deleted_at IS NULL
          ORDER BY 1, 7 DESC",
     )
     .bind(user.id)

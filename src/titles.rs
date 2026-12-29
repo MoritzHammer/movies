@@ -15,7 +15,7 @@ use crate::{
     tmdb::{Kind, Person, Providers, Title},
     iptv::{self, Wanted},
     jellyfin,
-    own, people, posters, watchlist, Movies,
+    own, people, posters, watchlist, year_list, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
@@ -47,6 +47,8 @@ struct Details {
     at_minute: Option<i64>,
     /// Bei Vorgemerktem, was als Nächstes dran ist, bei Gesehenem, was man bald wieder sehen will.
     priority: Option<i64>,
+    /// Jahre, für die der Titel vorgemerkt ist, siehe `year_list`.
+    list_years: Vec<i64>,
     /// Seite des Titels bei Jellyseerr, wenn es eingerichtet ist.
     jellyseerr: Option<String>,
     /// Der Nutzer hat IPTV gewählt, und der Anbieter führt den Titel.
@@ -76,6 +78,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         at_episode: listed.and_then(|l| l.at_episode),
         at_minute: listed.and_then(|l| l.at_minute),
         priority: listed.and_then(|l| l.priority).or_else(|| viewings.first()?.priority),
+        list_years: year_list::years_of(&app, &user, kind, tmdb_id).await?,
         jellyseerr: app.jellyseerr.as_ref().filter(|_| !own::is_own(tmdb_id)).map(|j| j.link(kind, tmdb_id)),
         iptv,
         jellyfin: jellyfin::has(&app, &user, kind, tmdb_id).await?,
@@ -202,6 +205,7 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
         "DELETE FROM titles WHERE fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
             AND NOT EXISTS (SELECT 1 FROM viewings WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM watchlist WHERE title_id = titles.id)
+            AND NOT EXISTS (SELECT 1 FROM year_list WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM poster_choices WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM favorites WHERE title_id = titles.id)
             AND NOT EXISTS (SELECT 1 FROM corrections WHERE title_id = titles.id OR to_title_id = titles.id)

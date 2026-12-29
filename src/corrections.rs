@@ -14,7 +14,7 @@ use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
-use crate::{priority, titles, tmdb::Kind, top_ten, watchlist, Movies};
+use crate::{priority, titles, tmdb::Kind, top_ten, watchlist, year_list, Movies};
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -34,6 +34,11 @@ struct Before {
     /// Zeile auf der Watchlist, die der richtige Titel dafür bekommen hat.
     listed: Option<i64>,
     favorite: Option<i64>,
+    /// Zeilen der Jahreslisten, die verschwunden sind, und die, die der richtige Titel dafür bekommen hat.
+    #[serde(default)]
+    years: Vec<i64>,
+    #[serde(default)]
+    listed_years: Vec<i64>,
     /// Frühere Korrekturen, die auf diesen Titel zeigten.
     pointing_here: Vec<i64>,
 }
@@ -114,9 +119,11 @@ async fn take_away(tx: &mut Tx, user: &CurrentUser, title_id: i64) -> AppResult<
         watchlist: watchlist::take_off(tx, user, title_id).await?,
         listed: None,
         favorite: sqlx::query_scalar("DELETE FROM favorites WHERE user_id = ? AND title_id = ? RETURNING position").bind(user.id).bind(title_id).fetch_optional(&mut **tx).await?,
+        years: year_list::take_off(tx, user, title_id).await?,
+        listed_years: vec![],
         pointing_here: pointing_here(tx, user, title_id).await?,
     };
-    if before.viewings.is_empty() && before.watchlist.is_none() && before.favorite.is_none() {
+    if before.viewings.is_empty() && before.watchlist.is_none() && before.favorite.is_none() && before.years.is_empty() {
         return Err(AppError::NotFound);
     }
     Ok(before)
@@ -257,6 +264,7 @@ async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
     if let (Some(position), true) = (before.favorite, kind == target.kind) {
         sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
     }
+    before.listed_years = year_list::hand_over(&mut tx, &user, &before.years, to).await?;
     priority::hand_over(&mut tx, &user, title_id, to).await?;
     top_ten::hand_over(&mut tx, &user, title_id, to).await?;
     // Ist die Zuordnung beim Import von Hand bestätigt worden, gilt ab jetzt die neue.
@@ -289,6 +297,7 @@ async fn restore(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
         sqlx::query("DELETE FROM favorites WHERE user_id = ? AND title_id = ? AND position = ?").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
         sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(title_id).bind(position).execute(&mut *tx).await?;
     }
+    year_list::take_back(&mut tx, &user, &before.years, &before.listed_years).await?;
     priority::take_back(&mut tx, &user, title_id, to).await?;
     top_ten::take_back(&mut tx, &user, title_id, to).await?;
     sqlx::query("UPDATE import_matches SET title_id = ?1 WHERE user_id = ?2 AND title_id = ?3").bind(title_id).bind(user.id).bind(to).execute(&mut *tx).await?;

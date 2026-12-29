@@ -34,6 +34,8 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Priorität“ auf der Titelseite sagt von 1 bis 10, wie bald du etwas Vorgemerktes sehen willst. Sie steht auf dem Plakat, und die Watchlist beginnt mit der höchsten. Bei Gesehenem heißt das Feld „Wann wieder schauen?“, unter „Gesehen“ zeigt „Wieder schauen“ nur diese Titel. Die Priorität gilt, bis du den Titel anfängst oder (wieder) siehst.
 
+„Watchlist 2027“ über der Watchlist und unter „Mehr“ sammelt, was du in einem Jahr sehen willst, und hakt ab, was du dann einträgst. Ein Titel kommt dort oder auf seiner Seite dazu, für dieses und das nächste Jahr. Eine Serie gilt als gesehen, wenn du sie ganz oder ihre neueste Staffel einträgst.
+
 „Top 10 wählen“ in der Statistik hält je Jahr deine zehn besten Filme und Serien fest, aus allem, was du in dem Jahr gesehen hast. Die Liste lässt sich als Bild teilen.
 
 „Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
