@@ -284,6 +284,37 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
   .tonight-film .poster { width: 100%; }
 }
 
+/* Film-Tierlist: links der Rang, rechts die Plakate. */
+.tier-board { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.tier-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); }
+.tier-row + .tier-row { border-top: 1px solid var(--line-strong); }
+.tier-name { display: grid; place-items: center; padding: var(--space-1); font-size: var(--text-sm); font-weight: 700; line-height: 1.25; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.tier-0 { background: var(--green); color: var(--on-color); }
+.tier-1 { background: color-mix(in srgb, var(--green) 45%, var(--yellow)); color: var(--on-yellow); }
+.tier-2 { background: var(--yellow); color: var(--on-yellow); }
+.tier-3 { background: color-mix(in srgb, var(--red) 45%, var(--yellow)); color: var(--on-yellow); }
+.tier-4 { background: var(--red); color: var(--on-color); }
+.tier-5 { background: var(--surface-2); color: var(--ink); }
+.tier-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: var(--space-1); min-height: 88px; padding: var(--space-1); }
+.tier-row.is-over .tier-films { outline: 2px dashed var(--red); outline-offset: -2px; }
+.tier-film { display: block; width: 100%; border-radius: var(--radius-md); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tier-film .poster { display: block; border-radius: var(--radius-md); font-size: var(--text-xs); }
+.tier-film[aria-pressed="true"] .poster { outline: 3px solid var(--red); outline-offset: -1px; }
+/* Bleibt beim Scrollen in Reichweite, am Handy über der unteren Leiste. */
+.tier-bar { position: sticky; bottom: var(--space-4); z-index: var(--z-sticky); padding: var(--space-3); background: var(--paper); border: 1px solid var(--ink); border-radius: var(--radius-md); }
+.tier-bar-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.tier-bar-head .list-row-title { min-width: 0; overflow-wrap: anywhere; }
+.tier-targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.tier-targets .tier-name { min-height: var(--tap); border-radius: var(--radius-md); }
+.tier-targets :disabled { opacity: 0.35; }
+@media (max-width: 960px) { .tier-bar { bottom: calc(82px + env(safe-area-inset-bottom)); } }
+@media (min-width: 641px) {
+  .tier-row { grid-template-columns: 140px minmax(0, 1fr); }
+  .tier-row .tier-name { font-size: var(--text-lg); }
+  .tier-films { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); min-height: 120px; }
+  .tier-targets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
 /* Bunt: eigene Flächen gehen mit den Tönen des Kits mit. */
 .is-bunt .kpi, .is-bunt .news-hint, .is-bunt .memory { background: var(--bunt-surface-blue); }
 .is-bunt .kpi--red { background: var(--bunt-surface-red); }

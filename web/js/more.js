@@ -10,7 +10,7 @@ export function moreView({ root }) {
     <div class="page-head"><h1 class="section-title">Mehr</h1></div>
     <div class="stack stack--loose">
       <section class="stack stack--tight"><h2 class="shelf-title">Ansehen</h2><ul class="list">
-        ${row('#/statistik', 'Statistik', 'Lieblingstitel, Top 10, Bewertungen und Jahresrückblick')}
+        ${row('#/statistik', 'Statistik', 'Lieblingstitel, Top 10, Tierlist, Bewertungen und Jahresrückblick')}
         ${row('#/gruppen', 'Gruppen', 'Watchlists zusammenlegen und sehen, was ihr alle wollt')}
         ${row('#/neu', 'Neu für dich', 'Einladungen, neue Staffeln und Vorschläge aus Jellyfin')}
         ${row('#/starts', 'Kommende Starts', 'Filme deiner Watchlist und neue Staffeln, auf Wunsch mit Nachricht')}
