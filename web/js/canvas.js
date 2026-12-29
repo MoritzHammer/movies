@@ -74,6 +74,18 @@ export function drawPoster(ctx, img, film, { x, y, width, height }) {
   ctx.restore();
 }
 
+/** Freie Plätze füllt eine Bauhaus-Form, damit auch wenige Titel ein ganzes Bild ergeben. */
+export function drawShape(ctx, i, { x, y, width, height }) {
+  const size = Math.min(width, height);
+  const [cx, cy] = [x + width / 2, y + height / 2];
+  ctx.fillStyle = color(['--red', '--yellow', '--blue'][i % 3]);
+  ctx.beginPath();
+  if (i % 3 === 0) ctx.arc(cx, cy, size / 2, 0, 2 * Math.PI);
+  else if (i % 3 === 1) ctx.rect(cx - size / 2, cy - size / 2, size, size);
+  else { ctx.moveTo(cx - size / 2, cy + size / 2); ctx.arc(cx - size / 2, cy + size / 2, size, -Math.PI / 2, 0); }
+  ctx.fill();
+}
+
 /** Macht aus dem fertigen Bild eine Datei und gibt frei, was beim Tippen passiert: Teilen-Menü oder Speichern. */
 export function readyToShare(button, canvas, title) {
   // Vorab fertig, denn das Teilen-Menü öffnet sich nur unmittelbar nach dem Tippen.
