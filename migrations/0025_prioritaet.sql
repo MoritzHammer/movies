@@ -21,9 +21,10 @@ CREATE TABLE rewatch (
 
 -- Was davon noch gilt: nur bei Gesehenem, das nicht auf der Watchlist steht, und nur bis zur nächsten Sichtung.
 -- Nachgetragene ältere Sichtungen zählen nicht. Löscht man die neue Sichtung wieder, ist die Priorität zurück.
+-- Sind alle Sichtungen von damals gelöscht, gilt sie auch für neu Eingetragenes nicht mehr.
 CREATE VIEW rewatches AS
 SELECT r.user_id, r.title_id, r.priority FROM rewatch r
-WHERE EXISTS (SELECT 1 FROM viewings v WHERE v.user_id = r.user_id AND v.title_id = r.title_id AND v.deleted_at IS NULL)
+WHERE EXISTS (SELECT 1 FROM viewings v WHERE v.user_id = r.user_id AND v.title_id = r.title_id AND v.deleted_at IS NULL AND v.id <= r.at_viewing)
     AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.user_id = r.user_id AND w.title_id = r.title_id AND w.deleted_at IS NULL)
     AND NOT EXISTS (SELECT 1 FROM viewings v WHERE v.user_id = r.user_id AND v.title_id = r.title_id AND v.deleted_at IS NULL
         AND v.id > r.at_viewing AND v.watched_on >= r.day);

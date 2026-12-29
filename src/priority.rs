@@ -177,6 +177,13 @@ mod tests {
         assert_eq!(get(&app, "alice").await, Value::Null);
         call(&app, "alice", "DELETE", &format!("/api/diary/{}", entry["id"]), None).await;
         assert_eq!(get(&app, "alice").await, 9);
+        // Alles gelöscht und mit altem Datum neu eingetragen: Es geht ohne los.
+        for old in call(&app, "alice", "GET", "/api/diary", None).await.1.as_array().unwrap() {
+            call(&app, "alice", "DELETE", &format!("/api/diary/{}", old["id"]), None).await;
+        }
+        log(&app, "alice", "2026-01-02").await;
+        assert_eq!(get(&app, "alice").await, Value::Null);
+        set(&app, "alice", json!(6)).await;
         // Wieder vorgemerkt zählt die Priorität der Watchlist.
         list(&app, "alice").await;
         assert_eq!(get(&app, "alice").await, Value::Null);
