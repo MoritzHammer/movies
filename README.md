@@ -32,6 +32,8 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Stand merken“ auf der Titelseite hält fest, wo du gerade bist: bei Serien Staffel, Folge und Minute, bei Filmen die Minute. Der Stand steht auch auf dem Plakat unter „Läuft“ und verschwindet, sobald du den Film oder die Staffel als gesehen einträgst.
 
+„Priorität“ auf der Titelseite sagt von 1 bis 10, wie bald du etwas Vorgemerktes sehen willst. Sie steht auf dem Plakat, und die Watchlist beginnt mit der höchsten. Bei Gesehenem heißt das Feld „Wann wieder schauen?“, unter „Gesehen“ zeigt „Wieder schauen“ nur diese Titel. Die Priorität gilt, bis du den Titel anfängst oder (wieder) siehst.
+
 „Top 10 wählen“ in der Statistik hält je Jahr deine zehn besten Filme und Serien fest, aus allem, was du in dem Jahr gesehen hast. Die Liste lässt sich als Bild teilen.
 
 „Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.

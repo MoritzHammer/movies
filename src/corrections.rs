@@ -14,7 +14,7 @@ use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
-use crate::{titles, tmdb::Kind, top_ten, watchlist, Movies};
+use crate::{priority, titles, tmdb::Kind, top_ten, watchlist, Movies};
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -239,12 +239,12 @@ async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
     .await?;
     if let Some(old) = before.watchlist {
         before.listed = sqlx::query_scalar(
-            "INSERT INTO watchlist (user_id, title_id, created_at, started_at, state, at_season, at_episode, at_minute, at_viewing)
+            "INSERT INTO watchlist (user_id, title_id, created_at, started_at, state, at_season, at_episode, at_minute, at_viewing, priority)
              SELECT w.user_id, t.id, w.created_at, CASE WHEN t.kind = o.kind THEN w.started_at END, CASE WHEN t.kind = o.kind THEN w.state END,
-                CASE WHEN t.kind = o.kind THEN w.at_season END, CASE WHEN t.kind = o.kind THEN w.at_episode END, CASE WHEN t.kind = o.kind THEN w.at_minute END, w.at_viewing
+                CASE WHEN t.kind = o.kind THEN w.at_season END, CASE WHEN t.kind = o.kind THEN w.at_episode END, CASE WHEN t.kind = o.kind THEN w.at_minute END, w.at_viewing, w.priority
              FROM watchlist w JOIN titles o ON o.id = w.title_id JOIN titles t ON t.id = ?1 WHERE w.id = ?2 AND w.user_id = ?3
              ON CONFLICT (user_id, title_id) DO UPDATE SET deleted_at = NULL, created_at = excluded.created_at, started_at = excluded.started_at, state = excluded.state,
-                at_season = excluded.at_season, at_episode = excluded.at_episode, at_minute = excluded.at_minute, at_viewing = excluded.at_viewing
+                at_season = excluded.at_season, at_episode = excluded.at_episode, at_minute = excluded.at_minute, at_viewing = excluded.at_viewing, priority = excluded.priority
                 WHERE deleted_at IS NOT NULL
              RETURNING id",
         )
@@ -257,6 +257,7 @@ async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
     if let (Some(position), true) = (before.favorite, kind == target.kind) {
         sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
     }
+    priority::hand_over(&mut tx, &user, title_id, to).await?;
     top_ten::hand_over(&mut tx, &user, title_id, to).await?;
     // Ist die Zuordnung beim Import von Hand bestätigt worden, gilt ab jetzt die neue.
     sqlx::query("UPDATE import_matches SET title_id = ? WHERE user_id = ? AND title_id = ?").bind(to).bind(user.id).bind(title_id).execute(&mut *tx).await?;
@@ -288,6 +289,7 @@ async fn restore(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
         sqlx::query("DELETE FROM favorites WHERE user_id = ? AND title_id = ? AND position = ?").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
         sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(title_id).bind(position).execute(&mut *tx).await?;
     }
+    priority::take_back(&mut tx, &user, title_id, to).await?;
     top_ten::take_back(&mut tx, &user, title_id, to).await?;
     sqlx::query("UPDATE import_matches SET title_id = ?1 WHERE user_id = ?2 AND title_id = ?3").bind(title_id).bind(user.id).bind(to).execute(&mut *tx).await?;
     sqlx::query("UPDATE corrections SET to_title_id = ? WHERE user_id = ? AND title_id IN (SELECT value FROM json_each(?))")
