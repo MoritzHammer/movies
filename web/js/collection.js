@@ -7,6 +7,7 @@ import { filmInfo, filmLink, poster } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
 import { loadJellyfin } from './jellyfin.js';
 import { mountNewsHint } from './news.js';
+import { priorityBadge } from './priority.js';
 import { positionShort, positionText } from './position.js';
 import { justWatch, loadStreaming, logo } from './streaming.js';
 import { ICONS, latest, mountStatus, nextSeason, statusOf } from './status.js';
@@ -15,10 +16,13 @@ const SORT_KEY = 'movies.sammlung';
 const TABS = [['', 'Alle'], ['laeuft', 'Läuft'], ['gesehen', 'Gesehen'], ['watchlist', 'Watchlist']];
 const REST = { key: 'stand', label: 'Angefangene Serien', options: () => [['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']], test: (f, v) => statusOf(f) === v };
 const FILTERS = [KIND, STARS, REST];
+/** Jede Liste merkt sich ihre Sortierung: Watchlist und „Wieder schauen“ beginnen nach Priorität, alles andere mit dem Neuesten. */
+const sortKey = (list) => (list ? `${SORT_KEY}.${list}` : SORT_KEY);
 /** Fehlt eine Angabe, steht der Titel am Ende. Bei Gleichstand gilt die Reihenfolge von „Zuletzt“. */
 const by = (value) => (a, b) => (value(a) ?? 1e9) - (value(b) ?? 1e9);
 const SORTS = {
   neu: ['Zuletzt gesehen oder hinzugefügt', () => 0],
+  prio: ['Priorität, höchste zuerst', by((f) => (f.priority ? -f.priority : null))],
   sterne: ['Deine besten zuerst', by((f) => (f.rating ? -f.rating : null))],
   beste: ['Beste bei TMDB', by((f) => (f.tmdb_votes > 0 ? -f.tmdb_rating : null))],
   kurz: ['Kürzeste zuerst', by((f) => f.runtime)],
@@ -28,6 +32,7 @@ const EMPTY = {
   '': ['Noch nichts in der Sammlung', 'Mit „+ Film“ trägst du ein, was du gesehen hast oder noch sehen willst.'],
   laeuft: ['Du schaust gerade nichts', 'Tippe bei einem Titel auf „Schaue ich“, dann steht er hier.'],
   gesehen: ['Noch nichts eingetragen', 'Mit „+ Film“ trägst du ein, was du gesehen hast.'],
+  wieder: ['Nichts zum Wiederschauen', 'Wähle auf der Seite eines gesehenen Titels, wie bald du ihn wieder schauen willst.'],
   watchlist: ['Noch nichts vorgemerkt', 'Mit „+ Film“ suchst du etwas aus und tippst auf „Auf die Watchlist“.'],
 };
 
@@ -62,8 +67,11 @@ export function tag(film, services) {
   return html`<span class="badge badge--icon">${ICONS[status]}<span class="visually-hidden">${status === 'gesehen' ? 'Gesehen' : 'Watchlist'}</span></span>`;
 }
 
-const card = (film, services) => html`
-  <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${tag(film, services)}</a></li>`;
+/** Gesehenes, das man bald noch einmal sehen will. */
+const isAgain = (film) => statusOf(film) === 'gesehen' && !!film.priority;
+
+const card = (film, services, again) => html`
+  <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${tag(film, services)}${again || statusOf(film) === 'watchlist' ? priorityBadge(film) : ''}</a></li>`;
 
 /** Zieht einen Titel. „Noch einmal“ nimmt nie denselben zweimal hintereinander. */
 function openTip(films, placesOf) {
@@ -89,6 +97,7 @@ export async function collectionView({ root, query, signal }) {
   let active = readFilters(FILTERS, query);
   let onlyMine = query.get('dienste') === '1';
   let onlyJellyfin = query.get('jellyfin') === '1';
+  let onlyAgain = query.get('wieder') === '1';
   let streaming = null; // null heißt: noch nicht geladen
   let jellyfin = null;
   let all = [];
@@ -121,7 +130,7 @@ export async function collectionView({ root, query, signal }) {
     status = nextStatus;
     active = nextActive;
     // Steht in der Adresse, damit Zurück von einem Titel die Auswahl behält.
-    const params = new URLSearchParams({ ...(status && { status }), ...(status === 'watchlist' && onlyMine && { dienste: '1' }), ...(status === 'watchlist' && onlyJellyfin && { jellyfin: '1' }), ...active });
+    const params = new URLSearchParams({ ...(status && { status }), ...(status === 'watchlist' && onlyMine && { dienste: '1' }), ...(status === 'watchlist' && onlyJellyfin && { jellyfin: '1' }), ...(status === 'gesehen' && onlyAgain && { wieder: '1' }), ...active });
     history.replaceState(null, '', params.size ? `#/?${params}` : '#/');
     draw();
     if (status === 'watchlist' && !streaming) loadServices();
@@ -150,20 +159,23 @@ export async function collectionView({ root, query, signal }) {
   function draw() {
     if (signal.aborted) return;
     stale = false;
-    const saved = localStorage.getItem(SORT_KEY);
-    const sort = Object.hasOwn(SORTS, saved ?? '') ? saved : 'neu';
-    const inTab = all.filter((f) => !status || (status === 'gesehen' ? f.viewings.length : statusOf(f) === status));
+    const again = status === 'gesehen' && onlyAgain;
+    const list = again ? 'wieder' : status === 'watchlist' ? status : '';
+    const saved = localStorage.getItem(sortKey(list));
+    const usual = list ? 'prio' : 'neu';
+    const sort = Object.hasOwn(SORTS, saved ?? '') ? saved : usual;
+    const inTab = all.filter((f) => !status || (status === 'gesehen' ? f.viewings.length && (!again || isAgain(f)) : statusOf(f) === status));
     const listed = status === 'watchlist';
     // Ohne gewählte Dienste gäbe es nichts zu zeigen, dann bleibt alles stehen.
     const mine = listed && onlyMine && streaming?.chosen !== false;
     const there = listed && onlyJellyfin && jellyfin?.connected !== false;
     const films = applyFilters(FILTERS, active, inTab).filter((f) => (!mine || streaming?.titles.has(keyOf(f))) && (!there || jellyfin?.titles.has(keyOf(f)))).sort(SORTS[sort][1]);
-    const focused = root.contains(document.activeElement) && ['[data-mine]', '[data-there]'].find((s) => document.activeElement.matches(s));
+    const focused = root.contains(document.activeElement) && ['[data-mine]', '[data-there]', '[data-again]'].find((s) => document.activeElement.matches(s));
     // Unter „Läuft“ führt ein Knopf zu dem, was ruht. Sonst fände man es nur über den Filter.
     const resting = status !== 'laeuft' ? [] : ['pausiert', 'abgebrochen'].map((key) => [key, all.filter((f) => statusOf(f) === key).length]).filter(([, n]) => n)
       .map(([key, n]) => html`<button type="button" class="btn" data-rest="${key}">${n} ${key}</button>`);
     const count = Object.keys(active).length;
-    const [emptyTitle, emptyText] = EMPTY[status];
+    const [emptyTitle, emptyText] = EMPTY[again ? 'wieder' : status];
     render(root, html`
       <h1 class="visually-hidden" tabindex="-1">Sammlung</h1>
       <div class="wall-bar">
@@ -182,9 +194,10 @@ export async function collectionView({ root, query, signal }) {
         ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
         ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}
         ${jellyfin?.problem ? html`<div class="alert-box" role="alert">${jellyfin.problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}</div>` : ''}
+      ${again || (status === 'gesehen' && all.some(isAgain)) ? html`<div class="wall-services"><button type="button" class="btn" data-again aria-pressed="${again}">Wieder schauen</button></div>` : ''}
       <div data-news></div>
       <p class="visually-hidden" role="status">${films.length === 1 ? '1 Titel' : `${films.length} Titel`}</p>
-      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && placesOf(f)))}</ul>`
+      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && placesOf(f), again))}</ul>`
         : (mine && !streaming) || (there && !jellyfin) ? html`<p class="meta-label">Ich sehe nach, was wo läuft …</p>`
         : mine && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Gerade läuft nichts davon</h2><p class="body-copy">Von deiner Watchlist gibt es zurzeit nichts bei deinen Diensten.</p></div>`
         : there && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Nichts davon auf Jellyfin</h2><p class="body-copy">Von deiner Watchlist gibt es dort zurzeit nichts.</p></div>`
@@ -201,12 +214,13 @@ export async function collectionView({ root, query, signal }) {
     if (focused) $(focused, root)?.focus({ preventScroll: true });
     $('[data-mine]', root)?.addEventListener('click', () => { onlyMine = !mine; go(status, active); $('[data-mine]', root)?.focus({ preventScroll: true }); });
     $('[data-there]', root)?.addEventListener('click', () => { onlyJellyfin = !there; go(status, active); });
+    $('[data-again]', root)?.addEventListener('click', () => { onlyAgain = !again; go(status, active); });
     $('[data-clear]', root)?.addEventListener('click', () => { go(status, {}); $('[data-filter]', root).focus(); });
     $('[data-filter]', root).addEventListener('click', async () => {
       const next = await askFilters({ filters: FILTERS, all, active, sorts: Object.entries(SORTS).map(([key, [label]]) => [key, label]), sort });
       if (!next || signal.aborted) return;
-      const { sort: chosen = 'neu', ...filters } = next;
-      localStorage.setItem(SORT_KEY, chosen);
+      const { sort: chosen = usual, ...filters } = next;
+      localStorage.setItem(sortKey(list), chosen);
       go(status, filters);
       $('[data-filter]', root).focus();
     });

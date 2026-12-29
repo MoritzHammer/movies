@@ -81,6 +81,9 @@
 .wall-over .states span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wall-over .states [aria-pressed="true"], .wall-over .states button:hover { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
 
+/* Priorität: oben links auf dem Plakat, unten stehen Status und Sterne. */
+.wall a > .badge--prio { top: 0; bottom: auto; border-radius: var(--radius-md) 0 var(--radius-md) 0; }
+
 /* Stand merken: Staffel, Folge und Minute nebeneinander. */
 .position-fields { display: flex; gap: var(--space-3); }
 .position-fields .field { flex: 1 1 0; }

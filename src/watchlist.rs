@@ -36,6 +36,8 @@ struct Item {
     at_season: Option<i64>,
     at_episode: Option<i64>,
     at_minute: Option<i64>,
+    /// Nur bei Vorgemerktem, siehe `priority`.
+    priority: Option<i64>,
     /// Tag, an dem der Titel dazukam oder angefangen wurde.
     added_on: String,
 }
@@ -57,6 +59,7 @@ pub struct Active {
     pub at_season: Option<i64>,
     pub at_episode: Option<i64>,
     pub at_minute: Option<i64>,
+    pub priority: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -75,7 +78,7 @@ async fn list(extract::State(app): extract::State<Movies>, user: CurrentUser) ->
             t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, t.genres, w.started_at IS NOT NULL AS started, w.state,
             (SELECT MAX(v.season) + 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = w.user_id AND v.deleted_at IS NULL
                 HAVING MAX(v.season) < t.seasons) AS next_season,
-            at.at_season, at.at_episode, at.at_minute,
+            at.at_season, at.at_episode, at.at_minute, CASE WHEN w.started_at IS NULL THEN w.priority END AS priority,
             date(COALESCE(w.started_at, w.created_at)) AS added_on
          FROM watchlist w JOIN titles t ON t.id = w.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = w.user_id
@@ -178,7 +181,7 @@ pub async fn finish(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, t
 
 pub async fn active(app: &Movies, user: &CurrentUser, kind: Kind, tmdb_id: i64) -> AppResult<Option<Active>> {
     let row = sqlx::query_as(
-        "SELECT w.id, w.started_at IS NOT NULL AS started, w.state, at.at_season, at.at_episode, at.at_minute
+        "SELECT w.id, w.started_at IS NOT NULL AS started, w.state, at.at_season, at.at_episode, at.at_minute, CASE WHEN w.started_at IS NULL THEN w.priority END AS priority
          FROM watchlist w JOIN titles t ON t.id = w.title_id LEFT JOIN positions at ON at.watchlist_id = w.id
          WHERE w.user_id = ? AND w.deleted_at IS NULL AND t.kind = ? AND t.tmdb_id = ?",
     )

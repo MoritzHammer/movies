@@ -16,6 +16,7 @@ mod own;
 mod people;
 mod position;
 mod posters;
+mod priority;
 mod search;
 mod streaming;
 #[cfg(test)]
@@ -119,7 +120,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(top_ten::routes(movies.clone()))
         .merge(upcoming::routes(movies.clone()))
         .merge(watchlist::routes(movies.clone()))
-        .merge(position::routes(movies.clone()));
+        .merge(position::routes(movies.clone()))
+        .merge(priority::routes(movies.clone()));
     let router = app::<Web>(&movies.kit, api);
     Ok((movies, router))
 }

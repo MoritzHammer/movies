@@ -45,6 +45,8 @@ struct Details {
     at_season: Option<i64>,
     at_episode: Option<i64>,
     at_minute: Option<i64>,
+    /// Bei Vorgemerktem, was als Nächstes dran ist, bei Gesehenem, was man bald wieder sehen will.
+    priority: Option<i64>,
     /// Seite des Titels bei Jellyseerr, wenn es eingerichtet ist.
     jellyseerr: Option<String>,
     /// Der Nutzer hat IPTV gewählt, und der Anbieter führt den Titel.
@@ -64,6 +66,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
     let wanted = Wanted { kind, tmdb_id, title: title.title.clone(), original_title: title.original_title.clone(), year: title.year };
     let iptv = !iptv::available(&app, &user, &[wanted]).await?.is_empty();
     let listed = watchlist::active(&app, &user, kind, tmdb_id).await?;
+    let viewings = diary::entries(&app, &user, Some((kind, tmdb_id))).await?;
     Ok(Json(Details {
         title,
         watchlist_id: listed.map(|l| l.id),
@@ -72,11 +75,12 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         at_season: listed.and_then(|l| l.at_season),
         at_episode: listed.and_then(|l| l.at_episode),
         at_minute: listed.and_then(|l| l.at_minute),
+        priority: listed.and_then(|l| l.priority).or_else(|| viewings.first()?.priority),
         jellyseerr: app.jellyseerr.as_ref().filter(|_| !own::is_own(tmdb_id)).map(|j| j.link(kind, tmdb_id)),
         iptv,
         jellyfin: jellyfin::has(&app, &user, kind, tmdb_id).await?,
         people,
-        viewings: diary::entries(&app, &user, Some((kind, tmdb_id))).await?,
+        viewings,
     }))
 }
 

@@ -41,6 +41,8 @@ pub struct Entry {
     watched_on: String,
     rating: Option<i64>,
     note: Option<String>,
+    /// Wie bald man den Titel noch einmal sehen will, siehe `priority`. Gilt dem Titel, nicht dieser Sichtung.
+    pub priority: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -96,9 +98,10 @@ pub async fn entries(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>
     let rows = sqlx::query_as(
         "SELECT v.id, t.kind, t.tmdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster, t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime,
             (SELECT SUM(s.episodes) FROM title_seasons s WHERE s.title_id = t.id AND (s.season = v.season OR (v.season IS NULL AND s.air_date <= v.watched_on))) AS episodes,
-            v.season, v.watched_on, v.rating, v.note
+            v.season, v.watched_on, v.rating, v.note, r.priority
          FROM viewings v JOIN titles t ON t.id = v.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = v.user_id
+         LEFT JOIN rewatches r ON r.title_id = t.id AND r.user_id = v.user_id
          WHERE v.user_id = ?1 AND v.deleted_at IS NULL AND (?2 IS NULL OR (t.kind = ?2 AND t.tmdb_id = ?3))
          ORDER BY v.watched_on DESC, v.id DESC",
     )
@@ -215,7 +218,7 @@ mod tests {
         assert_eq!(
             list,
             json!([{ "id": entry["id"], "kind": "film", "tmdb_id": 949, "title": "Heat", "original_title": "Heat", "year": 1995, "poster": "/heat.jpg",
-                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": 170, "episodes": null, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null }])
+                "tmdb_rating": 7.9, "tmdb_votes": 7000, "seasons": null, "runtime": 170, "episodes": null, "season": null, "watched_on": "2026-01-02", "rating": 9, "note": null, "priority": null }])
         );
     }
 
