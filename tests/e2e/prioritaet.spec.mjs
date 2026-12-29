@@ -66,7 +66,8 @@ test('Gesehenes: „Wieder schauen“ zeigt nur Gewähltes, bis es wieder gesehe
   expect(await designProblems(page)).toEqual([]);
 
   await card(page, 'Heat').click();
-  await button(page, 'Gesehen').click();
+  // „Gesehen“ steht auch als Auswahl über der Sammlung, solange die Titelseite noch lädt.
+  await page.locator('[data-status="gesehen"]').click();
   await button(page, 'Speichern').click();
   await expect(page.getByLabel('Wann wieder schauen?')).toHaveValue('');
   await page.goto('/#/?status=gesehen&wieder=1');
