@@ -14,7 +14,7 @@ use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
-use crate::{titles, tmdb::Kind, watchlist, Movies};
+use crate::{titles, tmdb::Kind, top_ten, watchlist, Movies};
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -257,6 +257,7 @@ async fn correct(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
     if let (Some(position), true) = (before.favorite, kind == target.kind) {
         sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
     }
+    top_ten::hand_over(&mut tx, &user, title_id, to).await?;
     // Ist die Zuordnung beim Import von Hand bestätigt worden, gilt ab jetzt die neue.
     sqlx::query("UPDATE import_matches SET title_id = ? WHERE user_id = ? AND title_id = ?").bind(to).bind(user.id).bind(title_id).execute(&mut *tx).await?;
     remember(&mut tx, &user, title_id, Some(to), &before).await?;
@@ -287,6 +288,7 @@ async fn restore(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_
         sqlx::query("DELETE FROM favorites WHERE user_id = ? AND title_id = ? AND position = ?").bind(user.id).bind(to).bind(position).execute(&mut *tx).await?;
         sqlx::query("INSERT OR IGNORE INTO favorites (user_id, title_id, position) VALUES (?, ?, ?)").bind(user.id).bind(title_id).bind(position).execute(&mut *tx).await?;
     }
+    top_ten::take_back(&mut tx, &user, title_id, to).await?;
     sqlx::query("UPDATE import_matches SET title_id = ?1 WHERE user_id = ?2 AND title_id = ?3").bind(title_id).bind(user.id).bind(to).execute(&mut *tx).await?;
     sqlx::query("UPDATE corrections SET to_title_id = ? WHERE user_id = ? AND title_id IN (SELECT value FROM json_each(?))")
         .bind(title_id)

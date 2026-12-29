@@ -21,6 +21,7 @@ import { statsView } from './stats.js';
 import { tidyView } from './tidy.js';
 import { titleView } from './title.js';
 import { tonightView } from './tonight.js';
+import { topTenView } from './top-ten.js';
 import { upcomingView } from './upcoming.js';
 
 initShell();
@@ -45,6 +46,7 @@ const router = startRouter({
     { path: '/starts', tab: 'sammlung', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },
+    { path: '/top', tab: 'statistik', view: topTenView },
     { path: '/bewertungen', tab: 'statistik', view: ratedView },
     { path: '/aufraeumen', tab: 'mehr', view: tidyView },
     // Alte Lesezeichen aus 0.4.0 und 0.5.0.
