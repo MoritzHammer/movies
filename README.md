@@ -32,6 +32,8 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Stand merken“ auf der Titelseite hält fest, wo du gerade bist: bei Serien Staffel, Folge und Minute, bei Filmen die Minute. Der Stand steht auch auf dem Plakat unter „Läuft“ und verschwindet, sobald du den Film oder die Staffel als gesehen einträgst.
 
+„Top 10 wählen“ in der Statistik hält je Jahr deine zehn besten Filme und Serien fest, aus allem, was du in dem Jahr gesehen hast. Die Liste lässt sich als Bild teilen.
+
 „Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
 
 „Film-Tierlist“ in der Statistik ordnet die bewerteten Filme eines Jahres oder aller Jahre in fünf Ränge, zuerst nach Sternen. Verschieben, Weglassen und eigene Namen der Ränge ändern die Sterne nicht, und die fertige Liste gibt es als Bild.

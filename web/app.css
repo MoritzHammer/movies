@@ -187,6 +187,15 @@
 @media (hover: hover) { .favorite-empty:hover { border-color: var(--ink); color: var(--ink); } }
 @media (min-width: 961px) { .favorites-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-7); } }
 
+/* Top 10 des Jahres: zehn feste Plätze, darunter die Auswahl. So springt beim Antippen nichts. */
+.top-ten.wall { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.top-ten-empty { display: grid; place-items: center; aspect-ratio: 2 / 3; border: 1px dashed var(--line-strong); border-radius: var(--radius-md); color: var(--muted); font-size: var(--text-lg); font-weight: 700; }
+.top-ten-add { display: block; position: relative; width: 100%; border-radius: var(--radius-md); }
+.top-ten-add > .badge { position: absolute; left: 0; bottom: 0; background: var(--paper); border-color: var(--paper); border-radius: 0 var(--radius-md) 0 var(--radius-md); }
+.top-ten-add:disabled { cursor: default; }
+.place-select { flex: none; width: auto; }
+@media (min-width: 961px) { .top-ten.wall { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+
 /* Alle Bewertungen, nach Sternen gruppiert. */
 [data-rating] { scroll-margin-top: calc(var(--header-h) + var(--space-5)); }
 .rated-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line-strong); }

@@ -1,7 +1,7 @@
 // Lieblingsfilme und Lieblingsserien als Bild zum Teilen, einzeln oder zusammen.
 import { $, html } from '/kit/js/dom.js';
 import { openModal } from '/kit/js/ui.js';
-import { color, drawPoster, loadImage, readyToShare, wrapText } from './canvas.js';
+import { color, drawPoster, drawShape, loadImage, readyToShare, wrapText } from './canvas.js';
 
 const [WIDTH, HEIGHT, MARGIN] = [1080, 1920, 80]; // Hochformat wie ein Handy
 const INNER = WIDTH - 2 * MARGIN;
@@ -17,18 +17,6 @@ const sans = (size) => `600 ${size}px "Instrument Sans", sans-serif`;
 const serif = (size) => `${size}px "Instrument Serif", serif`;
 
 const loadPoster = (film) => film.poster && loadImage(`/api/favorites/${film.kind}/${film.tmdb_id}/poster?${new URLSearchParams({ v: film.poster })}`);
-
-/** Freie Plätze füllt eine Bauhaus-Form, damit auch wenige Titel ein ganzes Bild ergeben. */
-function drawShape(ctx, i, { x, y, width, height }) {
-  const size = Math.min(width, height);
-  const [cx, cy] = [x + width / 2, y + height / 2];
-  ctx.fillStyle = color(['--red', '--yellow', '--blue'][i % 3]);
-  ctx.beginPath();
-  if (i % 3 === 0) ctx.arc(cx, cy, size / 2, 0, 2 * Math.PI);
-  else if (i % 3 === 1) ctx.rect(cx - size / 2, cy - size / 2, size, size);
-  else { ctx.moveTo(cx - size / 2, cy + size / 2); ctx.arc(cx - size / 2, cy + size / 2, size, -Math.PI / 2, 0); }
-  ctx.fill();
-}
 
 /** Zwei Titel stehen über Eck, sonst geht es der Reihe nach. */
 function order(films) {
