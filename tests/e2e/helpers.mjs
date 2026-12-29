@@ -17,9 +17,10 @@ export async function pick(page, query) {
   return page.getByRole('dialog', { name: 'eintragen' });
 }
 
-/** Leert Tagebuch und Watchlist, damit ein Test nicht von anderen abhängt. */
+/** Leert Tagebuch, Watchlist und Jahreslisten, damit ein Test nicht von anderen abhängt. */
 export async function clear(request) {
   await request.put('/api/streaming/services', { data: { ids: [] } });
+  for (const f of await (await request.get('/api/year-list')).json()) await request.delete(`/api/year-list/${f.list_year}/${f.kind}/${f.tmdb_id}`);
   for (const path of ['/api/diary', '/api/watchlist']) {
     for (const { id } of await (await request.get(path)).json()) await request.delete(`${path}/${id}`);
   }

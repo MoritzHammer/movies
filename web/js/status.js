@@ -6,6 +6,7 @@ import { toast } from '/kit/js/ui.js';
 import { addToWatchlist, logViewing, openViewing, setStarted, setState, today } from './film.js';
 import { priorityField, savePriority } from './priority.js';
 import { openPosition, positionText } from './position.js';
+import { planField, savePlan } from './plan.js';
 
 const icon = (path) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>`;
 export const ICONS = { watchlist: icon('M6 4h12v16l-6-5-6 5z'), laeuft: icon('M7 4l12 8-12 8z'), gesehen: icon('M4 12l6 6L20 6') };
@@ -49,7 +50,7 @@ async function rate(film, value, onChanged) {
 /**
  * film braucht viewings, watchlist_id und started. refresh() holt nach jeder Änderung den neuen Stand:
  * Es gibt den Titel zurück oder nichts, wenn die Ansicht sich selbst neu zeichnet.
- * rest zeigt zusätzlich Priorität und Stand und bei Serien „Pausiert“ und „Abgebrochen“.
+ * rest zeigt zusätzlich Priorität, Jahres-Watchlist und Stand und bei Serien „Pausiert“ und „Abgebrochen“.
  */
 export function mountStatus(el, { film, refresh, rest = false }) {
   let current = film;
@@ -72,6 +73,7 @@ export function mountStatus(el, { film, refresh, rest = false }) {
     draw();
     if (focused?.star) $(`[data-star="${focused.star}"]`, el)?.focus({ preventScroll: true });
     if (focused?.priority) $('[data-priority]', el)?.focus({ preventScroll: true });
+    if (focused?.plan) $(`[data-plan="${focused.plan}"]`, el)?.focus({ preventScroll: true });
     if (focused?.status) $(`[data-status="${focused.status}"]`, el)?.focus({ preventScroll: true });
   };
 
@@ -98,10 +100,12 @@ export function mountStatus(el, { film, refresh, rest = false }) {
     render(el, html`<div data-stars></div>
       <div class="states" role="group" aria-label="Status">${button('watchlist', 'Watchlist')}${button('laeuft', 'Schaue ich')}${button('gesehen', 'Gesehen')}</div>
       ${rest ? priorityField(current, status) : ''}
+      ${rest ? planField(current) : ''}
       ${rest ? html`<div><button type="button" class="btn" data-status="stand">${positionText(current) ? `Stand: ${positionText(current)}` : 'Stand merken'}</button></div>` : ''}
       ${rest && current.kind === 'serie' && status ? html`<div class="row" role="group" aria-label="Schaust du nicht weiter?">${[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => html`<button type="button" class="btn" data-status="${key}" aria-pressed="${status === key}">${label}</button>`)}</div>` : ''}`);
     mountStars($('[data-stars]', el), { value: latest(current.viewings)?.rating ?? null, onChange: (value) => change(() => rate(current, value, update)) });
     $('[data-priority]', el)?.addEventListener('change', (e) => { const value = Number(e.target.value) || null; change(() => savePriority(current, value)); });
+    for (const btn of el.querySelectorAll('[data-plan]')) btn.addEventListener('click', () => change(() => savePlan(current, Number(btn.dataset.plan))));
     for (const btn of el.querySelectorAll('[data-status]')) btn.addEventListener('click', () => choose[btn.dataset.status]());
   }
   draw();

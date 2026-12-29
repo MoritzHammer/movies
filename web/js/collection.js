@@ -11,6 +11,7 @@ import { priorityBadge } from './priority.js';
 import { positionShort, positionText } from './position.js';
 import { justWatch, loadStreaming, logo } from './streaming.js';
 import { ICONS, latest, mountStatus, nextSeason, statusOf } from './status.js';
+import { usualYear } from './year-list.js';
 
 const SORT_KEY = 'movies.sammlung';
 const TABS = [['', 'Alle'], ['laeuft', 'Läuft'], ['gesehen', 'Gesehen'], ['watchlist', 'Watchlist']];
@@ -189,6 +190,7 @@ export async function collectionView({ root, query, signal }) {
         ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Meine Dienste wählen</a>`
           : html`<button type="button" class="btn" data-mine aria-pressed="${!!mine}">Nur meine Dienste</button>`}
         ${jellyfin?.connected || there ? html`<button type="button" class="btn" data-there aria-pressed="${!!there}">Auf Jellyfin</button>` : ''}
+        <a class="btn" href="#/jahr">Watchlist ${usualYear()}</a>
         <a class="btn" href="#/starts">Kommende Starts</a>
         <a class="btn" href="#/gruppen">Gruppen</a>
         ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}

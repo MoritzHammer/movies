@@ -45,7 +45,7 @@ const seasonRows = (film) => {
 };
 
 /** Merkt sich, was den Fokus hat, und gibt ihn nach dem Neuzeichnen zurück. */
-const FOCUS = ['star', 'status', 'priority', 'rate', 'id'];
+const FOCUS = ['star', 'status', 'plan', 'priority', 'rate', 'id'];
 function keepFocus(root) {
   const { dataset } = root.contains(document.activeElement) ? document.activeElement : {};
   const key = FOCUS.find((k) => dataset?.[k]);

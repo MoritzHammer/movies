@@ -1,5 +1,6 @@
 import { html, render } from '/kit/js/dom.js';
 import { themeName } from './appearance.js';
+import { usualYear } from './year-list.js';
 
 const row = (href, name, text, value = '') => html`
   <li><a class="list-row more-row" href="${href}"><span class="grow film-main"><span class="list-row-title">${name}</span><span class="meta-label">${text}</span></span>
@@ -11,6 +12,7 @@ export function moreView({ root }) {
     <div class="stack stack--loose">
       <section class="stack stack--tight"><h2 class="shelf-title">Ansehen</h2><ul class="list">
         ${row('#/statistik', 'Statistik', 'Lieblingstitel, Top 10, Tierlist, Bewertungen und Jahresrückblick')}
+        ${row('#/jahr', `Watchlist ${usualYear()}`, 'Was du in dem Jahr sehen willst und was davon schon geschafft ist')}
         ${row('#/gruppen', 'Gruppen', 'Watchlists zusammenlegen und sehen, was ihr alle wollt')}
         ${row('#/neu', 'Neu für dich', 'Einladungen, neue Staffeln und Vorschläge aus Jellyfin')}
         ${row('#/starts', 'Kommende Starts', 'Filme deiner Watchlist und neue Staffeln, auf Wunsch mit Nachricht')}
