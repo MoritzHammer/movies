@@ -1,6 +1,7 @@
 // Statistik aus Tagebuch und Watchlist, im Browser gerechnet. So geht sie auch offline.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { mountFavorites } from './favorites.js';
 import { decimal } from './film.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
@@ -87,13 +88,15 @@ function rewatched(all) {
 export async function statsView({ root, query, signal }) {
   const [all, listed, favorites] = await Promise.all(['/api/diary', '/api/watchlist', '/api/favorites'].map((path) => api.get(path, { signal })));
   render(root, html`<div class="page-head"><h1 class="section-title">Statistik</h1></div>
-    <div class="stack stack--loose"><div class="favorites-pair" data-favorites-pair></div><div class="stack stack--loose" data-stats></div></div>`);
+    <div class="stack stack--loose"><div class="stack" data-numbers hidden></div><div class="favorites-pair" data-favorites-pair></div><div class="stack stack--loose" data-stats></div></div>`);
   mountFavorites($('[data-favorites-pair]', root), { favorites, entries: all });
   const el = $('[data-stats]', root);
+  const numbers = $('[data-numbers]', root);
   if (!all.length) {
-    render(el, html`<div class="state-box"><h2 class="panel-title">Noch keine Zahlen</h2><p class="body-copy">Sobald etwas im Tagebuch steht, siehst du hier deine Statistik.</p></div>`);
+    render(el, emptyState({ title: 'Noch keine Zahlen', text: 'Sobald etwas im Tagebuch steht, siehst du hier deine Statistik.' }));
     return;
   }
+  numbers.hidden = false;
   const years = yearsOf(all);
   const again = rewatched(all);
   const missing = unratedTitles(all).length;
@@ -117,14 +120,14 @@ export async function statsView({ root, query, signal }) {
     const list = listed.filter((f) => !kind || f.kind === kind);
     const panel = (title, body, sub = '') => html`<section class="panel stack"><div class="stack stack--tight"><h2 class="panel-title">${title}</h2>${sub ? html`<p class="meta-label">${sub}</p>` : ''}</div>${body}</section>`;
 
+    render(numbers, html`${periodBar(period, years)}
+      <ul class="kpi-grid">${kpis.map(([color, value, label]) => html`<li class="kpi kpi--${color}"><span class="big-number">${value}</span><span class="meta-label">${label}</span></li>`)}</ul>`);
     render(el, html`
-        ${periodBar(period, years)}
         <div class="row"><a class="btn" href="${periodLink('#/top', { jahr: year, art: kind })}">Top 10 wählen</a><a class="btn" href="${periodLink('#/tierlist', { jahr: year })}">Film-Tierlist</a><a class="btn" href="${periodLink('#/rueckblick', { jahr: year })}">Jahresrückblick zum Teilen</a></div>
         ${panel('Deine Bewertungen', html`${rated.length ? html`<div class="rating-columns" data-rating-columns>${columns(perStar(rated))}</div>
           <div><a class="btn" href="${periodLink('#/bewertungen', period)}">Alle nach Sternen ansehen</a></div>` : html`<p class="body-copy">Noch keine Bewertung.</p>`}
           ${missing ? html`<div><a class="btn" href="#/aufraeumen">${count(missing, 'Titel', 'Titel')} ohne Sterne aufräumen</a></div>` : ''}`,
           rated.length ? `${count(rated.length, 'Titel', 'Titel')} mit Sternen, am häufigsten ${mostGiven(rated)} ★` : '')}
-        <ul class="kpi-grid">${kpis.map(([color, value, label]) => html`<li class="kpi kpi--${color}"><span class="big-number">${value}</span><span class="meta-label">${label}</span></li>`)}</ul>
         ${panel(year ? `Kalender ${year}` : 'Letzte 12 Monate', html`
           <div class="heat-scroll" tabindex="0" role="group" aria-label="Kalender, seitlich verschiebbar">${calendarSvg(cal, `${count(active, 'Tag', 'Tage')} mit Eintrag`)}</div>
           <div class="row row--between"><p class="body-copy" role="status" data-day>Tippe auf einen Tag.</p>
@@ -168,7 +171,7 @@ export async function statsView({ root, query, signal }) {
       const rating = bars.indexOf(e.target.closest('li')) + 1;
       if (rated.some((r) => r.rating === rating)) location.hash = periodLink('#/bewertungen', { ...period, sterne: rating });
     });
-    bindPeriod(el, '#/statistik', period, draw);
+    bindPeriod(numbers, '#/statistik', period, draw);
   };
   draw();
 }

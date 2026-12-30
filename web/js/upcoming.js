@@ -1,6 +1,7 @@
 // „Kommende Starts“: Filme der Watchlist und neue Staffeln, dazu die Nachricht über ntfy.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { toast } from '/kit/js/ui.js';
 import { filmLink, poster } from './film.js';
 
@@ -78,9 +79,9 @@ export async function upcomingView({ root, signal }) {
   const starts = await api.get('/api/upcoming', { signal });
   render(root, html`
     <div class="page-head"><h1 class="section-title" tabindex="-1">Kommende Starts</h1></div>
-    <div class="stack stack--loose">
+    <div class="stack stack--loose narrow">
       ${starts.length ? byMonth(starts).map(([name, list]) => html`<section class="stack stack--tight"><h2 class="shelf-title">${name}</h2><ul class="list">${list.map(row)}</ul></section>`)
-        : html`<div class="state-box"><h2 class="panel-title">Noch kein Termin</h2><p class="body-copy">Hier steht, wann Filme deiner Watchlist und neue Staffeln deiner Serien starten.</p></div>`}
+        : emptyState({ title: 'Noch kein Termin', text: 'Hier steht, wann Filme deiner Watchlist und neue Staffeln deiner Serien starten.', action: html`<a class="btn" href="#/entdecken">Filme entdecken</a>` })}
       <section class="panel stack" aria-labelledby="notice-title"><h2 class="panel-title" id="notice-title" tabindex="-1">Nachricht aufs Handy</h2><div class="stack" data-notices></div></section>
     </div>`);
   await mountNotices($('[data-notices]', root), signal);

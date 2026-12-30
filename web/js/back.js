@@ -15,14 +15,23 @@ function pageOf(hash) {
   const key = hash.replace(/^#?\/?/, '').split(/[/?]/)[0];
   if (!Object.hasOwn(PAGES, key)) return null;
   const [label, level, parent] = PAGES[key];
-  return { hash: hash || '#/', label, level, parent };
+  return { key, hash: hash || '#/', label, level, parent };
+}
+
+const from = {}; // Ebene zu der Seite, von der man dorthin kam.
+const originOf = (page) => from[page.level] ?? pageOf(`#/${page.parent}`);
+
+/** Das Hauptziel, von dem aus man auf diese Seite kam. Es bleibt in der Navigation markiert. */
+export function originTab() {
+  let page = pageOf(location.hash);
+  while (page.level && page.key !== 'statistik') page = originOf(page);
+  return page.key || 'sammlung';
 }
 
 /** Vor dem Router starten, damit der Link schon stimmt, wenn die Seite erscheint. */
 export function initBack() {
   const bar = $('#back');
   const link = $('a', bar);
-  const from = {}; // Ebene zu der Seite, von der man dorthin kam.
 
   const show = () => {
     const page = pageOf(location.hash);
@@ -30,7 +39,7 @@ export function initBack() {
     // Am Rechner steht die Statistik in der Kopfzeile und ist dort selbst ein Hauptziel.
     bar.classList.toggle('back--phone', page?.label === 'Statistik');
     if (bar.hidden) return;
-    const target = from[page.level] ?? pageOf(`#/${page.parent}`);
+    const target = originOf(page);
     link.href = target.hash;
     $('[data-label]', link).textContent = target.label;
   };

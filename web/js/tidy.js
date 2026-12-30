@@ -1,6 +1,7 @@
 // Aufräumen: Gesehenes ohne Sterne, eins nach dem anderen bewerten, vormerken oder entfernen.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { mountStars } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
 import { filmFacts, filmLink, poster } from './film.js';
@@ -104,9 +105,11 @@ export async function tidyView({ root, signal, onLeave }) {
         <div class="row"><button type="button" class="btn" data-move="watchlist" title="Als ungesehen auf die Watchlist">Ungesehen, auf Watchlist</button><button type="button" class="btn btn--danger" data-move="removed">Entfernen</button></div>
         <div class="row">${at ? html`<button type="button" class="btn" data-back>Zurück</button>` : ''}<button type="button" class="btn" data-next>${film.rating ? 'Weiter' : 'Überspringen'}</button></div>
         ${undoLine}
-      </div>` : html`<div class="state-box"><h2 class="panel-title">${total ? 'Das war alles' : 'Alles hat Sterne'}</h2>
-        <p class="body-copy">${total ? `${summary()}.${open.some((f) => !f.rating) ? ' Übersprungenes kommt beim nächsten Mal wieder.' : ''}` : 'Du hast alles bewertet, was du gesehen hast.'}</p>
-        <a class="btn" href="#/">Zur Sammlung</a>${undoLine}</div>`}`);
+      </div>` : emptyState({
+        title: total ? 'Das war alles' : 'Alles hat Sterne',
+        text: total ? `${summary()}.${open.some((f) => !f.rating) ? ' Übersprungenes kommt beim nächsten Mal wieder.' : ''}` : 'Du hast alles bewertet, was du gesehen hast.',
+        action: html`<a class="btn" href="#/">Zur Sammlung</a>${undoLine}`,
+      })}`);
     $('[data-undo]', root)?.addEventListener('click', undo);
     if (!film) return;
     mountStars($('[data-stars]', root), { value: film.rating ?? null, onChange: (rating) => rate(film, rating) });

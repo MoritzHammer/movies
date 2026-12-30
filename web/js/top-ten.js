@@ -1,6 +1,7 @@
 // Top 10 des Jahres: die besten Filme und Serien selbst wählen, aus dem, was in dem Jahr im Tagebuch steht.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
 import { filmLink, poster } from './film.js';
@@ -26,7 +27,7 @@ export async function topTenView({ root, query, signal }) {
   const years = yearsOf(all);
   if (!years.length) {
     render(root, html`<div class="page-head"><h1 class="section-title">Top 10</h1></div>
-      <div class="state-box"><h2 class="panel-title">Noch nichts zu wählen</h2><p class="body-copy">Sobald etwas im Tagebuch steht, wählst du hier deine Top 10 des Jahres.</p></div>`);
+      ${emptyState({ title: 'Noch nichts zu wählen', text: 'Sobald etwas im Tagebuch steht, wählst du hier deine Top 10 des Jahres.' })}`);
     return;
   }
   const now = `${new Date().getFullYear()}`;
@@ -125,7 +126,7 @@ export async function topTenView({ root, query, signal }) {
         <h2 class="shelf-title">Gesehen in ${year}</h2>
         ${rest.length ? html`<p class="meta-label">${films.length < MAX ? `Tippe an, was auf Platz ${films.length + 1} soll.` : 'Alle zehn Plätze sind vergeben.'}</p>
           <ul class="wall">${rest.map((t) => html`<li><button type="button" class="top-ten-add" data-add="${t.tmdb_id}" aria-label="${t.title} auf Platz ${Math.min(films.length + 1, MAX)}" ${films.length < MAX ? '' : 'disabled'}>
-            ${poster(t, 'w342', t.title)}${t.rating ? html`<span class="badge">${starsText(t.rating)}</span>` : ''}</button></li>`)}</ul>`
+            ${poster(t, 'w342')}${t.rating ? html`<span class="badge">${starsText(t.rating)}</span>` : ''}</button></li>`)}</ul>`
           : html`<p class="body-copy">${titles.size ? `Alles Gesehene ist dabei, ${count(titles.size, 'Titel', 'Titel')}.` : `${year} stehen keine ${label} im Tagebuch.`}</p>`}
       </section>`);
     $('[data-change]', el)?.addEventListener('click', edit);

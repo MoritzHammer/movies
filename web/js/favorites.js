@@ -114,7 +114,7 @@ function mountRow(el, { kind, title, one, entries, chosen }) {
       <div class="favorites-head"><h2 class="shelf-title">${title}</h2>${films.length ? html`<div class="favorites-actions"><button type="button" class="icon-btn" data-share aria-label="${title} teilen" title="Teilen">${icon('M12 15V4M7 8l5-5 5 5M5 13v7h14v-7')}</button>
         <button type="button" class="icon-btn" data-change aria-label="${title} ändern" title="Ändern">${icon('M4 20l1-5L16 4l4 4L9 19zM13 7l4 4')}</button></div>` : ''}</div>
       <ul class="favorites">${Array.from({ length: MAX }, (_, i) => films[i]).map((f, i) => html`<li>${f
-        ? html`<a href="${filmLink(f)}" data-slot="${i}"><span class="visually-hidden">${f.title}</span>${poster(f, 'w342', f.title)}</a>`
+        ? html`<a href="${filmLink(f)}" data-slot="${i}"><span class="visually-hidden">${f.title}</span>${poster(f, 'w342')}</a>`
         : html`<button type="button" class="favorite-empty" data-add aria-label="${one} auswählen, Platz ${i + 1}" title="${one} auswählen">${icon('M12 5v14M5 12h14')}</button>`}</li>`)}</ul>`);
     $('[data-change]', el)?.addEventListener('click', edit);
     $('[data-share]', el)?.addEventListener('click', () => shareFavorites(chosen, kind));

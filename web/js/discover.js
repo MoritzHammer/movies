@@ -1,17 +1,18 @@
-// Entdecken, nach dem Vorbild der Bibliothek: Überraschungsfilm, Film nach Genre, Verfügbares von der Watchlist und Bestenlisten.
+// Entdecken, nach dem Vorbild der Bibliothek: Überraschungsfilm, auf Wunsch nach Genre, Verfügbares von der Watchlist und Bestenlisten.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
 import { tag } from './collection.js';
 import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
 import { justWatch, loadShelf } from './streaming.js';
+import { TIMES } from './tonight.js';
 
 const FIRST = 12; // So viele Plakate stehen ohne „Alle“ da.
 const CLOSED_KEY = 'movies.entdecken.zu';
 const SOURCES = [['', 'Zufall'], ['liste', 'Bestenlisten'], ['preis', 'Filmpreise'], ['tmdb', 'TMDB']];
 
 // Bleibt beim Zurückgehen und nach dem Schnellmenü stehen, bis die App neu lädt.
-const kept = { source: '', genre: '', list: '', all: new Set(), drawn: {} };
+const kept = { source: '', list: '', all: new Set(), drawn: null };
 
 function readClosed() {
   try { return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]')); } catch { return new Set(); }
@@ -23,7 +24,7 @@ const section = (id, title, hint, body, closed) => html`
     <div class="discover-body stack">${body}</div></details></section>`;
 
 const wallCard = (film, badge) => html`
-  <li><a href="${filmLink(film)}"><span class="visually-hidden">${film.rank ? `Platz ${film.rank}: ` : ''}${film.title}${film.year ? `, ${film.year}` : ''}</span>${poster(film, 'w342', film.title)}
+  <li><a href="${filmLink(film)}"><span class="visually-hidden">${film.rank ? `Platz ${film.rank}: ` : ''}${film.title}${film.year ? `, ${film.year}` : ''}</span>${poster(film, 'w342')}
     ${film.rank ? html`<span class="rank" aria-hidden="true">${film.rank}</span>` : ''}${badge}</a></li>`;
 
 /** Plakate, erst die ersten zwölf. key merkt sich, dass alle offen sind. */
@@ -37,12 +38,12 @@ function mountWall(el, key, films, badge, intro = '') {
   draw();
 }
 
-/** Knopf, der einen Film zieht. path() nennt die Adresse, key den Platz, an dem der Film gemerkt wird. */
-function mountDraw(root, key, path, signal) {
-  const button = $(`[data-draw="${key}"]`, root);
-  const el = $(`[data-drawn="${key}"]`, root);
+/** Knopf, der einen Film zieht. path() nennt die Adresse. */
+function mountDraw(root, path, signal) {
+  const button = $('[data-draw]', root);
+  const el = $('[data-drawn]', root);
   const show = () => {
-    const film = kept.drawn[key];
+    const film = kept.drawn;
     if (!film) return;
     button.textContent = 'Noch einen ziehen';
     render(el, html`<div class="discover-film"><a href="${filmLink(film)}" aria-label="${film.title}">${poster(film, 'w342')}</a>
@@ -54,7 +55,7 @@ function mountDraw(root, key, path, signal) {
       try {
         await addToWatchlist(film);
         film.listed = true;
-        if (kept.drawn[key] === film) show();
+        if (kept.drawn === film) show();
       } catch (err) {
         e.target.disabled = false;
         toast(err.message, { kind: 'error' });
@@ -65,9 +66,9 @@ function mountDraw(root, key, path, signal) {
     button.disabled = true;
     try {
       const [address, params] = path();
-      const last = kept.drawn[key]?.tmdb_id;
+      const last = kept.drawn?.tmdb_id;
       const film = await api.get(`${address}?${new URLSearchParams({ ...params, ...(last && { nicht: last }) })}`, { signal });
-      kept.drawn[key] = film;
+      kept.drawn = film;
       show();
     } catch (err) {
       if (!signal.aborted) render(el, html`<div class="alert-box" role="alert">${err.message}</div>`);
@@ -132,17 +133,16 @@ function mountLists(root, lists, signal) {
 export async function discoverView({ root, signal }) {
   const { lists, genres } = await api.get('/api/discover', { signal });
   const closed = readClosed();
+  const option = ([key, label]) => html`<option value="${key}" ${key === kept.source ? 'selected' : ''}>${label}</option>`;
   render(root, html`
     <div class="page-head"><h1 class="section-title" tabindex="-1">Entdecken</h1></div>
     <div class="stack">
-      <a class="panel tonight-link" href="#/heute"><span class="film-main"><strong class="shelf-title">Was schauen wir heute?</strong><span class="meta-label">Drei Vorschläge von deiner Watchlist, nach Zeit und Lust</span></span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+      <section class="tonight-stage" aria-labelledby="tonight-stage-title"><h2 class="section-title" id="tonight-stage-title">Was schauen wir heute?</h2>
+        <p class="body-copy">Sag, wie viel Zeit ihr habt. Du bekommst drei Vorschläge von deiner Watchlist.</p>
+        <div class="row">${TIMES.map(([key, label]) => html`<a class="btn" href="#/heute${key && `?zeit=${key}`}">${label}</a>`)}</div></section>
       ${section('ueberraschung', 'Überraschungsfilm', 'Ein guter Film, der dir noch fehlt', html`
-        <div class="discover-bar"><select class="select" data-source aria-label="Woher">${SOURCES.map(([key, label]) => html`<option value="${key}" ${key === kept.source ? 'selected' : ''}>${label}</option>`)}</select>
-          <button type="button" class="btn btn--primary" data-draw="ueberraschung">Film ziehen</button></div><div data-drawn="ueberraschung" aria-live="polite"></div>`, closed)}
-      ${section('genre', 'Nach Genre', 'Ein zufälliger Film aus deinem Genre', html`
-        <div class="discover-bar"><select class="select" data-genre aria-label="Genre">${genres.map((g) => html`<option value="${g.id}" ${String(g.id) === kept.genre ? 'selected' : ''}>${g.name}</option>`)}</select>
-          <button type="button" class="btn" data-draw="genre">Film ziehen</button></div><div data-drawn="genre" aria-live="polite"></div>`, closed)}
+        <div class="discover-bar"><select class="select" data-source aria-label="Woher">${SOURCES.map(option)}<optgroup label="Nach Genre">${genres.map((g) => option([`genre:${g.id}`, g.name]))}</optgroup></select>
+          <button type="button" class="btn btn--primary" data-draw>Film ziehen</button></div><div data-drawn aria-live="polite"></div>`, closed)}
       ${section('regal', 'Aus deinem Regal', 'Von deiner Watchlist, gerade verfügbar', html`<div class="stack" data-shelf></div>`, closed)}
       ${section('listen', 'Bestenlisten', 'Die besten Filme und was du davon kennst', html`
         <div class="discover-bar" role="group" aria-label="Bestenliste">${lists.map((l) => html`<button type="button" class="btn" data-list="${l.id}" aria-pressed="false">${l.label}</button>`)}</div>
@@ -156,8 +156,10 @@ export async function discoverView({ root, signal }) {
     });
   }
   const source = $('[data-source]', root);
-  const genre = $('[data-genre]', root);
-  mountDraw(root, 'ueberraschung', () => { kept.source = source.value; return ['/api/discover/surprise', { quelle: source.value }]; }, signal);
-  mountDraw(root, 'genre', () => { kept.genre = genre.value; return [`/api/discover/genres/${genre.value}`, {}]; }, signal);
+  mountDraw(root, () => {
+    kept.source = source.value;
+    const [, genre] = source.value.split(':');
+    return genre ? [`/api/discover/genres/${genre}`, {}] : ['/api/discover/surprise', { quelle: source.value }];
+  }, signal);
   await Promise.all([mountShelf($('[data-shelf]', root), signal), mountLists(root, lists, signal)]);
 }

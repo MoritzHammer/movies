@@ -102,10 +102,10 @@ test('Gefährliche und überlange Titel ohne Plakat bleiben Text', async ({ page
   await pick(page, 'donau');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(card(page).first()).toContainText('<img src=x onerror=alert(1)>');
-  await expect(card(page).first().locator('.poster-empty')).toContainText('<img src=x');
+  await expect(card(page).first().locator('.poster-shapes')).toContainText('<img src=x');
   await page.goto('/#/tagebuch');
   await expect(row(page).first()).toContainText('<img src=x onerror=alert(1)>');
-  await expect(row(page).first().locator('.poster-empty')).toHaveText('<');
+  await expect(row(page).first().locator('.poster-shapes')).toContainText('<img src=x');
 });
 
 test('Suche: mehr Treffer, keine Treffer, Adresse, Fehler von TMDB', async ({ page }) => {
@@ -145,17 +145,17 @@ test.describe(() => {
   });
 });
 
-test('Ohne Plakat-Server steht der Anfangsbuchstabe da', async ({ page }) => {
+test('Ohne Plakat-Server stehen Formen und der Titel da', async ({ page }) => {
   await page.route('https://image.tmdb.org/**', (r) => r.abort());
   await page.goto('/#/tagebuch');
   await expect(row(page).last().locator('img')).toHaveCount(0);
-  await expect(row(page).last().locator('.poster-empty')).toHaveText('H');
+  await expect(row(page).last().locator('.poster-shapes')).toHaveText('Heat');
 });
 
 test('Dialog hält den Fokus und gibt ihn zurück', async ({ page }) => {
   await page.goto('/#/tagebuch');
   await addButton(page).click();
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('dialog').getByRole('searchbox')).toBeFocused();
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement.closest('.modal-dialog'))).toBe(true);
@@ -179,7 +179,7 @@ test('Dialoge halten die Designregeln auf dem kleinen Handy ein', async ({ page 
     await page.goto('/#/mehr');
     await page.reload();
     await addButton(page).click();
-    await page.getByRole('searchbox').fill(query);
+    await page.getByRole('dialog').getByRole('searchbox').fill(query);
     await expect(page.locator('[data-film="0"]')).toBeVisible();
     expect(await designProblems(page)).toEqual([]);
     await page.locator('[data-film="0"]').click();

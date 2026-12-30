@@ -38,7 +38,7 @@ async function openQuick(path, onChanged) {
   let changed = false;
   mountStatus($('[data-quick]', modal.el), {
     film,
-    rest: true,
+    rest: 'offen',
     refresh: async () => {
       if (!modal.el.isConnected) { await onChanged(); return null; }
       changed = true;

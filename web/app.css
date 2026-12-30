@@ -5,14 +5,17 @@
 .main-shell:has(#back:not([hidden])):not(:has(.title-banner)) { padding-top: var(--space-3); }
 .main-shell:has(.title-banner) #back { position: absolute; left: 0; right: 0; z-index: 2; padding-top: var(--space-3); pointer-events: none; }
 .main-shell:has(.title-banner) .back-link { padding: 0 var(--space-3); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-md); pointer-events: auto; }
-@media (min-width: 961px) { .back--phone { display: none; } }
+@media (min-width: 961px) {
+  .back--phone { display: none; }
+  .main-shell:has(#back.back--phone:not([hidden])) { padding-top: clamp(24px, 3vw, 36px); } /* kit-ok: wie jede Seite ohne Zurück-Link */
+}
 @media (hover: hover) { .back-link:hover { color: var(--red); } }
 
 .more-row svg { flex: none; width: 16px; height: 16px; }
 
 .text-link { text-decoration: underline; text-underline-offset: 0.15em; }
 
-/* Plakat in Zeilen und im Dialog: Der Anfangsbuchstabe liegt unter dem Bild. */
+/* Plakat in Zeilen und im Dialog. */
 .list-row .poster { flex: none; width: 48px; }
 .film-head { display: flex; align-items: center; gap: var(--space-4); }
 .film-head .poster { flex: none; width: 96px; }
@@ -31,9 +34,14 @@
 .nav-search { display: none; }
 @media (min-width: 961px) {
   .nav-search { display: flex; align-items: center; gap: var(--space-2); flex: 0 1 420px; min-height: var(--tap); padding: 0 var(--space-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); color: var(--muted); font-size: var(--text-md); }
+  /* Auf der Seite „Suche“ genügt das Feld dort. */
+  body:has(#view-root [data-query]) .nav-search { visibility: hidden; }
   .nav-search svg { flex: none; width: 18px; height: 18px; }
 }
-@media (hover: hover) { .nav-search:hover { border-color: var(--ink); color: var(--ink); } }
+.nav-search input { flex: 1 1 0; min-width: 0; min-height: var(--tap); border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
+.nav-search input::placeholder { color: var(--muted); opacity: 1; }
+.nav-search:focus-within { outline: 2px solid var(--red); outline-offset: 2px; }
+@media (hover: hover) { .nav-search:hover { border-color: var(--ink); } }
 
 /* Sammlung: Plakate dicht an dicht. */
 .main-shell:has(.wall-bar) { padding-top: var(--space-4); }
@@ -84,12 +92,18 @@
 /* Priorität: oben links auf dem Plakat, unten stehen Status und Sterne. */
 .wall a > .badge--prio { top: 0; bottom: auto; border-radius: var(--radius-md) 0 var(--radius-md) 0; }
 
+/* Planen: zugeklappt steht daneben, was schon gewählt ist. */
+.plan-fold { border-block: 1px solid var(--line); }
+.plan-fold .fold-head { justify-content: flex-start; font-weight: 700; }
+.plan-fold .fold-head .grow { text-align: right; }
+.plan-fold .fold-body { padding-bottom: var(--space-4); }
+
 /* Stand merken: Staffel, Folge und Minute nebeneinander. */
 .position-fields { display: flex; gap: var(--space-3); }
 .position-fields .field { flex: 1 1 0; }
 
 /* Seite eines Titels: am Handy untereinander, sonst Plakat links. */
-.title-page { display: grid; gap: var(--space-6); }
+.title-page { display: grid; gap: var(--space-4); }
 .title-poster .poster { display: block; width: min(100%, 240px); margin-inline: auto; }
 .main-shell:has(.title-banner) { padding-top: 0; }
 .title-banner { width: 100vw; height: 170px; margin-inline: calc(50% - 50vw); background: var(--surface-2); }
@@ -108,14 +122,21 @@
   /* Mit Banner ein kleines Plakat und der Titel daneben, sonst verdeckt es die Mitte des Bildes. */
   .title-banner + .title-page { grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-4); padding-top: var(--space-4); }
   .title-banner + .title-page .title-poster { margin-top: -80px; } /* kit-ok: so weit ragt das Plakat ins Banner */
-  .title-banner + .title-page > .stack { display: contents; }
-  .title-banner + .title-page > .stack > :not(:first-child) { grid-column: 1 / -1; }
+  .title-banner + .title-page > .title-main { display: contents; }
+  .title-main > :not(:first-child), .title-side, .title-more { grid-column: 1 / -1; }
 }
 @media (min-width: 641px) {
-  .title-page { grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); gap: var(--space-7); align-items: start; }
+  .title-page { grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: var(--space-5) var(--space-7); align-items: start; }
+  .title-poster { grid-row: 1 / -1; }
+  .title-main, .title-side, .title-more { grid-column: 2; }
   .title-poster .poster { width: 100%; }
-  .title-banner { height: 220px; }
+  .title-banner { height: clamp(220px, 24vw, 340px); }
   .title-banner + .title-page { padding-top: var(--space-5); }
+}
+/* Am breiten Rechner stehen Anbieter und Besetzung in einer dritten Spalte. */
+@media (min-width: 1201px) {
+  .title-page:has(.title-side) { grid-template-columns: 280px minmax(0, 1fr) 280px; grid-template-rows: auto 1fr; }
+  .title-side { grid-column: 3; grid-row: 1 / -1; }
 }
 .film-link { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); }
 
@@ -212,6 +233,7 @@
 .service img { flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); }
 .service[aria-pressed="true"], .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .wall-services { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
+.wall-links { display: flex; margin-left: auto; }
 .wall .badge--service { padding: 2px; background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .badge--service img { width: 28px; height: 28px; border-radius: var(--radius-sm); }
 
@@ -273,8 +295,10 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .group-add svg { width: 20px; height: 20px; }
 
 /* „Was schauen wir heute?“: am Handy untereinander, am Rechner drei nebeneinander mit großem Plakat. */
-.tonight-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; }
-.tonight-link svg { flex: none; width: 16px; height: 16px; }
+.tonight-stage { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); background: var(--yellow); border-radius: var(--radius-md); color: var(--on-yellow); }
+.is-bunt .tonight-stage .section-title { padding: 0; border: 0; color: inherit; }
+.tonight-stage .body-copy { color: inherit; }
+.tonight-stage .btn { border-color: var(--on-yellow); color: var(--on-yellow); }
 /* Bricht in mehrere Reihen um, dann trennt auch dazwischen eine Linie. */
 .tonight-moods button, .tonight-moods button + button { margin: -1px 0 0 -1px; border: 0; border-top: 1px solid var(--line-strong); border-left: 1px solid var(--line-strong); }
 .tonight { display: grid; gap: var(--space-4); }
@@ -282,7 +306,7 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .tonight-film .poster { flex: none; display: block; width: 96px; border-radius: var(--radius-md); }
 .tonight-film .film-main { flex: 1; min-width: 0; }
 @media (min-width: 641px) {
-  .tonight { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px; }
+  .tonight { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 900px; }
   .tonight-film { flex-direction: column; align-items: stretch; gap: var(--space-3); }
   .tonight-film .poster { width: 100%; }
 }
@@ -299,6 +323,8 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .tier-4 { background: var(--red); color: var(--on-color); }
 .tier-5 { background: var(--surface-2); color: var(--ink); }
 .tier-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: var(--space-1); min-height: 88px; padding: var(--space-1); }
+/* Ein leerer Rang nimmt weniger Platz weg. */
+.tier-films:empty { min-height: var(--tap); }
 .tier-row.is-over .tier-films { outline: 2px dashed var(--red); outline-offset: -2px; }
 .tier-film { display: block; width: 100%; border-radius: var(--radius-md); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tier-film .poster { display: block; border-radius: var(--radius-md); font-size: var(--text-xs); }
@@ -314,7 +340,8 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 @media (min-width: 641px) {
   .tier-row { grid-template-columns: 140px minmax(0, 1fr); }
   .tier-row .tier-name { font-size: var(--text-lg); }
-  .tier-films { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); min-height: 120px; }
+  .tier-films { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .tier-films:not(:empty) { min-height: 120px; }
   .tier-targets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 

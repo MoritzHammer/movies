@@ -215,3 +215,29 @@ test('Im Browser-Tab steht auf jeder Seite nur „Movies“', async ({ page, req
     await expect(page).toHaveTitle('Movies');
   }
 });
+
+test('Von einem Titel aus bleibt markiert, woher man kam', async ({ page, request }) => {
+  await log(request, { tmdb_id: 949, rating: 8 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const marked = page.locator('.bottom-nav a[aria-current="page"]');
+  await page.goto('/#/tagebuch');
+  await page.locator('a[href="#/titel/film/949"], .list-row').first().waitFor();
+  await page.evaluate(() => { location.hash = '#/titel/film/949'; });
+  await expect(page.getByRole('heading', { level: 1, name: 'Heat' })).toBeVisible();
+  await expect(marked).toHaveText('Tagebuch');
+  await page.reload();
+  await expect(marked).toHaveText('Sammlung');
+});
+
+test('Am Rechner sucht man direkt in der Kopfzeile, zuletzt Geöffnetes steht in der Suche', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('searchbox', { name: 'Film oder Serie suchen' }).fill('matrix');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/suche\?q=matrix$/);
+  await row(page).filter({ hasText: 'Matrix' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Matrix' })).toBeVisible();
+  await page.goto('/#/suche');
+  await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
+  await expect(row(page)).toHaveCount(1);
+  expect(await designProblems(page)).toEqual([]);
+});

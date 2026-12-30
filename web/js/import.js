@@ -14,10 +14,10 @@ const stars = (rating) => (rating ? starsText(rating) : html`<span class="meta-l
 
 const start = (error) => html`
   <p class="body-copy">Du kannst mehrere Dateien auf einmal auswählen, auch von beiden Diensten. Bei Titeln in beiden gilt Letterboxd. Was du selbst eingetragen hast, bleibt unverändert.</p>
-  <ul class="import-help body-copy">
+  <details class="fold"><summary class="fold-head">So bekommst du die Dateien</summary><ul class="import-help body-copy">
     <li><strong>Letterboxd:</strong> Im Browser unter „Settings“, „Data“ exportieren. Es geht das ZIP oder jede CSV daraus: „diary“, „ratings“, „watched“, „watchlist“ und „reviews“. Kritiken werden zur Notiz.</li>
     <li><strong>IMDb:</strong> „Your ratings“ und „Your watchlist“ öffnen, jeweils „Export“ antippen und die CSV laden.</li>
-  </ul>
+  </ul></details>
   ${error ? html`<div class="alert-box" role="alert">${error}</div>` : ''}
   <div><input type="file" data-file hidden multiple aria-label="Dateien" accept=".zip,.csv,application/zip,text/csv"><button type="button" class="btn btn--primary" data-pick>Dateien auswählen</button></div>`;
 
@@ -55,7 +55,7 @@ const preview = (p) => {
 export async function importView({ root, signal, onLeave }) {
   render(root, html`
     <div class="page-head"><h1 class="section-title">Import und Export</h1></div>
-    <div class="stack">
+    <div class="stack narrow">
       <section class="panel stack" aria-labelledby="import-title"><h2 class="panel-title" id="import-title" tabindex="-1">Import</h2><div class="stack" data-import></div></section>
       <section class="panel stack" aria-labelledby="letterboxd-title"><h2 class="panel-title" id="letterboxd-title" tabindex="-1">Letterboxd</h2><div class="stack" data-letterboxd></div></section>
       <section class="panel stack" aria-labelledby="export-title"><h2 class="panel-title" id="export-title">Export</h2>

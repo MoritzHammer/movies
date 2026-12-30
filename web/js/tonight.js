@@ -1,11 +1,12 @@
 // „Was schauen wir heute?“: drei Titel von der Watchlist, die zur Zeit und zur Lust passen und gerade bei den eigenen Diensten laufen.
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { filmInfo, filmLink, poster } from './film.js';
 import { justWatch, loadShelf } from './streaming.js';
 
 const SHOWN = 3;
 /** Minuten, bei Serien je Folge. */
-const TIMES = [['', 'Egal'], ['45', '45 Min.'], ['90', '90 Min.'], ['120', '2 Std.'], ['150', '2,5 Std.']];
+export const TIMES = [['', 'Egal'], ['45', '45 Min.'], ['90', '90 Min.'], ['120', '2 Std.'], ['150', '2,5 Std.']];
 /** Worauf man Lust hat und die Genres dazu, wie TMDB sie bei Filmen und Serien nennt. */
 const MOODS = {
   lachen: ['Lachen', ['Komödie']],
@@ -53,9 +54,11 @@ export async function tonightView({ root, query, signal }) {
   const films = chosen ? available : list.filter((f) => !f.started && !(f.year > year));
   const alert = problem ? html`<div class="alert-box" role="alert">${problem}</div>` : '';
   if (!films.length) {
-    render(el, html`${alert}<div class="state-box"><h2 class="panel-title">${list.length ? 'Gerade läuft nichts davon' : 'Noch nichts vorgemerkt'}</h2>
-      <p class="body-copy">${list.length ? 'Von deiner Watchlist gibt es zurzeit nichts Neues bei deinen Diensten.' : 'Die Vorschläge kommen von deiner Watchlist. Merke dir dafür erst etwas vor.'}</p>
-      <a class="btn" href="${list.length ? '#/dienste' : '#/entdecken'}">${list.length ? 'Meine Dienste' : 'Entdecken'}</a></div>`);
+    render(el, html`${alert}${emptyState({
+      title: list.length ? 'Gerade läuft nichts davon' : 'Noch nichts vorgemerkt',
+      text: list.length ? 'Von deiner Watchlist gibt es zurzeit nichts Neues bei deinen Diensten.' : 'Die Vorschläge kommen von deiner Watchlist. Merke dir dafür erst etwas vor.',
+      action: html`<a class="btn" href="${list.length ? '#/dienste' : '#/entdecken'}">${list.length ? 'Meine Dienste' : 'Entdecken'}</a>`,
+    })}`);
     return;
   }
 
@@ -80,7 +83,7 @@ export async function tonightView({ root, query, signal }) {
     render(result, html`
       <p class="visually-hidden" role="status">${picks.length === 1 ? '1 Vorschlag' : `${picks.length} Vorschläge`}</p>
       ${picks.length ? html`<ul class="tonight">${picks.map((f) => suggestion(f, places(f)))}</ul>`
-        : html`<div class="state-box"><h2 class="panel-title">Dazu passt gerade nichts</h2><button type="button" class="btn" data-reset>Auswahl zurücksetzen</button></div>`}
+        : emptyState({ title: 'Dazu passt gerade nichts', action: html`<button type="button" class="btn" data-reset>Auswahl zurücksetzen</button>` })}
       ${unknown ? html`<p class="hint">${unknown === 1 ? 'Ein Titel fehlt' : `${unknown} Titel fehlen`} hier, weil die Laufzeit nicht bekannt ist.</p>` : ''}
       ${fitting.length > picks.length ? html`<div><button type="button" class="btn" data-more>Andere Vorschläge</button></div>` : ''}`);
     $('[data-more]', result)?.addEventListener('click', () => { kept.picks = []; draw(); $('[data-more]', result).focus({ preventScroll: true }); });
