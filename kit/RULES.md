@@ -187,7 +187,8 @@ Eine Liste mit Unterseiten aus `settings.js`, kein Dialog und keine lange Seite.
 | --- | --- | --- |
 | Späte Antworten überschrieben die neue Ansicht | Ansichten schreiben nur in ihr `root` und geben `signal` an `api.get` weiter | `router.js` |
 | Nach Updates liefen alte und neue Skripte gemischt | Version und Dateiliste kommen aus dem Inhalt der Dateien. Der Server hängt die Version an jede Adresse von `.js` und `.css`, auch in `import`. Adressen deshalb ausgeschrieben in Anführungszeichen, nicht zusammengesetzt | `assets.rs`, `sw-core.js` |
-| Geschützte Daten lagen im Offline-Speicher | Nur Pfade in `apiCache`, geleert bei 401, 403 und Nutzerwechsel | `sw-core.js` |
+| Die App startete langsam, weil sie bei jedem Öffnen alle Dateien beim Server erfragte | Seite, Skripte und Styles kommen aus dem Speicher, immer eine vollständige Version. Nach einem Update zeigt das erste Öffnen noch die alte, das nächste die neue. **Geprüft.** | `sw-core.js`, `start.mjs` |
+| Geschützte Daten lagen im Offline-Speicher | Nur Pfade in `apiCache`, geleert bei 401, 403, Umleitung zur Anmeldung und Nutzerwechsel | `sw-core.js` |
 | Zugriff auf fremde Daten | `/api` liegt immer hinter der Anmeldung, jede Abfrage filtert nach `user.id`, jeder Bereich hat den Test mit zwei Nutzern | `auth.rs`, `testing.rs` |
 | HTTP 500 bei gleichzeitigem Schreiben | Schreibtransaktionen nur mit `begin_write`. **Geprüft.** | `db.rs` |
 | Datenverlust beim Löschen und bei Updates | Löschen setzt `deleted_at`. Vor jeder Migration entsteht eine Sicherung. Dateien erst löschen, wenn die Kopie vollständig ist. | `db.rs` |

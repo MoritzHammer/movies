@@ -284,6 +284,6 @@ test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Sei
 
 startTests(test, expect, {
   ready: (page) => page.locator('#view-root .wall-bar'),
-  // Etwas weiter als im Kit: Stand vom 30.12.2026 waren 80 und 70 Anfragen.
+  // Der erste Start ist etwas weiter als im Kit: Stand vom 30.12.2026 waren 82 Anfragen.
   limits: { first: { requests: 100 } },
 });

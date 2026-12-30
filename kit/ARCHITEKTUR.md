@@ -50,7 +50,8 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 | Inhalt von Benachrichtigungen | Push ist bis zum Gerät verschlüsselt. Bei ntfy liest der Betreiber des Servers mit, darum gehört Vertrauliches nicht in den Text. | Kit: `notify/send.rs`. Texte: App |
 | Konto löschen | Löscht in einer Transaktion alles mit `user_id`. Bleibt in einer Tabelle etwas übrig, wird nichts gelöscht und es steht im Log. Alte Sicherungen enthalten die Daten, bis neuere sie ersetzen. | Kit: `account.rs`. Jede Tabelle mit `REFERENCES users(id) ON DELETE CASCADE`, Dateien und fremde Dienste in `before`: App |
 | App-Sperre | Face ID oder Gerätecode je Gerät. Schützt vor fremden Blicken, nicht vor Angreifern mit Zugriff auf den Browser, und ersetzt nie die Anmeldung. | Kit: `lock.js` |
-| Offline-Speicher | Nur ausdrücklich erlaubte Pfade, geleert bei 401, 403 und Nutzerwechsel. Noch nicht Gesendetes trägt den Namen seines Nutzers und wird nie unter einem anderen gesendet oder gezeigt. | Kit: `sw-core.js`, `outbox.js`. Liste: `web/sw.js` |
+| Abgelaufene Anmeldung | Die App startet aus dem Speicher, der Proxy sieht das Öffnen also nicht. Gespeichert sind nur Seite, Skripte, Styles und Bilder der App, keine Daten. Meldet die erste Anfrage „nicht angemeldet“, öffnet die App `/?anmelden`. Diese Adresse kommt nie aus dem Speicher, darum zeigt der Proxy seine Anmeldeseite. | Kit: `login.js`, `sw-core.js`. Test in `start.mjs` |
+| Offline-Speicher | Nur ausdrücklich erlaubte Pfade, geleert bei 401, 403, Umleitung zur Anmeldung und Nutzerwechsel. Noch nicht Gesendetes trägt den Namen seines Nutzers und wird nie unter einem anderen gesendet oder gezeigt. | Kit: `sw-core.js`, `outbox.js`. Liste: `web/sw.js` |
 | Geheimnisse | Nur über Umgebungsvariablen oder die vom Kit erzeugten Dateien `secret.key` und `push.key` in `/data`, nie im Repository, im Log oder in Fehlermeldungen. | Kit: `secrets.rs`. Eigene: App |
 | Fehler | Der Nutzer sieht einen verständlichen Satz, Einzelheiten stehen nur im Log. | Kit: `error.rs` |
 | Container | Dateisystem nur lesbar, keine Sonderrechte, Grenzen für Speicher und Prozesse. | Kit: `docker-compose.yml` der Vorlage |
@@ -72,7 +73,7 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 | Abhängigkeiten | Bekannter Lücke, zurückgezogener Fassung, Code von außerhalb crates.io oder etwas selbst Eingebundenem, das niemand mehr pflegt | Kit: `kit/deny.toml` mit cargo-deny |
 | GitHub-Abläufe | Zu weiten Rechten, Actions ohne Prüfsumme, eingeschleusten Befehlen | Kit: zizmor in der `ci.yml` der Vorlage |
 | Updates | Nichts, Dependabot schlägt sie nach sieben Tagen als Pull Request vor | Kit: `dependabot.yml` der Vorlage |
-| Startzeit | Zu langem Start, zu vielen Anfragen, zu vielen Daten | Kit: `kit/start.mjs`. Aufruf mit `startTests`: App |
+| Startzeit | Zu langem Start, zu vielen Anfragen, zu vielen Daten, gemischten Versionen nach einem Update, hängender Anmeldung | Kit: `kit/start.mjs`. Aufruf mit `startTests`: App |
 
 Die ersten beiden laufen auch jeden Montag, weil neue Lücken bekannt werden, ohne dass sich hier etwas ändert.
 

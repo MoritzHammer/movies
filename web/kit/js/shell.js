@@ -1,6 +1,7 @@
 // Startet, was jede App braucht: Theme, Sperre, Startbild, Banner für Offline und Sitzung, Service Worker.
 import { $, html, render } from './dom.js';
 import { initLock } from './lock.js';
+import { initLogin, login } from './login.js';
 import { initSplash } from './splash.js';
 import { initTheme } from './theme.js';
 
@@ -49,9 +50,9 @@ export function initShell() {
   addEventListener('offline', offline);
   offline();
 
-  addEventListener('kit:unauthorized', () => {
+  initLogin(() => {
     banner('banner-session', html`<span>Deine Sitzung ist abgelaufen.</span><button type="button" class="btn" data-login>Neu anmelden</button>`, true);
-    $('#banner-session [data-login]')?.addEventListener('click', () => location.reload());
+    $('#banner-session [data-login]')?.addEventListener('click', login);
   });
 
   if ('serviceWorker' in navigator && isSecureContext) {

@@ -17,6 +17,10 @@ function messageOf(data) {
   return null;
 }
 
+// Kommt vor der ersten Antwort schon „nicht angemeldet“, führt login.js gleich zur Anmeldung.
+let answered = false;
+const expired = () => dispatchEvent(new CustomEvent('kit:unauthorized', { detail: { start: !answered } }));
+
 async function request(method, url, body, { signal, credentials = 'same-origin', cache, once } = {}) {
   // redirect manual: Eine abgelaufene Sitzung leitet auf die Anmeldeseite des Proxys um, das ist kein JSON.
   const opts = { method, signal, credentials, cache, redirect: 'manual', headers: {} };
@@ -34,15 +38,16 @@ async function request(method, url, body, { signal, credentials = 'same-origin',
     throw new ApiError('Der Server ist gerade nicht erreichbar.', 0);
   }
   if (res.type === 'opaqueredirect') {
-    dispatchEvent(new CustomEvent('kit:unauthorized'));
+    expired();
     throw new ApiError('Sitzung abgelaufen. Bitte neu anmelden.', 401);
   }
+  if (res.ok) answered = true;
   if (res.ok && method !== 'GET') dispatchEvent(new CustomEvent('kit:changed'));
   if (res.status === 204) return null;
   const isJson = (res.headers.get('content-type') || '').includes('application/json');
   const data = isJson ? await res.json().catch((err) => { if (err.name === 'AbortError') throw err; return null; }) : null;
   if (res.ok && isJson) return data;
-  if (res.status === 401) dispatchEvent(new CustomEvent('kit:unauthorized'));
+  if (res.status === 401) expired();
   const fallback = {
     401: 'Sitzung abgelaufen. Bitte neu anmelden.',
     413: 'Die Datei ist zu groß.',
