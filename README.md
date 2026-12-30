@@ -30,11 +30,11 @@ Mit `XTREAM_URL`, `XTREAM_USERNAME` und `XTREAM_PASSWORD` in der `.env` gleicht 
 
 Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ein. Solche Titel sieht nur, wer sie angelegt hat. „Falscher Titel?“ auf der Titelseite hängt alle Einträge an den richtigen Titel um, „Aus meiner Sammlung entfernen“ nimmt sie weg. Import und Letterboxd holen beides nicht zurück.
 
-„Stand merken“ auf der Titelseite hält fest, wo du gerade bist: bei Serien Staffel, Folge und Minute, bei Filmen die Minute. Der Stand steht auch auf dem Plakat unter „Läuft“ und verschwindet, sobald du den Film oder die Staffel als gesehen einträgst.
+„Stand merken“ auf der Titelseite, vor dem Anfangen unter „Planen“, hält fest, wo du gerade bist: bei Serien Staffel, Folge und Minute, bei Filmen die Minute. Der Stand steht auch auf dem Plakat unter „Läuft“ und verschwindet, sobald du den Film oder die Staffel als gesehen einträgst.
 
-„Priorität“ auf der Titelseite sagt von 1 bis 10, wie bald du etwas Vorgemerktes sehen willst. Sie steht auf dem Plakat, und die Watchlist beginnt mit der höchsten. Bei Gesehenem heißt das Feld „Wann wieder schauen?“, unter „Gesehen“ zeigt „Wieder schauen“ nur diese Titel. Die Priorität gilt, bis du den Titel anfängst oder (wieder) siehst.
+„Priorität“ unter „Planen“ auf der Titelseite sagt von 1 bis 10, wie bald du etwas Vorgemerktes sehen willst. Sie steht auf dem Plakat, und die Watchlist beginnt mit der höchsten. Bei Gesehenem heißt das Feld „Wann wieder schauen?“, unter „Gesehen“ zeigt „Wieder schauen“ nur diese Titel. Die Priorität gilt, bis du den Titel anfängst oder (wieder) siehst.
 
-„Watchlist 2027“ über der Watchlist und unter „Mehr“ sammelt, was du in einem Jahr sehen willst, und hakt ab, was du dann einträgst. Ein Titel kommt dort oder auf seiner Seite dazu, für dieses und das nächste Jahr. Eine Serie gilt als gesehen, wenn du sie ganz oder ihre neueste Staffel einträgst.
+„Watchlist 2027“ unter „Mehr“ und am Rechner über der Watchlist sammelt, was du in einem Jahr sehen willst, und hakt ab, was du dann einträgst. Ein Titel kommt dort oder auf seiner Seite dazu, für dieses und das nächste Jahr. Eine Serie gilt als gesehen, wenn du sie ganz oder ihre neueste Staffel einträgst.
 
 „Top 10 wählen“ in der Statistik hält je Jahr deine zehn besten Filme und Serien fest, aus allem, was du in dem Jahr gesehen hast. Die Liste lässt sich als Bild teilen.
 

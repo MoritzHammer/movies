@@ -23,7 +23,7 @@ const section = (id, title, hint, body, closed) => html`
     <div class="discover-body stack">${body}</div></details></section>`;
 
 const wallCard = (film, badge) => html`
-  <li><a href="${filmLink(film)}"><span class="visually-hidden">${film.rank ? `Platz ${film.rank}: ` : ''}${film.title}${film.year ? `, ${film.year}` : ''}</span>${poster(film, 'w342', film.title)}
+  <li><a href="${filmLink(film)}"><span class="visually-hidden">${film.rank ? `Platz ${film.rank}: ` : ''}${film.title}${film.year ? `, ${film.year}` : ''}</span>${poster(film, 'w342')}
     ${film.rank ? html`<span class="rank" aria-hidden="true">${film.rank}</span>` : ''}${badge}</a></li>`;
 
 /** Plakate, erst die ersten zwölf. key merkt sich, dass alle offen sind. */

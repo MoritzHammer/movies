@@ -56,6 +56,7 @@ test('Mehrere Titel hinzufügen, zurücknehmen, entfernen und Jahr wechseln', as
 
 test('Auf der Titelseite vormerken, Gesehenes ist abgehakt', async ({ page, request }) => {
   await page.goto('/#/titel/film/949');
+  await page.getByText('Planen', { exact: true }).click();
   await button(page, `${NOW}`).click();
   await expect(button(page, `${NOW}`)).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, `${NOW}`)).toBeFocused();
@@ -73,6 +74,7 @@ test('Auf der Titelseite vormerken, Gesehenes ist abgehakt', async ({ page, requ
   await expect(page.locator('.wall a', { hasText: 'Heat' })).toContainText('4,5');
 
   await page.goto('/#/titel/film/603');
+  await page.getByText('Planen', { exact: true }).click();
   await button(page, `${NOW}`).click();
   await expect(button(page, `${NOW}`)).toHaveAttribute('aria-pressed', 'false');
   await page.goBack();

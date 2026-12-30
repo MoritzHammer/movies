@@ -1,6 +1,7 @@
 // Film-Tierlist nach dem Vorbild der Bibliothek: bewertete Filme eines Jahres in fünf Rängen, frei verschiebbar.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { openModal, toast } from '/kit/js/ui.js';
 import { filmLink, poster } from './film.js';
 import { count, ratedTitles, yearsOf } from './rated.js';
@@ -32,7 +33,7 @@ export async function tierlistView({ root, query, signal }) {
   const year = asked === ALL_YEARS ? asked : [asked, now].find((y) => years.includes(y)) ?? years[0];
   if (!year) {
     render(root, html`<div class="page-head"><h1 class="section-title">Tierlist</h1></div>
-      <div class="state-box"><h2 class="panel-title">Noch keine Filme</h2><p class="body-copy">Sobald du Filme mit Sternen einträgst, stehen sie hier in Rängen.</p></div>`);
+      ${emptyState({ title: 'Noch keine Filme', text: 'Sobald du Filme mit Sternen einträgst, stehen sie hier in Rängen.' })}`);
     return;
   }
   const seen = year === ALL_YEARS ? films : films.filter((e) => e.watched_on.startsWith(year));
@@ -57,7 +58,7 @@ export async function tierlistView({ root, query, signal }) {
           <button type="button" class="icon-btn" data-names aria-label="Ränge umbenennen" title="Ränge umbenennen">${icon('M4 20l1-5L16 4l4 4L9 19zM13 7l4 4')}</button></div></div>
       <div class="tier-board" data-board></div>
       <p class="visually-hidden" role="status" data-status></p>`
-        : html`<div class="state-box"><h2 class="panel-title">Noch keine Sterne</h2><p class="body-copy">Hier stehen nur Filme, die du bewertet hast.</p></div>`}
+        : emptyState({ title: 'Noch keine Sterne', text: 'Hier stehen nur Filme, die du bewertet hast.' })}
       ${missing ? html`<div><a class="btn" href="#/aufraeumen">${count(missing, 'Film', 'Filme')} ohne Sterne ${missing === 1 ? 'fehlt' : 'fehlen'} hier</a></div>` : ''}
       ${rated.length ? html`<div data-reset-row hidden><button type="button" class="btn" data-reset>Nach Sternen sortieren</button></div><div class="tier-bar" data-bar hidden></div>` : ''}
     </div>`);
@@ -104,7 +105,7 @@ export async function tierlistView({ root, query, signal }) {
     $('[data-status]', root).textContent = `„${rated.find((f) => f.tmdb_id === id).title}“: ${rowName(to)}, Platz ${rows[to].findIndex((f) => f.tmdb_id === id) + 1}`;
   };
 
-  const film = (f) => html`<li><button type="button" class="tier-film" data-film="${f.tmdb_id}" draggable="true" aria-pressed="${f.tmdb_id === selected}" aria-label="${f.title}" title="${f.title}">${poster(f, 'w154', f.title)}</button></li>`;
+  const film = (f) => html`<li><button type="button" class="tier-film" data-film="${f.tmdb_id}" draggable="true" aria-pressed="${f.tmdb_id === selected}" aria-label="${f.title}" title="${f.title}">${poster(f, 'w154')}</button></li>`;
 
   function draw() {
     render(board, html`${rows.map((row, i) => html`

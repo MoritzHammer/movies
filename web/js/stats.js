@@ -1,6 +1,7 @@
 // Statistik aus Tagebuch und Watchlist, im Browser gerechnet. So geht sie auch offline.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { mountFavorites } from './favorites.js';
 import { decimal } from './film.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
@@ -91,7 +92,7 @@ export async function statsView({ root, query, signal }) {
   mountFavorites($('[data-favorites-pair]', root), { favorites, entries: all });
   const el = $('[data-stats]', root);
   if (!all.length) {
-    render(el, html`<div class="state-box"><h2 class="panel-title">Noch keine Zahlen</h2><p class="body-copy">Sobald etwas im Tagebuch steht, siehst du hier deine Statistik.</p></div>`);
+    render(el, emptyState({ title: 'Noch keine Zahlen', text: 'Sobald etwas im Tagebuch steht, siehst du hier deine Statistik.' }));
     return;
   }
   const years = yearsOf(all);

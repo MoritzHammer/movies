@@ -1,5 +1,5 @@
 // Messbare Regeln im echten Browser. Die App ruft designTests(test, expect, ['#/', '#/mehr']) auf.
-const SIZES = [['Kleines Handy', 320, 640], ['Handy', 390, 844], ['Desktop', 1440, 900]];
+const SIZES = [['Kleines Handy', 320, 640], ['Handy', 390, 844], ['Tablet hoch', 820, 1180], ['Tablet quer', 1024, 768], ['Desktop', 1440, 900]];
 const MAX_CONTROLS = 25;
 
 /** Läuft im Browser und gibt Verstöße als Text zurück. */
@@ -25,6 +25,19 @@ function measure(maxControls) {
   const filled = firstView.filter((el) => el.matches('.btn--primary, .btn--accent'));
   if (filled.length > 1) out.push(`${filled.length} gefüllte Hauptknöpfe im ersten Blick`);
   if (firstView.length > maxControls) out.push(`${firstView.length} Bedienelemente im ersten Blick, höchstens ${maxControls}`);
+
+  // Name der App und Ziele stehen in einer Zeile und sind ganz zu lesen.
+  for (const el of [...document.querySelectorAll('.wordmark, .nav-tab, .bottom-nav a')].filter(shown)) {
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      if (!words.currentNode.data.trim() || words.currentNode.parentElement.closest('.visually-hidden')) continue;
+      text.selectNodeContents(words.currentNode);
+      if (new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(`Bricht um: ${name(el)}`);
+    }
+    if (el.matches('.wordmark') && el.scrollWidth > el.clientWidth + 1) out.push(`Abgeschnitten: ${name(el)}`);
+  }
 
   const nav = [...document.querySelectorAll('.bottom-nav a')].filter(shown);
   if (nav.length > 5) out.push(`${nav.length} Ziele in der unteren Leiste, höchstens 5`);

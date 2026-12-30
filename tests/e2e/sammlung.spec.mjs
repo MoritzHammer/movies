@@ -215,3 +215,16 @@ test('Im Browser-Tab steht auf jeder Seite nur „Movies“', async ({ page, req
     await expect(page).toHaveTitle('Movies');
   }
 });
+
+test('Von einem Titel aus bleibt markiert, woher man kam', async ({ page, request }) => {
+  await log(request, { tmdb_id: 949, rating: 8 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const marked = page.locator('.bottom-nav a[aria-current="page"]');
+  await page.goto('/#/tagebuch');
+  await page.locator('a[href="#/titel/film/949"], .list-row').first().waitFor();
+  await page.evaluate(() => { location.hash = '#/titel/film/949'; });
+  await expect(page.getByRole('heading', { level: 1, name: 'Heat' })).toBeVisible();
+  await expect(marked).toHaveText('Tagebuch');
+  await page.reload();
+  await expect(marked).toHaveText('Sammlung');
+});

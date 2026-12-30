@@ -120,9 +120,12 @@ test('Mit Auswahl und vielen Filmen passt alles aufs Handy', async ({ page, requ
     await page.setViewportSize({ width: device, height: 844 });
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.goto('/#/statistik');
+    await expect(page.getByRole('heading', { name: 'Statistik', level: 1 })).toBeVisible();
     await page.goto('/#/tierlist?jahr=2026');
     await film(page, 'Heat').click();
     await expect(target(page, 'Nicht dabei')).toBeInViewport();
+    // Beim Wechsel von Tag zu Nacht hat ein Knopf für ein Bild noch die alte Schriftfarbe.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
     expect(await designProblems(page)).toEqual([]);
   }
 });

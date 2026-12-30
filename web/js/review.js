@@ -1,6 +1,7 @@
 // Jahresrückblick: ein Jahr als Bild zum Teilen, im Browser aus dem Tagebuch gerechnet.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { color, drawPoster, drawStars, loadPoster, readyToShare } from './canvas.js';
 import { decimal } from './film.js';
 import { count, ratedTitles, yearsOf } from './rated.js';
@@ -84,7 +85,7 @@ export async function reviewView({ root, query, signal }) {
   let year = [asked, now].find((y) => years.includes(y)) ?? years[0];
   if (!year) {
     render(root, html`<div class="page-head"><h1 class="section-title">Jahresrückblick</h1></div>
-      <div class="state-box"><h2 class="panel-title">Noch kein Rückblick</h2><p class="body-copy">Sobald etwas im Tagebuch steht, entsteht hier dein Bild.</p></div>`);
+      ${emptyState({ title: 'Noch kein Rückblick', text: 'Sobald etwas im Tagebuch steht, entsteht hier dein Bild.' })}`);
     return;
   }
   render(root, html`

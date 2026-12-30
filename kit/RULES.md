@@ -9,7 +9,8 @@ Verbindlich für jede App mit diesem Kit. Entscheidungen zu Aufbau und Sicherhei
 | Was | Erlaubt |
 | --- | --- |
 | Abstand | `--space-1` bis `--space-7`: 4, 8, 12, 16, 20, 24, 36 px. Dazu 1 und 2 px für Feines. |
-| Schrift | `--text-xs` 0,6875 · `--text-sm` 0,8125 · `--text-md` 0,9375 · `--text-lg` 1,0625 rem, Titel `--title-sm/md/lg` |
+| Schrift | `--text-xs` 0,6875 · `--text-sm` 0,8125 (ab 961 px 0,875) · `--text-md` 0,9375 · `--text-lg` 1,0625 rem, Titel `--title-sm/md/lg` |
+| Breite | Seite bis `--wrap-max` 1360 px, Listen und Text bis `--measure` 760 px (`.narrow`) |
 | Breakpoints | 640, 960, 1200 px. Bei 960 wechselt die Navigation zwischen Handy und Desktop. |
 | Radius | `--radius-sm` 2 px (Karten, Badges), `--radius-md` 4 px (Knöpfe, Felder, Panels) |
 | Tippfläche | mindestens 44 x 44 px (`--tap`) |
@@ -30,7 +31,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 
 1. Farben, Größen, Abstände und Ebenen nur über Tokens. **Geprüft.**
 2. Höchstens ein gefüllter Hauptknopf und 25 Bedienelemente im ersten Blick. **Geprüft.**
-3. Genau eine `h1` je Ansicht, kein seitliches Scrollen ab 320 px, Kontrast 4,5:1 in Tag und Nacht. **Geprüft.**
+3. Genau eine `h1` je Ansicht, kein seitliches Scrollen ab 320 px, Kontrast 4,5:1 in Tag und Nacht, Name der App und Ziele der Navigation einzeilig. **Geprüft** am Handy, am Tablet (820 und 1024 px) und am Desktop.
 4. Inhalt vor Eingabe: Keine Seite beginnt mit einem Formular. Ausnahme ist die Suche.
 5. Navigation nach Abschnitt 3, Einstellungen nach Abschnitt 4.
 6. Rückgängig statt Rückfrage. `confirmDialog` nur, wenn es kein Zurück gibt, und der Knopf nennt die Aktion.
@@ -40,6 +41,11 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 10. Bunt ändert nur Farben, nie Anordnung oder Größe. Eigene Bausteine nehmen dafür `--bunt-surface-*`, `--bunt-paper-*` und `--bunt-border-*`.
 11. Fremdes HTML wie Buchkapitel läuft nur im Rahmen aus `reader.js`, nie direkt in der Seite.
 12. Icons fremder Dienste sind die echten, nicht nachgezeichnet.
+13. Zeilen mit einem Wert rechts stehen in `.narrow`, sonst liegen Titel und Wert am Desktop zu weit auseinander. Raster aus Bildern und Diagrammen nutzen die ganze Breite.
+14. Bleibt neben dem Hauptinhalt Platz, kommt Ergänzendes ab 641 px in die Nebenspalte (`.split`), statt darunter.
+15. Drei Knopfstufen: gefüllt für die eine Hauptaktion, mit Rahmen für das Übliche, `.btn--quiet` für Seltenes und Wege zu anderen Seiten. Ein Filter und ein Weg sehen nie gleich aus.
+16. Glas haben nur Kopfzeile, untere Leiste und Meldungen. Dialoge sind deckend.
+17. Formen aus `shapes.js` stehen nur für fehlende Bilder und auf leeren Seiten. Eine leere Seite nennt den nächsten Schritt.
 
 ### Diagramme
 

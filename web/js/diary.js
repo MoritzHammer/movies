@@ -1,5 +1,6 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
 import { filmInfo, filmLink, poster, today } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
@@ -70,11 +71,11 @@ export async function diaryView({ root, query, signal }) {
           </div>
           <button type="button" class="btn" data-filter>${count ? `Filter (${count})` : 'Filter'}</button>
         </div>
-        ${!entries.length ? html`<div class="state-box"><h2 class="panel-title">Kein Eintrag passt</h2><button type="button" class="btn" data-clear>Filter zurücksetzen</button></div>`
+        ${!entries.length ? emptyState({ title: 'Kein Eintrag passt', action: html`<button type="button" class="btn" data-clear>Filter zurücksetzen</button>` })
           : grid ? html`<ul class="poster-grid">${entries.map(card)}</ul>`
             : byMonth(entries).map((group) => html`<section class="stack stack--tight"><h2 class="shelf-title">${group.name}</h2><ul class="list">${group.entries.map(row)}</ul></section>`)}
       </div>` : html`
-        <div class="state-box"><h2 class="panel-title">Noch nichts eingetragen</h2><p class="body-copy">Mit „+ Film“ trägst du ein, was du gesehen hast.</p></div>`}`);
+        ${emptyState({ title: 'Noch nichts eingetragen', text: 'Mit „+ Film“ trägst du ein, was du gesehen hast.', action: html`<a class="btn" href="#/import">Aus Letterboxd oder IMDb übernehmen</a>` })}`}`);
 
     for (const btn of root.querySelectorAll('[data-view]')) {
       btn.addEventListener('click', () => { localStorage.setItem(VIEW_KEY, btn.dataset.view); draw(); $(`[data-view="${btn.dataset.view}"]`, root).focus(); });

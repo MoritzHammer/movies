@@ -1,6 +1,7 @@
 // „Neu für dich“: Einladungen in Gruppen, in Jellyfin fertig Geschautes zum Bewerten und neue Staffeln.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { toast } from '/kit/js/ui.js';
 import { invitationRow } from './groups.js';
 import { filmInfo, filmLink, openViewing, poster } from './film.js';
@@ -55,8 +56,7 @@ export async function newsView({ root, signal }) {
           <p class="body-copy">Tippe auf einen Titel und gib Sterne.${more ? ' Danach rücken weitere nach.' : ''}</p>
           <ul class="list">${seen.map(seenRow)}</ul></section>` : ''}
         ${seasons.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Neue Staffeln</h2><ul class="list">${seasons.map(seasonRow)}</ul></section>` : ''}
-        ${!invitations.length && !seen.length && !seasons.length && !problem ? html`<div class="state-box"><h2 class="panel-title">Nichts Neues</h2>
-          <p class="body-copy">Hier stehen Einladungen, neue Staffeln deiner Serien${jellyfin ? ' und was du in Jellyfin fertig geschaut hast' : ''}.</p></div>` : ''}
+        ${!invitations.length && !seen.length && !seasons.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln deiner Serien und was du in Jellyfin fertig geschaut hast' : ' und neue Staffeln deiner Serien'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
       </div>`);
 
     const reload = async () => { await load(); $('h1', root)?.focus({ preventScroll: true }); };

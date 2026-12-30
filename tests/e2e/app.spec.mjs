@@ -102,10 +102,10 @@ test('Gefährliche und überlange Titel ohne Plakat bleiben Text', async ({ page
   await pick(page, 'donau');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(card(page).first()).toContainText('<img src=x onerror=alert(1)>');
-  await expect(card(page).first().locator('.poster-empty')).toContainText('<img src=x');
+  await expect(card(page).first().locator('.poster-shapes')).toContainText('<img src=x');
   await page.goto('/#/tagebuch');
   await expect(row(page).first()).toContainText('<img src=x onerror=alert(1)>');
-  await expect(row(page).first().locator('.poster-empty')).toHaveText('<');
+  await expect(row(page).first().locator('.poster-shapes')).toContainText('<img src=x');
 });
 
 test('Suche: mehr Treffer, keine Treffer, Adresse, Fehler von TMDB', async ({ page }) => {
@@ -145,11 +145,11 @@ test.describe(() => {
   });
 });
 
-test('Ohne Plakat-Server steht der Anfangsbuchstabe da', async ({ page }) => {
+test('Ohne Plakat-Server stehen Formen und der Titel da', async ({ page }) => {
   await page.route('https://image.tmdb.org/**', (r) => r.abort());
   await page.goto('/#/tagebuch');
   await expect(row(page).last().locator('img')).toHaveCount(0);
-  await expect(row(page).last().locator('.poster-empty')).toHaveText('H');
+  await expect(row(page).last().locator('.poster-shapes')).toHaveText('Heat');
 });
 
 test('Dialog hält den Fokus und gibt ihn zurück', async ({ page }) => {

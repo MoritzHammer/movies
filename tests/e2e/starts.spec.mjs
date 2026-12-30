@@ -11,8 +11,12 @@ test('Kommende Starts: Filme der Watchlist und neue Staffeln nach Tag', async ({
   await expect(page.getByText('Noch kein Termin')).toBeVisible();
   for (const tmdb_id of [990, 949]) await request.post('/api/watchlist', { data: { kind: 'film', tmdb_id } });
   await log(request, { kind: 'serie', tmdb_id: 991, season: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/?status=watchlist');
+  await expect(page.getByRole('link', { name: 'Kommende Starts' })).toBeHidden();
+  await page.locator('.bottom-nav').getByRole('link', { name: 'Mehr' }).click();
   await page.getByRole('link', { name: 'Kommende Starts' }).click();
+  await expect(page.locator('.bottom-nav a[aria-current]')).toHaveText('Mehr');
   await expect(row(page)).toHaveCount(3);
   await expect(row(page).nth(0)).toContainText('Morgenland');
   await expect(row(page).nth(0)).toContainText('Kinostart');
