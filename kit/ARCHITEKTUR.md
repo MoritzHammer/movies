@@ -67,6 +67,15 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 
 ## 5. Prüfen und ausliefern
 
+| Prüfung | Bricht ab bei | Umgesetzt |
+| --- | --- | --- |
+| Abhängigkeiten | Bekannter Lücke, zurückgezogener Fassung, Code von außerhalb crates.io oder etwas selbst Eingebundenem, das niemand mehr pflegt | Kit: `kit/deny.toml` mit cargo-deny |
+| GitHub-Abläufe | Zu weiten Rechten, Actions ohne Prüfsumme, eingeschleusten Befehlen | Kit: zizmor in der `ci.yml` der Vorlage |
+| Updates | Nichts, Dependabot schlägt sie nach sieben Tagen als Pull Request vor | Kit: `dependabot.yml` der Vorlage |
+| Startzeit | Zu langem Start, zu vielen Anfragen, zu vielen Daten | Kit: `kit/start.mjs`. Aufruf mit `startTests`: App |
+
+Die ersten beiden laufen auch jeden Montag, weil neue Lücken bekannt werden, ohne dass sich hier etwas ändert.
+
 - Änderungen laufen über einen Pull Request. Zusammengeführt wird nur bei grüner Prüfung: `kit/check.mjs`, `cargo test`, Browser-Tests gegen das echte Programm.
 - Ein Image entsteht nur aus einem Release mit Versionsnummer. Auf dem Server steht eine feste Version, nie `latest`.
 - Vorher sichern, dann aktualisieren. Migrationen gehen nur vorwärts, der Weg zurück ist die Sicherung.
