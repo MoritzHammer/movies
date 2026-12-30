@@ -29,15 +29,15 @@ test('Unten fünf Ziele wie in der Bibliothek, die Statistik am Handy unter Mehr
 
 test('Film nach Genre ziehen und vormerken, er bleibt beim Zurückgehen stehen', async ({ page }) => {
   await page.goto('/#/entdecken');
-  const genre = panel(page, 'Nach Genre');
-  await genre.getByLabel('Genre').selectOption('Krimi');
+  const genre = panel(page, 'Überraschungsfilm');
+  await genre.getByLabel('Woher').selectOption('Krimi');
   await genre.getByRole('button', { name: 'Film ziehen' }).click();
   await expect(genre).toContainText('Blade Runner 2049');
   await expect(genre).toContainText('Hoch bewertet bei TMDB');
   await genre.getByRole('link', { name: 'Ansehen' }).click();
   await expect(page.getByRole('heading', { name: 'Blade Runner 2049', level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(genre.getByLabel('Genre')).toHaveValue('80');
+  await expect(genre.getByLabel('Woher')).toHaveValue('genre:80');
   await genre.getByRole('button', { name: '+ Watchlist' }).click();
   await expect(genre.getByRole('button', { name: 'Auf der Watchlist' })).toBeDisabled();
   // Mehr kennt das nachgebaute TMDB in dem Genre nicht, und Vorgemerktes kommt nicht wieder.
@@ -99,8 +99,8 @@ test('Mit gezogenem Film und ganzer Liste gelten die Designregeln', async ({ pag
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#/entdecken');
-    const genre = panel(page, 'Nach Genre');
-    await genre.getByLabel('Genre').selectOption('Krimi');
+    const genre = panel(page, 'Überraschungsfilm');
+    await genre.getByLabel('Woher').selectOption('Krimi');
     await genre.locator('[data-draw]').click();
     await expect(genre).toContainText('Blade Runner 2049');
     await settled();
@@ -125,4 +125,11 @@ test.describe(() => {
     await lists.getByRole('button', { name: 'Erneut versuchen' }).click();
     await expect(lists.locator('.wall a')).toHaveCount(12);
   });
+});
+
+test('„Was schauen wir heute?“ beginnt gleich mit der gewählten Zeit', async ({ page, request }) => {
+  await later(request, 603);
+  await page.goto('/#/entdecken');
+  await page.getByRole('link', { name: '90 Min.' }).click();
+  await expect(page.getByRole('button', { name: '90 Min.' })).toHaveAttribute('aria-pressed', 'true');
 });

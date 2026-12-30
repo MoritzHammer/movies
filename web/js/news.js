@@ -48,7 +48,7 @@ export async function newsView({ root, signal }) {
     const { invitations, seasons, seen, more, jellyfin, problem } = await api.get('/api/news', { signal });
     render(root, html`
       <div class="page-head"><h1 class="section-title" tabindex="-1">Neu für dich</h1></div>
-      <div class="stack stack--loose">
+      <div class="stack stack--loose narrow">
         ${problem ? html`<div class="alert-box" role="alert">${problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}
         ${invitations.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Einladungen</h2><ul class="list">${invitations.map(invitationRow)}</ul></section>` : ''}
         ${seen.length ? html`<section class="stack stack--tight">

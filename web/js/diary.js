@@ -63,7 +63,7 @@ export async function diaryView({ root, query, signal }) {
     const total = all.length === 1 ? '1 Eintrag' : `${all.length} Einträge`;
     render(root, html`
       <div class="page-head"><h1 class="section-title">Tagebuch</h1><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span></div>
-      ${all.length ? html`<div class="stack stack--loose">
+      ${all.length ? html`<div class="stack stack--loose ${grid ? '' : 'narrow'}">
         ${back.entries.length && !count ? memory(back) : ''}
         <div class="row row--between">
           <div class="seg-group" role="group" aria-label="Ansicht">

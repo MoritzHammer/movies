@@ -69,7 +69,7 @@ export async function titleView({ root, params, signal }) {
       ${film.backdrop ? html`<div class="title-banner"><img src="https://image.tmdb.org/t/p/w1280${film.backdrop}" alt="" decoding="async"></div>` : ''}
       <div class="title-page">
         <div class="title-poster">${poster(film, 'w500')}</div>
-        <div class="stack">
+        <div class="stack title-main">
           <div class="stack stack--tight">
             <h1 class="serif-heading" tabindex="-1">${film.title}</h1>
             <p class="meta-label">${[isOwn(film) && 'Selbst eingetragen', filmFacts(film), film.genres].filter(Boolean).join(' · ')}</p>
@@ -83,9 +83,13 @@ export async function titleView({ root, params, signal }) {
             ${isOwn(film) ? html`<button type="button" class="btn" data-facts>Angaben ändern</button>` : html`<button type="button" class="btn btn--quiet" data-posters>Plakat wählen</button>`}
             ${film.kind === 'film' && entry && !isOwn(film) ? html`<button type="button" class="btn btn--quiet" data-letterboxd>In Letterboxd eintragen</button>` : ''}
           </div>
+        </div>
+        ${!isOwn(film) || film.people?.length ? html`<div class="stack title-side">
           ${isOwn(film) ? '' : html`<section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2>${film.iptv || film.jellyfin ? html`<p class="row">${film.jellyfin ? html`<span class="badge badge--done">Auf Jellyfin vorhanden</span>` : ''}${film.iptv ? html`<span class="badge badge--done">Bei deinem IPTV</span>` : ''}</p>` : ''}<div class="stack" data-providers></div>
             ${film.jellyseerr ? html`<div><a class="btn" href="${film.jellyseerr}" target="_blank" rel="noopener">In Jellyseerr anfragen</a></div>` : ''}</section>`}
           ${film.people?.length ? html`<section class="stack stack--tight" data-people></section>` : ''}
+        </div>` : ''}
+        <div class="stack title-more">
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Staffeln</h2><ul class="list">${seasonRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}</section>

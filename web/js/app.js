@@ -16,7 +16,7 @@ import { replaceBroken } from './film.js';
 import { initQuickMenu } from './quick.js';
 import { ratedView } from './rated.js';
 import { reviewView } from './review.js';
-import { openAddFilm, searchView } from './search.js';
+import { initHeaderSearch, openAddFilm, searchView } from './search.js';
 import { servicesView } from './streaming.js';
 import { statsView } from './stats.js';
 import { tidyView } from './tidy.js';
@@ -30,6 +30,7 @@ import { yearListView } from './year-list.js';
 initShell();
 initBackground();
 initBack();
+initHeaderSearch();
 const router = startRouter({
   // Ohne title an den Seiten steht im Browser-Tab immer nur „Movies“, so will es Moritz.
   appName: 'Movies',
