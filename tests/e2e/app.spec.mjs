@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../../kit/design.mjs';
+import { startTests } from '../../kit/start.mjs';
 
 import { NO_WORKER, addButton, card, fakePosters, pick, row } from './helpers.mjs';
 
@@ -279,4 +280,10 @@ test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Sei
   await expect(page.locator('#main h1')).toHaveCount(1);
   await page.evaluate(() => navigator.serviceWorker.ready);
   expect(plain).toEqual([]);
+});
+
+startTests(test, expect, {
+  ready: (page) => page.locator('#view-root .wall-bar'),
+  // Etwas weiter als im Kit: Stand vom 30.12.2026 waren 80 und 70 Anfragen.
+  limits: { first: { requests: 100 } },
 });

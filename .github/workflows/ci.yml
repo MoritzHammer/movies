@@ -3,34 +3,59 @@ on:
   push: { branches: [main] }
   pull_request:
   release: { types: [published] }
+  # Neue Lücken werden auch bekannt, wenn sich hier nichts ändert.
+  schedule: [{ cron: '23 5 * * 1' }]
 permissions: { contents: read }
 
+# Actions stehen mit Prüfsumme da, damit niemand sie nachträglich austauschen kann. Dependabot hält sie aktuell.
 jobs:
+  sicherheit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - name: Abhängigkeiten
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          arguments: --all-features --config kit/deny.toml
+          command-arguments: advisories bans sources
+      - name: GitHub-Abläufe
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          inputs: .github
+          advanced-security: false
+
   pruefen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: 24, package-manager-cache: false }
       - name: Kit-Regeln
         run: node kit/check.mjs
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Ein Release wird ohne Zwischenspeicher geprüft.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.event_name != 'release' # zizmor: ignore[cache-poisoning]
       - run: cargo test --locked
-      - name: Browser-Tests
+      - name: Browser-Tests mit Startzeit
         working-directory: tests/e2e
         run: npm ci && npx playwright install --with-deps chromium && npm test
 
   image:
     if: github.event_name == 'release'
-    needs: pruefen
+    needs: [sicherheit, pruefen]
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
+    env:
+      TAG: ${{ github.event.release.tag_name }}
     steps:
-      - uses: actions/checkout@v6
-      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
       - name: Image bauen und hochladen
-        env: { TAG: "${{ github.event.release.tag_name }}" }
         run: |
           docker build -t "ghcr.io/moritzhammer/movies:${TAG#v}" .
           docker push "ghcr.io/moritzhammer/movies:${TAG#v}"
