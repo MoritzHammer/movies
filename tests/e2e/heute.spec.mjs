@@ -18,7 +18,7 @@ test('Drei Titel der Watchlist, die bei den eigenen Diensten laufen, nach Zeit u
   await later(request, 991, 'serie', { started: true }); // schon angefangen
   await request.put('/api/streaming/services', { data: { ids: [8] } });
   await page.goto('/#/entdecken');
-  await page.getByRole('link', { name: 'Was schauen wir heute?' }).click();
+  await page.getByRole('region', { name: 'Was schauen wir heute?' }).getByRole('link', { name: 'Egal' }).click();
   await expect(films(page)).toHaveCount(3);
   await expect(films(page).filter({ hasText: 'Heat' })).toContainText('Läuft bei Netflix');
   await expect(page.getByRole('button', { name: 'Andere Vorschläge' })).toHaveCount(0);

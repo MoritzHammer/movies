@@ -61,7 +61,7 @@ export async function groupsView({ root, signal }) {
   const joined = groups.filter((g) => g.joined);
   render(root, html`
     <div class="page-head"><h1 class="section-title">Gruppen</h1><button type="button" class="btn btn--primary" data-new>Neue Gruppe</button></div>
-    <div class="stack stack--loose">
+    <div class="stack stack--loose narrow">
       ${invitations.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Einladungen</h2><ul class="list">${invitations.map(invitationRow)}</ul></section>` : ''}
       ${joined.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Gruppen</h2><ul class="list">${joined.map(groupRow)}</ul></section>` : ''}
       ${groups.length ? '' : emptyState({ title: 'Noch keine Gruppe', text: 'Legt eure Watchlists zusammen und seht, was ihr alle sehen wollt.' })}

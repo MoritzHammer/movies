@@ -228,3 +228,16 @@ test('Von einem Titel aus bleibt markiert, woher man kam', async ({ page, reques
   await page.reload();
   await expect(marked).toHaveText('Sammlung');
 });
+
+test('Am Rechner sucht man direkt in der Kopfzeile, zuletzt Geöffnetes steht in der Suche', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('searchbox', { name: 'Film oder Serie suchen' }).fill('matrix');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/suche\?q=matrix$/);
+  await row(page).filter({ hasText: 'Matrix' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Matrix' })).toBeVisible();
+  await page.goto('/#/suche');
+  await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
+  await expect(row(page)).toHaveCount(1);
+  expect(await designProblems(page)).toEqual([]);
+});

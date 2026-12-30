@@ -79,7 +79,7 @@ export async function upcomingView({ root, signal }) {
   const starts = await api.get('/api/upcoming', { signal });
   render(root, html`
     <div class="page-head"><h1 class="section-title" tabindex="-1">Kommende Starts</h1></div>
-    <div class="stack stack--loose">
+    <div class="stack stack--loose narrow">
       ${starts.length ? byMonth(starts).map(([name, list]) => html`<section class="stack stack--tight"><h2 class="shelf-title">${name}</h2><ul class="list">${list.map(row)}</ul></section>`)
         : emptyState({ title: 'Noch kein Termin', text: 'Hier steht, wann Filme deiner Watchlist und neue Staffeln deiner Serien starten.', action: html`<a class="btn" href="#/entdecken">Filme entdecken</a>` })}
       <section class="panel stack" aria-labelledby="notice-title"><h2 class="panel-title" id="notice-title" tabindex="-1">Nachricht aufs Handy</h2><div class="stack" data-notices></div></section>

@@ -23,7 +23,7 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
   let controller = new AbortController();
 
   render(el, html`
-    <form class="field" role="search"><label for="${id}">${LABELS[kind] ?? 'Film oder Serie'}</label><input class="input" id="${id}" data-query type="search" enterkeyhint="search" autocomplete="off" maxlength="200" value="${query}"></form>
+    <form class="field" role="search"><label for="${id}">${LABELS[kind] ?? 'Film oder Serie'}</label><input class="input" id="${id}" data-query type="search" enterkeyhint="search" autocomplete="off" maxlength="200" placeholder="Titel, auch im Original" value="${query}"></form>
     <p class="meta-label" role="status"></p>
     <div data-hits></div>
     <div data-own hidden><button type="button" class="btn">Nicht dabei? Selbst eintragen</button></div>`);
@@ -97,15 +97,39 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
   return () => { clearTimeout(timer); controller.abort(); };
 }
 
+const LAST_KEY = 'movies.zuletzt-gesucht';
+const KEEP = 8;
+const readLast = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY)) ?? []; } catch { return []; } };
+
+/** Nur für die Anzeige der Zeile. Sterne und Status fehlen, sie wären bald veraltet. */
+function remember({ kind, tmdb_id, title, original_title, year, poster: path }) {
+  const rest = readLast().filter((f) => f.kind !== kind || f.tmdb_id !== tmdb_id);
+  localStorage.setItem(LAST_KEY, JSON.stringify([{ kind, tmdb_id, title, original_title, year, poster: path }, ...rest].slice(0, KEEP)));
+}
+
+/** Suchfeld in der Kopfzeile, nur am Rechner. */
+export function initHeaderSearch() {
+  const form = $('.nav-search');
+  const input = $('input', form);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    input.value = '';
+    location.hash = q ? `#/suche?${new URLSearchParams({ q })}` : '#/suche';
+  });
+}
+
 export function searchView({ root, query, onLeave }) {
-  render(root, html`<div class="page-head"><h1 class="section-title">Suche</h1></div><div class="stack"></div>`);
+  render(root, html`<div class="page-head"><h1 class="section-title">Suche</h1></div><div class="stack narrow"></div>`);
   onLeave(mountSearch($('.stack', root), {
     query: query.get('q') || '',
+    suggestions: readLast(),
+    hint: 'Zuletzt geöffnet',
     // Steht in der Adresse, damit Neuladen und Zurück die Treffer behalten.
     onQuery: (q) => history.replaceState(null, '', q ? `#/suche?${new URLSearchParams({ q })}` : '#/suche'),
-    onPick: (film) => { location.hash = filmLink(film); },
+    onPick: (film) => { remember(film); location.hash = filmLink(film); },
   }));
-  // Am Rechner kommt man über das Suchfeld in der Kopfzeile und tippt gleich weiter.
+  // Am Rechner tippt man gleich weiter.
   if (matchMedia('(min-width: 961px) and (pointer: fine)').matches) $('[data-query]', root).focus();
 }
 

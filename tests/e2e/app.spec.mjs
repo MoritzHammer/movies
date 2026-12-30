@@ -155,7 +155,7 @@ test('Ohne Plakat-Server stehen Formen und der Titel da', async ({ page }) => {
 test('Dialog hält den Fokus und gibt ihn zurück', async ({ page }) => {
   await page.goto('/#/tagebuch');
   await addButton(page).click();
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('dialog').getByRole('searchbox')).toBeFocused();
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement.closest('.modal-dialog'))).toBe(true);
@@ -179,7 +179,7 @@ test('Dialoge halten die Designregeln auf dem kleinen Handy ein', async ({ page 
     await page.goto('/#/mehr');
     await page.reload();
     await addButton(page).click();
-    await page.getByRole('searchbox').fill(query);
+    await page.getByRole('dialog').getByRole('searchbox').fill(query);
     await expect(page.locator('[data-film="0"]')).toBeVisible();
     expect(await designProblems(page)).toEqual([]);
     await page.locator('[data-film="0"]').click();
