@@ -25,7 +25,7 @@ export function moreView({ groups = () => [] } = {}) {
     const shown = groups(me).filter((g) => g.items.length);
     const items = shown.flatMap((g) => g.items);
     render(root, html`
-      <div class="page-head"><h1 class="section-title">Mehr</h1></div>
+      <div class="narrow"><div class="page-head"><h1 class="section-title">Mehr</h1></div>
       <div class="stack stack--loose">
         ${hasLogin(me) ? html`<a class="list-row" href="#/settings/konto"><span class="panel-title grow">${nameOf(me)}</span><span class="meta-label">Konto</span></a>` : ''}
         ${shown.map((g) => html`<section aria-label="${g.label}"><ul class="list">${g.items.map((item) => row(item, items.indexOf(item)))}</ul></section>`)}
@@ -34,7 +34,7 @@ export function moreView({ groups = () => [] } = {}) {
           ${row({ label: 'Einstellungen', href: '#/settings' })}
           ${hasLogin(me) ? html`<li><a class="list-row more-logout" href="${logoutUrl(me)}"><span class="list-row-title">Abmelden</span></a></li>` : ''}
         </ul></section>
-      </div>`);
+      </div></div>`);
     syncThemeButtons();
     $('.stack', root).addEventListener('click', (e) => {
       const btn = e.target.closest('[data-more]');

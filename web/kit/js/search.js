@@ -60,12 +60,12 @@ export function pageSource(routes) {
 export function searchView({ sources, hint = 'Suche in allem, was du angelegt hast, und in den Einstellungen.' }) {
   return ({ root, query, signal }) => {
     render(root, html`
-      <div class="page-head"><h1 class="section-title">Suche</h1></div>
+      <div class="narrow"><div class="page-head"><h1 class="section-title">Suche</h1></div>
       <div class="stack">
         <input type="search" class="input" data-search aria-label="Suchbegriff" autocomplete="off" enterkeyhint="search" placeholder="Suchen …" value="${query.get('q')}">
         <p class="meta-label" role="status" data-count></p>
         <div class="stack stack--loose" data-hits></div>
-      </div>`);
+      </div></div>`);
     const [input, count, hits] = ['[data-search]', '[data-count]', '[data-hits]'].map((s) => $(s, root));
     let run = null;
     let timer = null;
