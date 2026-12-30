@@ -57,7 +57,7 @@ export async function tonightView({ root, query, signal }) {
     render(el, html`${alert}${emptyState({
       title: list.length ? 'Gerade läuft nichts davon' : 'Noch nichts vorgemerkt',
       text: list.length ? 'Von deiner Watchlist gibt es zurzeit nichts Neues bei deinen Diensten.' : 'Die Vorschläge kommen von deiner Watchlist. Merke dir dafür erst etwas vor.',
-      action: html`<a class="btn" href="${list.length ? '#/dienste' : '#/entdecken'}">${list.length ? 'Meine Dienste' : 'Entdecken'}</a>`,
+      action: html`<a class="btn" href="${list.length ? '#/settings/dienste' : '#/entdecken'}">${list.length ? 'Meine Dienste' : 'Entdecken'}</a>`,
     })}`);
     return;
   }
@@ -71,7 +71,7 @@ export async function tonightView({ root, query, signal }) {
     ${moods.length > 1 ? html`<div class="stack stack--tight"><h2 class="meta-label" id="tonight-mood">Worauf habt ihr Lust?</h2><div><div class="seg-group tonight-moods" role="group" aria-labelledby="tonight-mood">${buttons('lust', moods)}</div></div></div>` : ''}
     <div class="stack" data-picks></div>
     <p class="hint">${chosen ? html`Von deiner Watchlist, was gerade bei deinen Diensten läuft. Angaben von ${justWatch}.`
-      : html`Von deiner ganzen Watchlist. <a class="text-link" href="#/dienste">Wähle deine Dienste</a>, dann kommt nur, was dort läuft.`}</p>`);
+      : html`Von deiner ganzen Watchlist. <a class="text-link" href="#/settings/dienste">Wähle deine Dienste</a>, dann kommt nur, was dort läuft.`}</p>`);
 
   const result = $('[data-picks]', el);
   const draw = () => {

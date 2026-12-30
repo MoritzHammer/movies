@@ -2,7 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
-import { loadJellyfin, mountJellyfin } from './jellyfin.js';
+import { loadJellyfin } from './jellyfin.js';
 
 const FIRST = 12; // So viele stehen ohne Suche da.
 
@@ -38,16 +38,16 @@ export const logo = (service) => (service.logo ? html`<img src="https://image.tm
 
 export const justWatch = html`<a class="text-link" href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>`;
 
-export async function servicesView({ root, signal }) {
+export const servicesBlock = { id: 'sec-dienste', title: 'Streaming', hint: 'Tippe an, was du hast. Auf der Watchlist siehst du dann, was dort gerade läuft.', render: mountServices };
+
+async function mountServices(root, { signal }) {
   const [all, iptv] = await Promise.all([api.get('/api/streaming/services', { signal }), api.get('/api/iptv', { signal }).catch(() => null)]);
   // Die Reihenfolge bleibt beim Antippen stehen, damit nichts unter dem Finger wegrutscht.
   const first = [...all.filter((s) => s.chosen), ...all.filter((s) => !s.chosen)].slice(0, Math.max(FIRST, all.filter((s) => s.chosen).length));
   let queue = Promise.resolve();
 
   render(root, html`
-    <div class="page-head"><h1 class="section-title" tabindex="-1">Meine Dienste</h1></div>
     <div class="stack">
-      <p class="body-copy">Tippe an, was du hast. Auf der Watchlist siehst du dann, was dort gerade läuft.</p>
       <ul class="services" data-first></ul>
       <div class="field"><label for="service-search">Nicht dabei?</label><input class="input" id="service-search" type="search" autocomplete="off" maxlength="60" placeholder="Dienst suchen"></div>
       <p class="visually-hidden" role="status"></p>
@@ -55,7 +55,6 @@ export async function servicesView({ root, signal }) {
       <p class="hint">Es zählt, was im Abo oder kostenlos läuft, nicht Leihen und Kaufen. Angaben für Deutschland von ${justWatch}, über TMDB.</p>
       ${iptv ? iptvHint(iptv) : ''}
       <div><a class="btn" href="#/?status=watchlist&dienste=1">Zur Watchlist</a></div>
-      <div data-jellyfin></div>
     </div>`);
 
   const input = $('#service-search', root);
@@ -83,5 +82,4 @@ export async function servicesView({ root, signal }) {
     });
   });
   draw();
-  mountJellyfin($('[data-jellyfin]', root), { signal });
 }

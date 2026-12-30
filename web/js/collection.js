@@ -178,6 +178,7 @@ export async function collectionView({ root, query, signal }) {
     const resting = status !== 'laeuft' ? [] : ['pausiert', 'abgebrochen'].map((key) => [key, all.filter((f) => statusOf(f) === key).length]).filter(([, n]) => n)
       .map(([key, n]) => html`<button type="button" class="btn" data-rest="${key}">${n} ${key}</button>`);
     const count = Object.keys(active).length;
+    const links = html`<nav class="wall-links only-desktop" aria-label="Rund um die Watchlist"><a class="btn btn--quiet" href="#/jahr">Watchlist ${usualYear()}</a><a class="btn btn--quiet" href="#/starts">Kommende Starts</a><a class="btn btn--quiet" href="#/gruppen">Gruppen</a><a class="btn btn--quiet" href="#/neu">Neu für dich</a></nav>`;
     const [emptyTitle, emptyText] = EMPTY[again ? 'wieder' : status];
     render(root, html`
       <h1 class="visually-hidden" tabindex="-1">Sammlung</h1>
@@ -188,14 +189,14 @@ export async function collectionView({ root, query, signal }) {
           <button type="button" class="icon-btn" data-filter aria-label="${count ? `Sortieren und filtern, ${count} aktiv` : 'Sortieren und filtern'}" title="Sortieren und filtern" aria-pressed="${count > 0}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
         </div>
       </div>
-      ${listed && inTab.length ? html`<div class="wall-services">
-        ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Meine Dienste wählen</a>`
+      ${listed ? html`<div class="wall-services ${inTab.length ? '' : 'only-desktop'}">${inTab.length ? html`
+        ${streaming?.chosen === false ? html`<a class="btn" href="#/settings/dienste">Meine Dienste wählen</a>`
           : html`<button type="button" class="btn" data-mine aria-pressed="${!!mine}">Nur meine Dienste</button>`}
         ${jellyfin?.connected || there ? html`<button type="button" class="btn" data-there aria-pressed="${!!there}">Auf Jellyfin</button>` : ''}
-        <nav class="wall-links only-desktop" aria-label="Rund um die Watchlist"><a class="btn btn--quiet" href="#/jahr">Watchlist ${usualYear()}</a><a class="btn btn--quiet" href="#/starts">Kommende Starts</a><a class="btn btn--quiet" href="#/gruppen">Gruppen</a></nav>
-        ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
+        ${links}
+        ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/settings/dienste">Dienste ändern</a></p>` : ''}
         ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}
-        ${jellyfin?.problem ? html`<div class="alert-box" role="alert">${jellyfin.problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}</div>` : ''}
+        ${jellyfin?.problem ? html`<div class="alert-box" role="alert">${jellyfin.problem} <a class="text-link" href="#/settings/dienste">Meine Dienste</a></div>` : ''}` : links}</div>` : ''}
       ${again || (status === 'gesehen' && all.some(isAgain)) ? html`<div class="wall-services"><button type="button" class="btn" data-again aria-pressed="${again}">Wieder schauen</button></div>` : ''}
       <div data-news></div>
       <p class="visually-hidden" role="status">${films.length === 1 ? '1 Titel' : `${films.length} Titel`}</p>

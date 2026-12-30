@@ -11,6 +11,7 @@ test('Bunt und Hintergrund wirken sofort und bleiben nach dem Neuladen', async (
   page.on('console', (m) => { if (m.type() === 'error') blocked.push(m.text()); });
   const layer = () => page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage);
   await page.goto('/#/mehr');
+  await page.getByRole('link', { name: 'Einstellungen' }).click();
   await page.getByRole('link', { name: 'Darstellung' }).click();
   await page.getByRole('button', { name: 'Bunt' }).click();
   await page.getByRole('button', { name: 'Terrazzo' }).click();
@@ -21,7 +22,8 @@ test('Bunt und Hintergrund wirken sofort und bleiben nach dem Neuladen', async (
   await page.getByRole('button', { name: 'Alle 24 anzeigen' }).click();
   await page.evaluate(() => scrollTo(0, 0));
   expect(await designProblems(page)).toEqual([]);
-  await back(page).click();
+  await expect(back(page)).toBeHidden();
+  await page.locator('.settings-back').click();
   await expect(page.getByRole('link', { name: 'Darstellung' })).toContainText('Bunt');
   await page.goto('/#/darstellung');
   await page.getByRole('button', { name: 'Schlicht' }).click();
@@ -47,7 +49,28 @@ test('Zurück führt dorthin, wo man herkam, samt Auswahl', async ({ page, reque
   await expect(back(page)).toHaveText('← Statistik');
 
   // Direkt geöffnet gibt es keine Vorgeschichte.
-  await page.goto('/#/dienste');
+  await page.goto('/#/gruppen');
   await page.reload();
   await expect(back(page)).toHaveText('← Mehr');
+});
+
+test('Alte Adressen führen in die Einstellungen, am Rechner geht es über den Namen dorthin', async ({ page }) => {
+  for (const [old, now] of [['darstellung', /#\/settings\/darstellung$/], ['dienste', /#\/settings\/dienste$/], ['import', /#\/settings\/werkzeuge\?sec=sec-import$/]]) {
+    await page.goto(`/#/${old}`);
+    await expect(page).toHaveURL(now);
+  }
+  await expect(page.getByRole('button', { name: 'Dateien auswählen' })).toBeVisible();
+  await page.goto('/#/tagebuch');
+  await expect(page.locator('.nav-tabs').getByRole('link', { name: 'Mehr' })).toHaveCount(0);
+  await page.locator('[data-user-pill]').click();
+  await expect(page.getByRole('heading', { name: 'Konto', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: /^Hilfe/ }).click();
+  await expect(page.getByRole('img', { name: 'The Movie Database (TMDB)' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Version / })).toHaveAttribute('href', /\/releases\/tag\/v\d+\.\d+\.\d+$/);
+});
+
+test('Am Handy steht TMDB als Quelle unter Mehr', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/mehr');
+  await expect(page.getByRole('img', { name: 'The Movie Database (TMDB)' })).toBeVisible();
 });

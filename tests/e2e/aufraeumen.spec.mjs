@@ -42,8 +42,9 @@ test('Aufräumen: auf die Watchlist, entfernen und rückgängig', async ({ page,
   await log(request, { kind: 'serie', tmdb_id: 1396, season: 1, watched_on: '2026-01-01', rating: 9 });
   const diary = async () => (await (await request.get('/api/diary')).json()).map((e) => [e.title, e.season]);
   const watchlist = async () => (await (await request.get('/api/watchlist')).json()).map((e) => e.title);
-  await page.goto('/#/mehr');
-  await page.getByRole('link', { name: 'Aufräumen' }).click();
+  await page.goto('/#/settings/werkzeuge');
+  await page.getByRole('link', { name: 'Aufräumen öffnen' }).click();
+  await expect(page.locator('#back a')).toHaveText('← Einstellungen');
   const heading = (name) => page.getByRole('heading', { name, level: 2 });
   const undo = page.getByRole('button', { name: 'Rückgängig' });
 

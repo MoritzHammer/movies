@@ -96,7 +96,7 @@ async function mountShelf(el, signal) {
   if (films.length) {
     mountWall(el, 'regal', films, (f) => tag({ ...f, watchlist_id: f.id, viewings: [] }, places(f)), html`${problem}<p class="hint">Angaben von ${justWatch}.</p>`);
   } else if (!chosen) {
-    render(el, html`<p class="body-copy">Wähle deine Streamingdienste, dann steht hier, was von deiner Watchlist gerade läuft.</p><div><a class="btn" href="#/dienste">Meine Dienste wählen</a></div>`);
+    render(el, html`<p class="body-copy">Wähle deine Streamingdienste, dann steht hier, was von deiner Watchlist gerade läuft.</p><div><a class="btn" href="#/settings/dienste">Meine Dienste wählen</a></div>`);
   } else {
     render(el, html`${problem}<p class="body-copy">${list.length ? 'Von deiner Watchlist läuft gerade nichts bei deinen Diensten.' : 'Deine Watchlist ist noch leer.'}</p>`);
   }

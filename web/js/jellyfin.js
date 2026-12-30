@@ -2,6 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
+import { focusTitle } from './block.js';
 
 /** Was von der Watchlist es dort gibt, mit Schlüsseln wie „film/949“. */
 export async function loadJellyfin(signal) {
@@ -28,16 +29,20 @@ const on = (state) => html`
   ${state.library_at ? html`<p class="hint">Stand ${new Date(state.library_at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}, wird einmal am Tag erneuert.</p>` : ''}
   <div class="row"><button type="button" class="btn" data-sync>Jetzt abgleichen</button><button type="button" class="btn" data-disconnect>Trennen</button></div>`;
 
-/** Ohne eingerichtetes Jellyfin bleibt der Platz leer. */
-export async function mountJellyfin(el, { signal }) {
+export const jellyfinBlock = { id: 'sec-jellyfin', title: 'Jellyfin', render: mountJellyfin };
+
+/** Ohne eingerichtetes Jellyfin gibt es den Block nicht. */
+async function mountJellyfin(el, { signal }) {
   let state;
+  el.closest('.panel').hidden = true;
   const draw = (focus) => {
     if (signal.aborted) return;
-    render(el, !state ? html`` : html`<section class="panel stack" aria-labelledby="jellyfin-title">
-      <h2 class="panel-title" id="jellyfin-title" tabindex="-1">Jellyfin</h2>
+    el.closest('.panel').hidden = !state;
+    if (!state) return;
+    render(el, html`<div class="stack">
       ${state.problem ? html`<div class="alert-box" role="alert">${state.problem}</div>` : ''}
-      ${state.name && !state.expired ? on(state) : off}</section>`);
-    if (focus) $('#jellyfin-title', el)?.focus({ preventScroll: true });
+      ${state.name && !state.expired ? on(state) : off}</div>`);
+    if (focus) focusTitle(el);
     $('[data-connect]', el)?.addEventListener('submit', (e) => {
       e.preventDefault();
       const body = { username: $('#jellyfin-name', el).value, password: $('#jellyfin-password', el).value };

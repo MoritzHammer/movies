@@ -1,14 +1,13 @@
+import { mountUserPill } from '/kit/js/account.js';
 import { initBackground } from '/kit/js/backgrounds.js';
 import { $ } from '/kit/js/dom.js';
 import { startRouter } from '/kit/js/router.js';
 import { initShell } from '/kit/js/shell.js';
-import { appearanceView } from './appearance.js';
 import { initBack, originTab } from './back.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
 import { discoverView } from './discover.js';
 import { groupsView, groupView } from './groups.js';
-import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
 import { personView } from './person.js';
@@ -17,7 +16,7 @@ import { initQuickMenu } from './quick.js';
 import { ratedView } from './rated.js';
 import { reviewView } from './review.js';
 import { initHeaderSearch, openAddFilm, searchView } from './search.js';
-import { servicesView } from './streaming.js';
+import { settings } from './settings.js';
 import { statsView } from './stats.js';
 import { tidyView } from './tidy.js';
 import { tierlistView } from './tierlist.js';
@@ -31,6 +30,7 @@ initShell();
 initBackground();
 initBack();
 initHeaderSearch();
+mountUserPill();
 const router = startRouter({
   // Ohne title an den Seiten steht im Browser-Tab immer nur „Movies“, so will es Moritz.
   appName: 'Movies',
@@ -54,13 +54,15 @@ const router = startRouter({
     { path: '/tierlist', tab: 'statistik', view: tierlistView },
     { path: '/top', tab: 'statistik', view: topTenView },
     { path: '/bewertungen', tab: 'statistik', view: ratedView },
-    { path: '/aufraeumen', tab: 'mehr', view: tidyView },
+    { path: '/aufraeumen', tab: 'settings', view: tidyView },
     // Alte Lesezeichen aus 0.4.0 und 0.5.0.
     { path: '/nachholen', tab: 'mehr', view: () => location.replace('#/aufraeumen') },
-    { path: '/dienste', tab: 'mehr', view: servicesView },
-    { path: '/darstellung', tab: 'mehr', view: appearanceView },
-    { path: '/import', tab: 'mehr', view: importView },
+    // Bis 0.11.0 eigene Seiten unter „Mehr“, seitdem in den Einstellungen.
+    { path: '/dienste', view: () => location.replace('#/settings/dienste') },
+    { path: '/darstellung', view: () => location.replace('#/settings/darstellung') },
+    { path: '/import', view: () => location.replace('#/settings/werkzeuge?sec=sec-import') },
     { path: '/mehr', tab: 'mehr', view: moreView },
+    ...settings,
   ],
 });
 

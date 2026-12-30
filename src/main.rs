@@ -31,7 +31,7 @@ mod year_list;
 
 use std::sync::Arc;
 
-use bauhaus_kit::{app, serve, server::init_logging, Kit, KitConfig};
+use bauhaus_kit::{account_routes, app, serve, server::init_logging, Kit, KitConfig};
 use sqlx::migrate::Migrator;
 
 use iptv::Xtream;
@@ -123,7 +123,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(watchlist::routes(movies.clone()))
         .merge(position::routes(movies.clone()))
         .merge(priority::routes(movies.clone()))
-        .merge(year_list::routes(movies.clone()));
+        .merge(year_list::routes(movies.clone()))
+        .merge(account_routes(movies.kit.clone(), env!("CARGO_PKG_VERSION")));
     let router = app::<Web>(&movies.kit, api);
     Ok((movies, router))
 }

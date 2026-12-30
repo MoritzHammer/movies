@@ -11,8 +11,6 @@
 }
 @media (hover: hover) { .back-link:hover { color: var(--red); } }
 
-.more-row svg { flex: none; width: 16px; height: 16px; }
-
 .text-link { text-decoration: underline; text-underline-offset: 0.15em; }
 
 /* Plakat in Zeilen und im Dialog. */
@@ -146,7 +144,7 @@
 .share-image { display: block; width: auto; max-width: 100%; max-height: 56dvh; margin-inline: auto; border: 1px solid var(--line); }
 .tmdb-logo { width: 64px; height: 64px; }
 
-.import-help { list-style: disc; padding-left: var(--space-5); }
+.import-help, .help-list { list-style: disc; padding-left: var(--space-5); }
 .import-count { flex: none; min-width: 60px; font-size: var(--title-sm); }
 .import-summary { display: list-item; list-style-position: inside; padding-block: var(--space-3); font-weight: 700; }
 
