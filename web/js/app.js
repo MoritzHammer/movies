@@ -3,7 +3,7 @@ import { $ } from '/kit/js/dom.js';
 import { startRouter } from '/kit/js/router.js';
 import { initShell } from '/kit/js/shell.js';
 import { appearanceView } from './appearance.js';
-import { initBack } from './back.js';
+import { initBack, originTab } from './back.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
 import { discoverView } from './discover.js';
@@ -12,6 +12,7 @@ import { importView } from './import.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
 import { personView } from './person.js';
+import { replaceBroken } from './film.js';
 import { initQuickMenu } from './quick.js';
 import { ratedView } from './rated.js';
 import { reviewView } from './review.js';
@@ -40,13 +41,13 @@ const router = startRouter({
     { path: '/suche', tab: 'suche', view: searchView },
     { path: '/entdecken', tab: 'entdecken', view: discoverView },
     { path: '/heute', tab: 'entdecken', view: tonightView },
-    { path: '/titel/:kind/:id', view: titleView },
-    { path: '/person/:id', view: personView },
+    { path: '/titel/:kind/:id', tab: originTab, view: titleView },
+    { path: '/person/:id', tab: originTab, view: personView },
     { path: '/gruppen', tab: 'mehr', view: groupsView },
     { path: '/gruppe/:id', tab: 'mehr', view: groupView },
-    { path: '/neu', tab: 'sammlung', view: newsView },
-    { path: '/jahr', tab: 'sammlung', view: yearListView },
-    { path: '/starts', tab: 'sammlung', view: upcomingView },
+    { path: '/neu', tab: 'mehr', view: newsView },
+    { path: '/jahr', tab: 'mehr', view: yearListView },
+    { path: '/starts', tab: 'mehr', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },
     { path: '/tierlist', tab: 'statistik', view: tierlistView },
@@ -71,5 +72,4 @@ function onChanged(what) {
 initQuickMenu(() => router.reload());
 $('#btn-add').addEventListener('click', () => openAddFilm({ onChanged }));
 
-// Lädt ein Plakat nicht, bleibt der Anfangsbuchstabe darunter stehen.
-document.addEventListener('error', (e) => { if (e.target.matches?.('.poster img')) e.target.remove(); }, true);
+document.addEventListener('error', (e) => { if (e.target.matches?.('.poster img')) replaceBroken(e.target); }, true);

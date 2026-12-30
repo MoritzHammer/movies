@@ -1,6 +1,7 @@
 // Watchlist für ein Jahr, etwa „Watchlist 2027“, nach dem Vorbild der Leseliste in der Bibliothek.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
 import { filmInfo, filmLink, poster } from './film.js';
@@ -20,7 +21,7 @@ const mark = (f) => {
 };
 
 const wall = (films) => html`<ul class="wall">${films.map((f) => html`
-  <li><a href="${filmLink(f)}"><span class="visually-hidden">${f.title}</span>${poster(f, 'w342', f.title)}${mark(f)}</a></li>`)}</ul>`;
+  <li><a href="${filmLink(f)}"><span class="visually-hidden">${f.title}</span>${poster(f, 'w342')}${mark(f)}</a></li>`)}</ul>`;
 
 export async function yearListView({ root, query, signal }) {
   let all = await api.get('/api/year-list', { signal });
@@ -126,7 +127,7 @@ export async function yearListView({ root, query, signal }) {
         <p class="body-copy"><strong>${done.length} von ${list.length} gesehen</strong></p>
         <div class="progress" aria-hidden="true"><span data-vars="--value:${(100 * done.length) / list.length}%"></span></div></section>` : ''}
       <div class="row"><button type="button" class="btn" data-add>Titel hinzufügen</button>${list.length ? html`<button type="button" class="btn" data-change>Ändern</button>` : ''}</div>
-      ${list.length ? '' : html`<div class="state-box"><h2 class="panel-title">Noch nichts für ${year} geplant</h2><p class="body-copy">Such dir aus, was du ${year} sehen willst. Was du dann einträgst, ist hier abgehakt.</p></div>`}
+      ${list.length ? '' : emptyState({ title: `Noch nichts für ${year} geplant`, text: `Such dir aus, was du ${year} sehen willst. Was du dann einträgst, ist hier abgehakt.` })}
       ${open.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Noch offen</h2>${wall(open)}</section>` : ''}
       ${done.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Gesehen in ${year}</h2>${wall(done)}</section>` : ''}`);
     $('[data-add]', el).addEventListener('click', add);

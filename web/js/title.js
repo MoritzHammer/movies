@@ -64,6 +64,7 @@ export async function titleView({ root, params, signal }) {
     const entry = viewings.find((v) => v.season === null);
     const shared = latest(viewings) ?? viewings[0];
     const focusAgain = keepFocus(root);
+    const planning = $('.plan-fold', root)?.open;
     render(root, html`
       ${film.backdrop ? html`<div class="title-banner"><img src="https://image.tmdb.org/t/p/w1280${film.backdrop}" alt="" decoding="async"></div>` : ''}
       <div class="title-page">
@@ -79,8 +80,8 @@ export async function titleView({ root, params, signal }) {
           <div class="row">
             ${film.trailer ? html`<a class="btn" href="https://www.youtube.com/watch?v=${film.trailer}" target="_blank" rel="noopener">Trailer</a>` : ''}
             ${shared ? html`<button type="button" class="btn" data-share>Teilen</button>` : ''}
-            ${isOwn(film) ? html`<button type="button" class="btn" data-facts>Angaben ändern</button>` : html`<button type="button" class="btn" data-posters>Plakat wählen</button>`}
-            ${film.kind === 'film' && entry && !isOwn(film) ? html`<button type="button" class="btn" data-letterboxd>In Letterboxd eintragen</button>` : ''}
+            ${isOwn(film) ? html`<button type="button" class="btn" data-facts>Angaben ändern</button>` : html`<button type="button" class="btn btn--quiet" data-posters>Plakat wählen</button>`}
+            ${film.kind === 'film' && entry && !isOwn(film) ? html`<button type="button" class="btn btn--quiet" data-letterboxd>In Letterboxd eintragen</button>` : ''}
           </div>
           ${isOwn(film) ? '' : html`<section class="stack stack--tight"><h2 class="shelf-title">Wo läuft es?</h2>${film.iptv || film.jellyfin ? html`<p class="row">${film.jellyfin ? html`<span class="badge badge--done">Auf Jellyfin vorhanden</span>` : ''}${film.iptv ? html`<span class="badge badge--done">Bei deinem IPTV</span>` : ''}</p>` : ''}<div class="stack" data-providers></div>
             ${film.jellyseerr ? html`<div><a class="btn" href="${film.jellyseerr}" target="_blank" rel="noopener">In Jellyseerr anfragen</a></div>` : ''}</section>`}
@@ -88,14 +89,14 @@ export async function titleView({ root, params, signal }) {
           ${film.kind === 'serie' ? html`<section class="stack stack--tight"><h2 class="shelf-title">Staffeln</h2><ul class="list">${seasonRows(film)}</ul></section>` : ''}
           <section class="stack stack--tight"><h2 class="shelf-title">Verlauf</h2>
             ${viewings.length ? html`<ul class="list">${viewings.map(viewingRow)}</ul>` : html`<p class="body-copy">Noch nicht gesehen.</p>`}</section>
-          ${viewings.length || film.watchlist_id ? html`<div class="row"><button type="button" class="btn" data-correct>Falscher Titel?</button><button type="button" class="btn btn--danger" data-remove>Aus meiner Sammlung entfernen</button></div>` : ''}
+          ${viewings.length || film.watchlist_id ? html`<div class="row"><button type="button" class="btn btn--quiet" data-correct>Falscher Titel?</button><button type="button" class="btn btn--danger" data-remove>Aus meiner Sammlung entfernen</button></div>` : ''}
         </div>
       </div>`);
 
     // Lässt sich das Szenenbild nicht laden, sieht die Seite aus wie ohne.
     $('.title-banner img', root)?.addEventListener('error', (e) => e.target.parentElement.remove());
     if (film.people?.length) peopleList($('[data-people]', root), film);
-    mountStatus($('[data-mine]', root), { film, refresh: load, rest: true });
+    mountStatus($('[data-mine]', root), { film, refresh: load, rest: planning ? 'offen' : true });
     // Nur einmal je Besuch, auch wenn die Seite nach jeder Änderung neu gezeichnet wird.
     const ratingsEl = $('[data-ratings]', root);
     outside ??= loadRatings(film, signal);

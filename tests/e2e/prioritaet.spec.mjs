@@ -15,12 +15,16 @@ test('Watchlist: Priorität wählen, höchste steht vorn und auf dem Plakat', as
   await prio(request, 603, 3);
   await page.goto('/#/titel/film/949');
   const field = page.getByLabel('Priorität (1 bis 10)');
+  await expect(field).toBeHidden();
+  await page.getByText('Planen', { exact: true }).click();
   await expect(field).toHaveValue('');
   await field.focus();
   await field.selectOption('10 / 10 (Als Nächstes)');
   await expect(page.getByText('Priorität 10 von 10 gemerkt.')).toBeVisible();
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('10');
+  await expect(page.locator('.plan-fold summary')).toContainText('Priorität 10');
+  await expect(field).toBeVisible();
   expect(await designProblems(page)).toEqual([]);
 
   await page.goto('/#/?status=watchlist');

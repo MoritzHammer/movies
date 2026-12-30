@@ -5,11 +5,14 @@ import { card, clear, fakePosters } from './helpers.mjs';
 test.beforeEach(async ({ page, request }) => { await fakePosters(page); await clear(request); });
 
 const stand = (page) => page.locator('[data-status="stand"]');
+/** Vor dem Anfangen steckt der Stand unter „Planen“. */
+const plan = (page) => page.getByText('Planen', { exact: true }).click();
 const save = (page) => page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
 
 test('Serie: Staffel, Folge und Minute merken, ändern, löschen und zurückholen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/#/titel/serie/1396');
+  await plan(page);
   await expect(stand(page)).toHaveText('Stand merken');
   await stand(page).click();
   const dialog = page.getByRole('dialog');
@@ -61,6 +64,7 @@ test('Serie: Ist die Staffel gesehen, ist der Stand weg', async ({ page, request
 
 test('Film: Minute merken, er steht unter „Läuft“, bis er gesehen ist', async ({ page }) => {
   await page.goto('/#/titel/film/949');
+  await plan(page);
   await stand(page).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Folge')).toHaveCount(0);

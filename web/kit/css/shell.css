@@ -14,6 +14,7 @@
 .mark-yellow { fill: var(--yellow); }
 .mark-red { fill: var(--red); }
 .mark-blue { fill: var(--blue); }
+@media (min-width: 961px) { .logo { flex: none; } }
 .nav-tabs { display: flex; align-items: center; gap: var(--space-1); }
 .nav-tab {
   display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-4);
@@ -69,14 +70,14 @@
   .bottom-nav a svg { display: none; }
 }
 
-/* Glas: nur hier und nur auf schwebenden Bedienflächen. */
+/* Glas: nur hier und nur auf Kopfzeile, unterer Leiste und Meldungen. Dialoge sind deckend, über bunten Bildern wird Glas fleckig. */
 @media (max-width: 960px), (display-mode: standalone) {
-  .site-header, .bottom-nav, .toast, .modal-dialog {
+  .site-header, .bottom-nav, .toast {
     background: var(--glass-bg); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
   }
-  .bottom-nav, .toast, .modal-dialog { border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); }
-  .toast, .modal-dialog { background: var(--glass-bg-strong); }
+  .bottom-nav, .toast { border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); }
+  .toast { background: var(--glass-bg-strong); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .site-header, .bottom-nav, .toast, .modal-dialog { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site-header, .bottom-nav, .toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

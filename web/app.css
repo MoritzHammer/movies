@@ -12,7 +12,7 @@
 
 .text-link { text-decoration: underline; text-underline-offset: 0.15em; }
 
-/* Plakat in Zeilen und im Dialog: Der Anfangsbuchstabe liegt unter dem Bild. */
+/* Plakat in Zeilen und im Dialog. */
 .list-row .poster { flex: none; width: 48px; }
 .film-head { display: flex; align-items: center; gap: var(--space-4); }
 .film-head .poster { flex: none; width: 96px; }
@@ -83,6 +83,12 @@
 
 /* Priorität: oben links auf dem Plakat, unten stehen Status und Sterne. */
 .wall a > .badge--prio { top: 0; bottom: auto; border-radius: var(--radius-md) 0 var(--radius-md) 0; }
+
+/* Planen: zugeklappt steht daneben, was schon gewählt ist. */
+.plan-fold { border-block: 1px solid var(--line); }
+.plan-fold .fold-head { justify-content: flex-start; font-weight: 700; }
+.plan-fold .fold-head .grow { text-align: right; }
+.plan-fold .fold-body { padding-bottom: var(--space-4); }
 
 /* Stand merken: Staffel, Folge und Minute nebeneinander. */
 .position-fields { display: flex; gap: var(--space-3); }
@@ -212,6 +218,7 @@
 .service img { flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); }
 .service[aria-pressed="true"], .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .wall-services { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
+.wall-links { display: flex; margin-left: auto; }
 .wall .badge--service { padding: 2px; background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .badge--service img { width: 28px; height: 28px; border-radius: var(--radius-sm); }
 

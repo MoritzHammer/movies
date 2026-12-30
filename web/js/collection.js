@@ -1,6 +1,7 @@
 // Sammlung: jeder Titel einmal als Plakat, aus Tagebuch und Watchlist. Geht dadurch auch offline.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
 import { openModal } from '/kit/js/ui.js';
 import { filmInfo, filmLink, poster } from './film.js';
@@ -71,8 +72,9 @@ export function tag(film, services) {
 /** Gesehenes, das man bald noch einmal sehen will. */
 const isAgain = (film) => statusOf(film) === 'gesehen' && !!film.priority;
 
-const card = (film, services, again) => html`
-  <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${tag(film, services)}${again || statusOf(film) === 'watchlist' ? priorityBadge(film) : ''}</a></li>`;
+/** listed: unter „Watchlist“ sagt das Lesezeichen auf jedem Plakat nichts mehr. */
+const card = (film, services, again, listed) => html`
+  <li data-key="${keyOf(film)}"><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342')}${listed && !services ? '' : tag(film, services)}${again || statusOf(film) === 'watchlist' ? priorityBadge(film) : ''}</a></li>`;
 
 /** Zieht einen Titel. „Noch einmal“ nimmt nie denselben zweimal hintereinander. */
 function openTip(films, placesOf) {
@@ -190,21 +192,19 @@ export async function collectionView({ root, query, signal }) {
         ${streaming?.chosen === false ? html`<a class="btn" href="#/dienste">Meine Dienste wählen</a>`
           : html`<button type="button" class="btn" data-mine aria-pressed="${!!mine}">Nur meine Dienste</button>`}
         ${jellyfin?.connected || there ? html`<button type="button" class="btn" data-there aria-pressed="${!!there}">Auf Jellyfin</button>` : ''}
-        <a class="btn" href="#/jahr">Watchlist ${usualYear()}</a>
-        <a class="btn" href="#/starts">Kommende Starts</a>
-        <a class="btn" href="#/gruppen">Gruppen</a>
+        <nav class="wall-links only-desktop" aria-label="Rund um die Watchlist"><a class="btn btn--quiet" href="#/jahr">Watchlist ${usualYear()}</a><a class="btn btn--quiet" href="#/starts">Kommende Starts</a><a class="btn btn--quiet" href="#/gruppen">Gruppen</a></nav>
         ${mine && streaming ? html`<p class="hint">Angaben von ${justWatch}. <a class="text-link" href="#/dienste">Dienste ändern</a></p>` : ''}
         ${mine && streaming?.problem ? html`<div class="alert-box" role="alert">${streaming.problem} Einige Angaben fehlen oder sind älter.</div>` : ''}
         ${jellyfin?.problem ? html`<div class="alert-box" role="alert">${jellyfin.problem} <a class="text-link" href="#/dienste">Meine Dienste</a></div>` : ''}</div>` : ''}
       ${again || (status === 'gesehen' && all.some(isAgain)) ? html`<div class="wall-services"><button type="button" class="btn" data-again aria-pressed="${again}">Wieder schauen</button></div>` : ''}
       <div data-news></div>
       <p class="visually-hidden" role="status">${films.length === 1 ? '1 Titel' : `${films.length} Titel`}</p>
-      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && placesOf(f), again))}</ul>`
+      ${films.length ? html`<ul class="wall">${films.map((f) => card(f, listed && placesOf(f), again, listed))}</ul>`
         : (mine && !streaming) || (there && !jellyfin) ? html`<p class="meta-label">Ich sehe nach, was wo läuft …</p>`
-        : mine && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Gerade läuft nichts davon</h2><p class="body-copy">Von deiner Watchlist gibt es zurzeit nichts bei deinen Diensten.</p></div>`
-        : there && !count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Nichts davon auf Jellyfin</h2><p class="body-copy">Von deiner Watchlist gibt es dort zurzeit nichts.</p></div>`
-        : count && inTab.length ? html`<div class="state-box"><h2 class="panel-title">Kein Titel passt</h2><button type="button" class="btn" data-clear>Filter zurücksetzen</button></div>`
-          : html`<div class="state-box"><h2 class="panel-title">${emptyTitle}</h2><p class="body-copy">${emptyText}</p></div>`}
+        : mine && !count && inTab.length ? emptyState({ title: 'Gerade läuft nichts davon', text: 'Von deiner Watchlist gibt es zurzeit nichts bei deinen Diensten.', action: html`<button type="button" class="btn" data-all-films>Alle Titel zeigen</button>` })
+        : there && !count && inTab.length ? emptyState({ title: 'Nichts davon auf Jellyfin', text: 'Von deiner Watchlist gibt es dort zurzeit nichts.', action: html`<button type="button" class="btn" data-all-films>Alle Titel zeigen</button>` })
+        : count && inTab.length ? emptyState({ title: 'Kein Titel passt', action: html`<button type="button" class="btn" data-clear>Filter zurücksetzen</button>` })
+          : emptyState({ title: emptyTitle, text: emptyText })}
       ${resting.length ? html`<div class="wall-rest">${resting}</div>` : ''}`);
     drawNews();
     for (const btn of root.querySelectorAll('[data-rest]')) btn.addEventListener('click', () => { go('', { stand: btn.dataset.rest }); $('[data-filter]', root).focus({ preventScroll: true }); });
@@ -217,6 +217,7 @@ export async function collectionView({ root, query, signal }) {
     $('[data-mine]', root)?.addEventListener('click', () => { onlyMine = !mine; go(status, active); $('[data-mine]', root)?.focus({ preventScroll: true }); });
     $('[data-there]', root)?.addEventListener('click', () => { onlyJellyfin = !there; go(status, active); });
     $('[data-again]', root)?.addEventListener('click', () => { onlyAgain = !again; go(status, active); });
+    $('[data-all-films]', root)?.addEventListener('click', () => { onlyMine = false; onlyJellyfin = false; go(status, active); });
     $('[data-clear]', root)?.addEventListener('click', () => { go(status, {}); $('[data-filter]', root).focus(); });
     $('[data-filter]', root).addEventListener('click', async () => {
       const next = await askFilters({ filters: FILTERS, all, active, sorts: Object.entries(SORTS).map(([key, [label]]) => [key, label]), sort });

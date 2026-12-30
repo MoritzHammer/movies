@@ -1,6 +1,7 @@
 // Gruppen mit gemeinsamer Watchlist, nach dem Vorbild des Lesekreises der Bibliothek. Geteilt wird nur Vorgemerktes, und erst nach der Zusage.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { confirmDialog, openModal, toast } from '/kit/js/ui.js';
 import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
 import { ICONS } from './status.js';
@@ -63,7 +64,7 @@ export async function groupsView({ root, signal }) {
     <div class="stack stack--loose">
       ${invitations.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Einladungen</h2><ul class="list">${invitations.map(invitationRow)}</ul></section>` : ''}
       ${joined.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Gruppen</h2><ul class="list">${joined.map(groupRow)}</ul></section>` : ''}
-      ${groups.length ? '' : html`<div class="state-box"><h2 class="panel-title">Noch keine Gruppe</h2><p class="body-copy">Legt eure Watchlists zusammen und seht, was ihr alle sehen wollt.</p></div>`}
+      ${groups.length ? '' : emptyState({ title: 'Noch keine Gruppe', text: 'Legt eure Watchlists zusammen und seht, was ihr alle sehen wollt.' })}
     </div>`);
   $('[data-new]', root).addEventListener('click', () => openNew(people));
 }
@@ -124,7 +125,7 @@ function openMembers(group, load) {
 }
 
 const card = (film, badge) => html`
-  <li><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342', film.title)}${badge}</a></li>`;
+  <li><a href="${filmLink(film)}"><span class="visually-hidden">${film.title}</span>${poster(film, 'w342')}${badge}</a></li>`;
 
 export async function groupView({ root, params, signal }) {
   let group;
@@ -170,9 +171,9 @@ export async function groupView({ root, params, signal }) {
       <div class="page-head"><div class="stack stack--tight"><h1 class="section-title" tabindex="-1">${group.name}</h1><p class="meta-label">${alone ? 'Bisher nur du' : `Du, ${names(joined.map((p) => p.id))}`}</p></div>
         <button type="button" class="btn" data-manage>Mitglieder</button></div>
       <div class="stack stack--loose">
-        ${alone ? html`<div class="state-box"><h2 class="panel-title">Noch macht niemand mit</h2><p class="body-copy">${group.people.length > 1 ? 'Sobald jemand zusagt, steht hier, was ihr sehen wollt.' : 'Lade unter „Mitglieder“ jemanden ein.'}</p></div>` : html`
+        ${alone ? emptyState({ title: 'Noch macht niemand mit', text: group.people.length > 1 ? 'Sobald jemand zusagt, steht hier, was ihr sehen wollt.' : 'Lade unter „Mitglieder“ jemanden ein.' }) : html`
           ${all.length ? section(joined.length === 2 ? 'Wollt ihr beide' : 'Wollt ihr alle', all, html`<ul class="wall">${all.map((f) => card(f, ''))}</ul>`)
-            : html`<div class="state-box"><h2 class="panel-title">Noch kein gemeinsamer Titel</h2><p class="body-copy">${others.length ? 'Merke unten etwas vor, dann steht es hier.' : 'Was ihr alle auf der Watchlist habt, steht dann hier.'}</p></div>`}
+            : emptyState({ title: 'Noch kein gemeinsamer Titel', text: others.length ? 'Merke unten etwas vor, dann steht es hier.' : 'Was ihr alle auf der Watchlist habt, steht dann hier.' })}
           ${section('Wollen andere', others, html`<ul class="list">${others.map((f, i) => html`<li class="list-row">
             <a class="grow film-link" href="${filmLink(f)}">${poster(f)}<span class="grow film-main"><span class="list-row-title">${f.title}</span><span class="meta-label">${filmInfo(f)}</span>
               <span class="meta-label">${names(f.wanted_by)}${f.seen ? ' · Hast du schon gesehen' : ''}</span></span></a>

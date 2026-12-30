@@ -1,15 +1,28 @@
 // Was alle Ansichten gemeinsam haben: Plakat, Angaben und der Dialog zum Eintragen.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { posterShapes } from '/kit/js/shapes.js';
 import { mountStars } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
 import { openLetterboxd } from './log-letterboxd.js';
 import { openShare } from './share.js';
 
-/** size ist eine Breite von TMDB: w154 für Listen, w342 für Wand und Dialog, w500 für die Seite. text steht da, wenn das Bild fehlt. */
-export const poster = (film, size = 'w154', text = [...film.title][0]) => html`
-  <span class="poster" aria-hidden="true"><span class="poster-empty">${text}</span>${film.poster
-    ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+const image = (path, size) => html`<img src="https://image.tmdb.org/t/p/${size}${path}" alt="" loading="lazy" decoding="async">`;
+
+/** size ist eine Breite von TMDB: w154 für Listen, w342 für Wand und Dialog, w500 für die Seite. Fehlt das Bild, stehen Formen da. */
+export const poster = (film, size = 'w154') => html`
+  <span class="poster" aria-hidden="true" data-title="${film.title}">${film.poster ? image(film.poster, size) : posterShapes(film.title)}</span>`;
+
+/** Foto einer Person. Der Anfangsbuchstabe liegt darunter und bleibt stehen, wenn das Bild fehlt. */
+export const portrait = (person, size) => html`
+  <span class="poster" aria-hidden="true"><span class="poster-empty">${[...person.name][0]}</span>${person.photo ? image(person.photo, size) : ''}</span>`;
+
+/** Für Bilder, die sich nicht laden lassen: beim Plakat Formen, beim Foto der Buchstabe darunter. */
+export function replaceBroken(img) {
+  const { title } = img.parentElement.dataset;
+  if (title) render(img.parentElement, posterShapes(title));
+  else img.remove();
+}
 
 export const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 

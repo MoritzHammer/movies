@@ -1,6 +1,7 @@
 // Eigene Bewertungen: Verteilung für die Statistik und die Seite mit den Plakaten je Sternzahl.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { filmLink, poster } from './film.js';
 
 const KINDS = [['', 'Alles'], ['film', 'Filme'], ['serie', 'Serien']];
@@ -50,7 +51,7 @@ export function bindPeriod(root, path, period, draw) {
 }
 
 const card = (e) => html`
-  <li><a href="${filmLink(e)}"><span class="visually-hidden">${e.title}</span>${poster(e, 'w342', e.title)}${e.season ? html`<span class="badge badge--season">Staffel ${e.season}</span>` : ''}</a></li>`;
+  <li><a href="${filmLink(e)}"><span class="visually-hidden">${e.title}</span>${poster(e, 'w342')}${e.season ? html`<span class="badge badge--season">Staffel ${e.season}</span>` : ''}</a></li>`;
 
 const group = (rating, titles) => html`
   <section class="stack" data-rating="${rating}" aria-labelledby="rated-${rating}">
@@ -71,7 +72,7 @@ export async function ratedView({ root, query, signal }) {
       <div class="stack stack--loose">
         ${periodBar(period, years)}
         ${groups.length ? groups.map(([rating, list]) => group(rating, list))
-          : html`<div class="state-box"><h2 class="panel-title">Noch keine Bewertung</h2><p class="body-copy">Sobald du Sterne vergibst, stehen die Titel hier.</p></div>`}
+          : emptyState({ title: 'Noch keine Bewertung', text: 'Sobald du Sterne vergibst, stehen die Titel hier.' })}
       </div>`);
     bindPeriod(root, '#/bewertungen', period, draw);
   };
