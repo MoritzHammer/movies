@@ -75,7 +75,7 @@ export async function diaryView({ root, query, signal }) {
           : grid ? html`<ul class="poster-grid">${entries.map(card)}</ul>`
             : byMonth(entries).map((group) => html`<section class="stack stack--tight"><h2 class="shelf-title">${group.name}</h2><ul class="list">${group.entries.map(row)}</ul></section>`)}
       </div>` : html`
-        ${emptyState({ title: 'Noch nichts eingetragen', text: 'Mit „+ Film“ trägst du ein, was du gesehen hast.', action: html`<a class="btn" href="#/import">Aus Letterboxd oder IMDb übernehmen</a>` })}`}`);
+        ${emptyState({ title: 'Noch nichts eingetragen', text: 'Mit „+ Film“ trägst du ein, was du gesehen hast.', action: html`<a class="btn" href="#/settings/werkzeuge?sec=sec-import">Aus Letterboxd oder IMDb übernehmen</a>` })}`}`);
 
     for (const btn of root.querySelectorAll('[data-view]')) {
       btn.addEventListener('click', () => { localStorage.setItem(VIEW_KEY, btn.dataset.view); draw(); $(`[data-view="${btn.dataset.view}"]`, root).focus(); });

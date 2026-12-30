@@ -17,7 +17,7 @@ test('Unten fünf Ziele wie in der Bibliothek, die Statistik am Handy unter Mehr
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.locator('.bottom-nav').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await nav.nth(4).click();
-  await page.getByRole('link', { name: 'Statistik Lieblingstitel' }).click();
+  await page.getByRole('link', { name: 'Statistik' }).click();
   await expect(page.getByRole('heading', { name: 'Statistik', level: 1 })).toBeVisible();
   await expect(page.locator('#back a')).toHaveText('← Mehr');
   await page.goto('/#/rueckblick');

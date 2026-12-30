@@ -121,7 +121,7 @@ test('Volle Gruppe und Dialoge halten die Designregeln ein, Tag, Nacht und Bunt'
   for (const mode of ['day', 'night', 'bunt']) {
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto('/#/darstellung');
+      await page.goto('/#/settings/darstellung');
       await page.getByRole('button', { name: { day: 'Tag', night: 'Nacht', bunt: 'Bunt' }[mode], exact: true }).click();
       await page.goto(`/#/gruppe/${id}`);
       await expect(section(page, 'Wollt ihr alle').locator('.wall a')).toHaveCount(1);
@@ -139,4 +139,18 @@ test('Volle Gruppe und Dialoge halten die Designregeln ein, Tag, Nacht und Bunt'
       await page.keyboard.press('Escape');
     }
   }
+});
+
+test('Einstellungen: Jeder sieht sein Konto, Sicherungen nur der Admin', async ({ page }) => {
+  for (const [name, admin] of [['Moritz', true], ['Anna', false]]) {
+    const me = await (await users[name].get('/api/me')).json();
+    expect([me.display_name, me.is_admin]).toEqual([name, admin]);
+    expect((await users[name].get('/api/admin/backups')).status()).toBe(admin ? 200 : 403);
+  }
+  await page.goto('/#/settings');
+  await expect(page.getByRole('link', { name: 'Verwaltung' })).toBeVisible();
+  await page.setExtraHTTPHeaders(as('Anna'));
+  await page.reload();
+  await expect(page.getByText('Angemeldet als Anna')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Verwaltung' })).toHaveCount(0);
 });

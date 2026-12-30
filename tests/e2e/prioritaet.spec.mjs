@@ -11,7 +11,10 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 test('Watchlist: Priorität wählen, höchste steht vorn und auf dem Plakat', async ({ page, request }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  for (const id of [949, 603, 78]) await list(request, id);
+  for (const id of [949, 603]) await list(request, id);
+  // Gespeichert wird sekundengenau. In derselben Sekunde zählte, was ein früherer Test zuerst angelegt hat.
+  await page.waitForTimeout(1100);
+  await list(request, 78);
   await prio(request, 603, 3);
   await page.goto('/#/titel/film/949');
   const field = page.getByLabel('Priorität (1 bis 10)');

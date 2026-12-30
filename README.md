@@ -12,21 +12,21 @@ Eine fertige Vorlage für den Nginx Proxy Manager steht in `deploy/nginx-autheli
 
 Im Nginx Proxy Manager „Cache Assets“ am besten auslassen, sonst bleiben Icons nach einem Update bis zu einem Tag alt. Bis Version 0.2.0 passten dann auch Styles und Skripte nicht zur neuen Seite. Liegt Cloudflare davor, stell dort „Browser Cache TTL“ auf „Respect Existing Headers“.
 
-Unter „Mehr“ lassen sich Bewertungen und Watchlist von IMDb (CSV) und Letterboxd (ZIP oder einzelne CSVs, auch mehrere auf einmal) importieren und alle Daten als CSV sichern.
+In den Einstellungen unter „Werkzeuge“ lassen sich Bewertungen und Watchlist von IMDb (CSV) und Letterboxd (ZIP oder einzelne CSVs, auch mehrere auf einmal) importieren und alle Daten als CSV sichern.
 
 Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem öffentlichen Letterboxd-Tagebuch stündlich übernommen. Der Feed enthält nur die letzten rund zehn, ältere holt der Import. Eigene Einträge in Movies bleiben, wie sie sind. Der Server muss dafür `letterboxd.com` erreichen.
 
 Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
 
-Mit `JELLYFIN_URL` in der `.env` meldet sich jeder unter „Mehr“, „Meine Dienste“ mit seinem eigenen Jellyfin-Konto an. Auf der Watchlist steht dann, was es dort gibt, und fertig Geschautes erscheint als Vorschlag über der Sammlung. Die App liest nur und fragt selten: den Bestand höchstens einmal am Tag, Geschautes höchstens einmal je Stunde. Das Passwort wird nicht gespeichert, nur die Anmeldung (Token) in der Datenbank, also auch in deren Sicherungen. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer. `JELLYFIN_API_KEY` und `JELLYFIN_USERS` gibt es seit 0.4.0 nicht mehr.
+Mit `JELLYFIN_URL` in der `.env` meldet sich jeder in den Einstellungen unter „Meine Dienste“ mit seinem eigenen Jellyfin-Konto an. Auf der Watchlist steht dann, was es dort gibt, und fertig Geschautes erscheint als Vorschlag über der Sammlung. Die App liest nur und fragt selten: den Bestand höchstens einmal am Tag, Geschautes höchstens einmal je Stunde. Das Passwort wird nicht gespeichert, nur die Anmeldung (Token) in der Datenbank, also auch in deren Sicherungen. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer. `JELLYFIN_API_KEY` und `JELLYFIN_USERS` gibt es seit 0.4.0 nicht mehr.
 
 Mit `OMDB_API_KEY` in der `.env` stehen auf jeder Titelseite auch die Bewertungen von IMDb und Rotten Tomatoes. Den kostenlosen Schlüssel gibt es auf [omdbapi.com](https://www.omdbapi.com/apikey.aspx), er reicht für 1.000 Anfragen am Tag und nur für private Nutzung. Der Server fragt je Titel höchstens einmal täglich, erst beim Öffnen der Seite. Für Serien fehlt der Wert von Rotten Tomatoes oft.
 
-Unter „Mehr“ wählst du deine Streamingdienste. Die Watchlist zeigt dann auf Wunsch nur, was dort im Abo oder kostenlos läuft. Der Server sieht dafür je vorgemerktem Titel einmal am Tag nach.
+In den Einstellungen unter „Meine Dienste“ wählst du deine Streamingdienste. Die Watchlist zeigt dann auf Wunsch nur, was dort im Abo oder kostenlos läuft. Der Server sieht dafür je vorgemerktem Titel einmal am Tag nach.
 
 „Kommende Starts“ zeigt, wann Filme der Watchlist in Deutschland ins Kino kommen oder digital erscheinen und wann neue Staffeln starten. Mit `NTFY_URL` (und `NTFY_TOKEN`) in der `.env` kommt am Starttag ab 9 Uhr eine Nachricht. Das Thema trägt jeder dort selbst ein.
 
-Mit `XTREAM_URL`, `XTREAM_USERNAME` und `XTREAM_PASSWORD` in der `.env` gleicht Movies deine Watchlist mit den Filmen und Serien deines IPTV-Anbieters ab. Wähle dafür unter „Mehr“, „Meine Dienste“ den Eintrag „IPTV“. Der Server holt einmal am Tag nur die Titellisten, nie einen Stream, und legt nur Namen, Jahr und TMDB-Nummer ab.
+Mit `XTREAM_URL`, `XTREAM_USERNAME` und `XTREAM_PASSWORD` in der `.env` gleicht Movies deine Watchlist mit den Filmen und Serien deines IPTV-Anbieters ab. Wähle dafür in den Einstellungen unter „Meine Dienste“ den Eintrag „IPTV“. Der Server holt einmal am Tag nur die Titellisten, nie einen Stream, und legt nur Namen, Jahr und TMDB-Nummer ab.
 
 Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ein. Solche Titel sieht nur, wer sie angelegt hat. „Falscher Titel?“ auf der Titelseite hängt alle Einträge an den richtigen Titel um, „Aus meiner Sammlung entfernen“ nimmt sie weg. Import und Letterboxd holen beides nicht zurück.
 
@@ -38,7 +38,7 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Top 10 wählen“ in der Statistik hält je Jahr deine zehn besten Filme und Serien fest, aus allem, was du in dem Jahr gesehen hast. Die Liste lässt sich als Bild teilen.
 
-„Aufräumen“ unter „Mehr“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
+„Aufräumen“ in den Einstellungen unter „Werkzeuge“ geht alles Gesehene ohne Sterne nacheinander durch: bewerten, als ungesehen auf die Watchlist setzen oder entfernen.
 
 „Film-Tierlist“ in der Statistik ordnet die bewerteten Filme eines Jahres oder aller Jahre in fünf Ränge, zuerst nach Sternen. Verschieben, Weglassen und eigene Namen der Ränge ändern die Sterne nicht, und die fertige Liste gibt es als Bild.
 
@@ -46,6 +46,8 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Entdecken“ zieht Überraschungsfilme, auch nach Genre, zeigt Verfügbares von der Watchlist und acht Bestenlisten: Sight and Sound (Kritik und Regie), American Film Institute, BBC Culture (seit 2000 und Weltkino), Oscar, Goldene Palme und die bestbewerteten Filme bei TMDB.
 
-„Gruppen“ unter „Mehr“ legt die Watchlists mehrerer Nutzer zusammen und zeigt, was alle sehen wollen. Geteilt wird erst nach der Zusage und nur Vorgemerktes. Tagebuch, Sterne und Notizen bleiben privat.
+Mit `ADMIN_USER` in der `.env`, deinem Namen bei Authelia, siehst nur du in den Einstellungen „Verwaltung“. Dort lädst du Sicherungen der Datenbank herunter oder legst eine an.
+
+„Gruppen“ unter „Mehr“ und am Rechner über der Watchlist legt die Watchlists mehrerer Nutzer zusammen und zeigt, was alle sehen wollen. Geteilt wird erst nach der Zusage und nur Vorgemerktes. Tagebuch, Sterne und Notizen bleiben privat.
 
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

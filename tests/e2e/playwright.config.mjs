@@ -34,6 +34,6 @@ export default defineConfig({
   }, {
     // Dasselbe Programm mit Anmeldung, für alles, wozu es mehrere Nutzer braucht. Wer fragt, steht in der Kopfzeile remote-user.
     command: 'cargo run', cwd: '../..', url: `http://127.0.0.1:${GROUPS_PORT}/health`, timeout: 600_000, reuseExistingServer: false,
-    env: { AUTH_MODE: 'authelia', TRUSTED_PROXIES: '127.0.0.1/32', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_IMAGE_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', LETTERBOXD_URL: `http://127.0.0.1:${LETTERBOXD_PORT}`, BIND_ADDR: `127.0.0.1:${GROUPS_PORT}`, DATA_DIR: mkdtempSync(join(tmpdir(), 'movies-gruppen-')) },
+    env: { AUTH_MODE: 'authelia', ADMIN_USER: 'moritz', TRUSTED_PROXIES: '127.0.0.1/32', TMDB_API_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_IMAGE_URL: `http://127.0.0.1:${TMDB_PORT}`, TMDB_API_KEY: 'test', LETTERBOXD_URL: `http://127.0.0.1:${LETTERBOXD_PORT}`, BIND_ADDR: `127.0.0.1:${GROUPS_PORT}`, DATA_DIR: mkdtempSync(join(tmpdir(), 'movies-gruppen-')) },
   }],
 });

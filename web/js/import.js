@@ -1,10 +1,10 @@
-// Import aus IMDb und Letterboxd mit Vorschau, darunter der Export.
+// Import aus IMDb und Letterboxd mit Vorschau und der Export, beides Blöcke der Einstellungen.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
+import { focusTitle } from './block.js';
 import { tmdbRating } from './film.js';
-import { mountLetterboxd } from './letterboxd.js';
 
 const POLL = 700; // Millisekunden
 const NAMES = { imdb: 'IMDb', letterboxd: 'Letterboxd' };
@@ -52,21 +52,20 @@ const preview = (p) => {
     <div class="form-actions"><button type="button" class="btn" data-discard>Verwerfen</button><button type="button" class="btn btn--primary" data-confirm>Übernehmen</button></div>`;
 };
 
-export async function importView({ root, signal, onLeave }) {
-  render(root, html`
-    <div class="page-head"><h1 class="section-title">Import und Export</h1></div>
-    <div class="stack narrow">
-      <section class="panel stack" aria-labelledby="import-title"><h2 class="panel-title" id="import-title" tabindex="-1">Import</h2><div class="stack" data-import></div></section>
-      <section class="panel stack" aria-labelledby="letterboxd-title"><h2 class="panel-title" id="letterboxd-title" tabindex="-1">Letterboxd</h2><div class="stack" data-letterboxd></div></section>
-      <section class="panel stack" aria-labelledby="export-title"><h2 class="panel-title" id="export-title">Export</h2>
-        <p class="body-copy">„Alles“ enthält Tagebuch, Watchlist, Serien und Notizen. Die Datei für Letterboxd lädst du dort unter „Import your data“ hoch. Sie enthält nur Filme, die dort noch nicht stehen, und keine Notizen.</p>
-        <div class="row"><a class="btn" href="/api/export/movies.csv" download>Alles</a><a class="btn" href="/api/export/letterboxd.csv" download>Für Letterboxd</a></div>
-      </section>
-    </div>`);
-  const el = $('[data-import]', root);
+export const exportBlock = {
+  id: 'sec-export', title: 'Export', fold: true,
+  hint: '„Alles“ enthält Tagebuch, Watchlist, Serien und Notizen. Die Datei für Letterboxd lädst du dort unter „Import your data“ hoch. Sie enthält nur Filme, die dort noch nicht stehen, und keine Notizen.',
+  render: (host) => render(host, html`<div class="row"><a class="btn" href="/api/export/movies.csv" download>Alles</a><a class="btn" href="/api/export/letterboxd.csv" download>Für Letterboxd</a></div>`),
+};
+
+export const importBlock = { id: 'sec-import', title: 'Import aus Letterboxd und IMDb', fold: true, render: mountImport };
+
+async function mountImport(host, { signal }) {
+  render(host, html`<div class="stack" data-import></div>`);
+  const el = $('[data-import]', host);
   let timer;
-  onLeave(() => clearTimeout(timer));
-  const focus = () => $('#import-title', root).focus({ preventScroll: true });
+  signal.addEventListener('abort', () => clearTimeout(timer));
+  const focus = () => focusTitle(host);
   const fail = (err) => toast(err.message, { kind: 'error' });
 
   const upload = async (files) => {
@@ -118,5 +117,5 @@ export async function importView({ root, signal, onLeave }) {
   async function refresh() {
     show(await api.get('/api/import', { signal }));
   }
-  await Promise.all([refresh(), mountLetterboxd($('[data-letterboxd]', root), { signal })]);
+  await refresh();
 }

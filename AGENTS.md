@@ -29,6 +29,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `web/js/rated.js`: eigene Bewertungen nach Sternen und die Auswahl von Art und Jahr. Verteilung, Schnitt und Seite zählen gleich: jeder Titel und jede Staffel einmal, mit den neuesten Sternen.
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht. Startseite ist die Sammlung (`collection.js`): jeder Titel einmal, im Browser aus Tagebuch und Watchlist zusammengesetzt, damit sie offline geht.
 - `web/js/log-letterboxd.js`: „In Letterboxd eintragen“ für Filme. Auf iPhone und iPad ein Link in die App mit Titel, Tag und Sternen, sonst die Filmseite. Nie mit Notiz.
+- `web/js/settings.js`: Einstellungen nach dem Kit. Import, Export, Letterboxd, Dienste und Jellyfin sind Blöcke daraus und stehen in ihren eigenen Dateien. `web/js/more.js` ergänzt „Mehr“ aus dem Kit um die Datenquellen, TMDB verlangt sie.
 - `web/js/status.js`: Sterne und Status eines Titels, einmal für seine Seite und fürs Plakat unter der Maus. Sterne gelten der neuesten Sichtung. Priorität, Jahr und Stand stecken unter „Planen“.
 - `src/people.rs`, `web/js/person.js`, `web/js/taste.js`: Besetzung und Regie, die Seite einer Person (auch mit Filmen, die man nirgends gespeichert hat, frisch von TMDB) und die häufigsten Namen, Genres und Länder. `people` und `title_people` gehören allen. `titles.credits = 0` heißt: noch nicht geholt, das Auffrischen holt es nach.
 - `web/js/tidy.js`: „Aufräumen“, Gesehenes ohne Sterne nacheinander. Vormerken und Entfernen laufen über `mine/tidy` in `src/corrections.rs` und betreffen nur die Sichtungen dieses Films, dieser ganzen Serie oder dieser Staffel.
@@ -37,7 +38,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - Navigation wie in der Bibliothek: Die Statistik steht am Rechner in der Kopfzeile und am Handy unter „Mehr“, denn unten ist nur Platz für fünf Ziele.
 - `web/js/quick.js`: Schnellmenü bei langem Drücken oder Rechtsklick auf ein Plakat, das zur Seite eines Titels führt. Nur eine Abkürzung, nichts darf allein dort stehen.
 - `web/js/back.js`: Zurück-Link über allen Unterseiten. Neue Seiten dort mit Name und Ebene eintragen.
-- `web/js/appearance.js`: Modus und Hintergrund aus dem Kit, gemerkt nur auf dem Gerät. Eigene Flächen bekommen am Ende von `web/app.css` ihren Ton für Bunt.
+- Eigene Flächen bekommen am Ende von `web/app.css` ihren Ton für Bunt.
 - `migrations/`: nur ergänzen, nie ändern.
 
 ## Arbeitsweise

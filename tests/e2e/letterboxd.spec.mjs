@@ -12,8 +12,8 @@ test('Letterboxd verbinden: Neues kommt ins Tagebuch, Eigenes nicht doppelt', as
   await page.setViewportSize({ width: 390, height: 844 });
   await log(request, { tmdb_id: 949, rating: 9 });
   await entries(request, [{ id: 101, tmdb: 949, day: '2026-01-02', stars: '4.5' }, { id: 102, tmdb: 603, day: '2026-01-05', stars: '3.5' }]);
-  await page.goto('/#/import');
-  const panel = page.getByRole('region', { name: 'Letterboxd' });
+  await page.goto('/#/settings/werkzeuge?sec=sec-letterboxd');
+  const panel = page.locator('#sec-letterboxd');
   const name = panel.getByLabel('Dein Name bei Letterboxd');
   await name.fill('gibtsnicht');
   await panel.getByRole('button', { name: 'Verbinden' }).click();
@@ -33,7 +33,7 @@ test('Letterboxd verbinden: Neues kommt ins Tagebuch, Eigenes nicht doppelt', as
   await expect(row(page).first()).toContainText('Matrix');
   await expect(row(page).first()).toContainText('3,5 ★');
 
-  await page.goto('/#/import');
+  await page.goto('/#/settings/werkzeuge?sec=sec-letterboxd');
   await panel.getByRole('button', { name: 'Jetzt abgleichen' }).click();
   await expect(page.getByText('Alles schon im Tagebuch.')).toBeVisible();
   await panel.getByRole('button', { name: 'Trennen' }).click();

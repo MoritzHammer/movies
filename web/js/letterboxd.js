@@ -2,6 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
+import { focusTitle } from './block.js';
 
 const time = (iso) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 const result = ({ found, new: count }) => {
@@ -24,7 +25,10 @@ const on = ({ username, checked_at, problem }) => html`
   ${checked_at ? html`<p class="hint">Zuletzt abgeglichen: ${time(checked_at)}</p>` : ''}
   <div class="row"><button type="button" class="btn" data-sync>Jetzt abgleichen</button><button type="button" class="btn" data-disconnect>Trennen</button></div>`;
 
-export async function mountLetterboxd(el, { signal }) {
+export const letterboxdBlock = { id: 'sec-letterboxd', title: 'Letterboxd verbinden', fold: true, render: mountLetterboxd };
+
+async function mountLetterboxd(host, { signal }) {
+  const el = $('.stack', render(host, html`<div class="stack"></div>`));
   const load = async () => {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
     let state;
@@ -44,7 +48,7 @@ export async function mountLetterboxd(el, { signal }) {
   };
   const reload = async () => {
     await load();
-    if (!signal.aborted) $('#letterboxd-title')?.focus({ preventScroll: true });
+    if (!signal.aborted) focusTitle(el);
   };
   const connect = async (username, btn) => {
     btn.disabled = true;

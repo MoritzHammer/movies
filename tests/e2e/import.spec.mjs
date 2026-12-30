@@ -41,15 +41,17 @@ function zip(name, text) {
 }
 
 const file = (name, buffer) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(buffer) });
+/** Zeilen der Vorschau. Die Liste der Einstellungen daneben zählt nicht. */
+const inBlock = (page) => page.locator('[data-import] .list-row');
 const upload = (page, name, buffer) => page.locator('[data-file]').setInputFiles(file(name, buffer));
 
 test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/mehr');
-  await page.getByRole('link', { name: 'Import und Export' }).click();
+  await page.goto('/#/settings/werkzeuge');
+  await page.getByRole('heading', { name: 'Import aus Letterboxd und IMDb' }).click();
   await upload(page, 'ratings.csv', IMDB);
   await expect(page.locator('[data-import]')).toContainText('Vorschau für IMDb');
-  await expect(row(page).first()).toHaveText(/^2\s*neue Einträge$/);
+  await expect(inBlock(page).first()).toHaveText(/^2\s*neue Einträge$/);
   await page.getByText('Bei TMDB nicht gefunden (1)').click();
   await expect(page.getByText('Gibt es nicht (2008)')).toBeVisible();
   expect(await designProblems(page)).toEqual([]);
@@ -59,8 +61,9 @@ test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async
   await upload(page, 'letterboxd.zip', zip('diary.csv', DIARY));
   await expect(page.getByText('Titel bekommt die Angaben von Letterboxd')).toBeVisible();
   await page.getByText('Was sich ändert (1)').click();
-  await expect(row(page).filter({ hasText: 'Heat' })).toHaveText(/4 ★\s*wird\s*4,5 ★/);
+  await expect(inBlock(page).filter({ hasText: 'Heat' })).toHaveText(/4 ★\s*wird\s*4,5 ★/);
   await page.reload(); // Die Vorschau bleibt, bis man sie übernimmt oder verwirft.
+  await page.getByRole('heading', { name: 'Import aus Letterboxd und IMDb' }).click();
   await page.getByLabel('Blade (1982)').selectOption({ label: 'Blade Runner (1982) · Film · TMDB 7,9' });
   expect(await designProblems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Übernehmen' }).click();
@@ -71,8 +74,8 @@ test('Erst IMDb, dann Letterboxd: Vorschau, Bestätigen, keine Dubletten', async
 
   await page.goto('/#/import');
   await upload(page, 'letterboxd.zip', zip('diary.csv', DIARY));
-  await expect(row(page)).toHaveCount(1);
-  await expect(row(page)).toHaveText(/^2\s*schon vorhanden, bleiben$/);
+  await expect(inBlock(page)).toHaveCount(1);
+  await expect(inBlock(page)).toHaveText(/^2\s*schon vorhanden, bleiben$/);
   await page.getByRole('button', { name: 'Verwerfen' }).click();
   await expect(page.getByRole('button', { name: 'Dateien auswählen' })).toBeVisible();
 });
@@ -120,7 +123,7 @@ test('Falsche Datei wird erklärt', async ({ page }) => {
 test('Export lädt beide Dateien', async ({ page, request }) => {
   await log(request, { tmdb_id: 949, rating: 9, note: 'privat' });
   await log(request, { kind: 'serie', tmdb_id: 1396 });
-  await page.goto('/#/import');
+  await page.goto('/#/settings/werkzeuge?sec=sec-export');
   const load = async (name) => {
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name, exact: true }).click();
