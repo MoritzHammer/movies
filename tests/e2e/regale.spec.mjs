@@ -29,6 +29,7 @@ test('Jahr vom Tagebuch aus teilen, öffentlich ansehen, zurückziehen', async (
   guest.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   await fakePosters(guest);
   await guest.goto(url);
+  await expect(guest.locator('.spine--dvd')).toHaveCount(2);
   await expect(guest).toHaveTitle(/: Gesehen 2026$/);
   await guest.locator('.spine-text', { hasText: /^Heat$/i }).click();
   await expect(guest.locator('.shelf-pick')).toContainText('170 Minuten · 1995');

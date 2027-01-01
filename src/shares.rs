@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use axum::{extract::State, routing::get, Json, Router};
-use bauhaus_kit::{AppError, AppResult, CurrentUser, Shares, Shelf, ShelfItem};
+use bauhaus_kit::{AppError, AppResult, CurrentUser, Look, Shares, Shelf, ShelfItem};
 use serde::Serialize;
 use sqlx::SqlitePool;
 
@@ -276,7 +276,7 @@ async fn shelf(db: &SqlitePool, user: i64, what: &str) -> AppResult<Shelf> {
     let (title, mark, works) = collection.pick(what)?;
     let nouns = if works.iter().all(|w| w.kind == Kind::Film) { ["Film", "Filme"] } else { ["Titel", "Titel"] };
     let items = works.iter().enumerate().map(|(n, work)| collection.item(n, work)).collect();
-    Ok(Shelf { owner: Some(owner), title, mark, unit: "Minuten", nouns, items })
+    Ok(Shelf { owner: Some(owner), title, mark, unit: "Minuten", look: Look::Dvd, nouns, items })
 }
 
 async fn choices(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Group>>> {
