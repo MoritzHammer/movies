@@ -15,6 +15,7 @@ mod omdb;
 mod own;
 mod people;
 mod position;
+mod poster_tones;
 mod posters;
 mod priority;
 mod search;

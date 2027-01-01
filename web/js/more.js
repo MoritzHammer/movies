@@ -1,4 +1,5 @@
 // „Mehr“ aus dem Kit, dazu die Ziele dieser App und am Ende die Datenquellen.
+import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { moreView as kitMore } from '/kit/js/more.js';
 import { usualYear } from './year-list.js';
@@ -11,14 +12,19 @@ export const sources = html`
   <img class="tmdb-logo" src="/icons/tmdb.svg" alt="The Movie Database (TMDB)">
   <p class="hint" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
 
+let tips = null; // Offene Empfehlungen von Besuchern geteilter Regale.
+
 const view = kitMore({
   groups: () => [
-    { label: 'Ansehen', items: [{ label: 'Statistik', href: '#/statistik' }, { label: `Watchlist ${usualYear()}`, href: '#/jahr' }, { label: 'Gruppen', href: '#/gruppen' }, { label: 'Regale teilen', href: '#/teilen' }] },
+    { label: 'Ansehen', items: [{ label: 'Statistik', href: '#/statistik' }, { label: `Watchlist ${usualYear()}`, href: '#/jahr' }, { label: 'Gruppen', href: '#/gruppen' }, { label: 'Regale teilen', href: '#/teilen', count: tips }] },
     { label: 'Neues', items: [{ label: 'Neu für dich', href: '#/neu' }, { label: 'Kommende Starts', href: '#/starts' }] },
   ],
 });
 
 export async function moreView(ctx) {
+  const open = await api.get('/api/shares/tipps', { signal: ctx.signal }).catch(() => []);
+  if (ctx.signal.aborted) return;
+  tips = open.length ? `${open.length} ${open.length === 1 ? 'Empfehlung' : 'Empfehlungen'}` : null;
   await view(ctx);
   if (ctx.signal.aborted) return;
   const section = document.createElement('section');

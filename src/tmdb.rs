@@ -439,7 +439,8 @@ impl Tmdb {
     }
 
     /// Art und Inhalt eines Plakats.
-    pub async fn image(&self, path: &str) -> AppResult<(String, Vec<u8>)> {
+    /// `size` nach TMDB, z. B. `w780`.
+    pub async fn image(&self, size: &str, path: &str) -> AppResult<(String, Vec<u8>)> {
         if !is_image_path(path) {
             return Err(AppError::NotFound);
         }
@@ -447,7 +448,7 @@ impl Tmdb {
             tracing::warn!(error = ?err, "tmdb image failed");
             AppError::Upstream("Das Plakat lässt sich gerade nicht laden.".into())
         };
-        let resp = self.http.get(format!("{}/t/p/w780{path}", self.images)).send().await.map_err(failed)?.error_for_status().map_err(failed)?;
+        let resp = self.http.get(format!("{}/t/p/{size}{path}", self.images)).send().await.map_err(failed)?.error_for_status().map_err(failed)?;
         let kind = if path.ends_with(".png") { "image/png" } else { "image/jpeg" };
         Ok((kind.into(), resp.bytes().await.map_err(failed)?.to_vec()))
     }

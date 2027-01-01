@@ -94,7 +94,7 @@ async fn favorite_image(State(app): State<Movies>, user: CurrentUser, Path((kind
 }
 
 async fn send(app: &Movies, path: Option<String>) -> AppResult<impl IntoResponse> {
-    let (kind, bytes) = app.tmdb.image(&path.ok_or(AppError::NotFound)?).await?;
+    let (kind, bytes) = app.tmdb.image("w780", &path.ok_or(AppError::NotFound)?).await?;
     Ok(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=3600".into())], bytes))
 }
 
