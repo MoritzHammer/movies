@@ -48,6 +48,8 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 Mit `ADMIN_USER` in der `.env`, deinem Namen bei Authelia, siehst nur du in den Einstellungen „Verwaltung“. Dort lädst du Sicherungen der Datenbank herunter oder legst eine an.
 
+„Regale teilen“ unter „Mehr“ und im Tagebuch macht aus einem Jahr, den Lieblingen, der Watchlist, einer Top 10, einem Genre oder einer Person eine öffentliche Seite voller Filmrücken: Breite nach Minuten, Punkte für Sterne, Lesezeichen bei fünf Sternen, jeder Titel anklickbar. Wer den Link hat, sieht deinen Namen, Titel, Regie, Minuten, Sterne und Plakate, nie Notizen oder Tage. Die Seite bleibt aktuell und lässt sich jederzeit zurückziehen. Dafür braucht der Proxy Ausnahmen für `/ext/` und `/kit/`, siehe `deploy/nginx-authelia.conf`.
+
 „Gruppen“ unter „Mehr“ und am Rechner über der Watchlist legt die Watchlists mehrerer Nutzer zusammen und zeigt, was alle sehen wollen. Geteilt wird erst nach der Zusage und nur Vorgemerktes. Tagebuch, Sterne und Notizen bleiben privat.
 
 Suche, Titel und Plakate kommen von TMDB, die Angaben zu Streaminganbietern von JustWatch über TMDB. Mit der TMDB-API spricht nur der Server, die Plakate lädt der Browser direkt von `image.tmdb.org`. Gespeicherte Filmdaten frischt der Server monatlich selbst auf, Serien wöchentlich. Fällt TMDB aus, bleiben Sammlung und Tagebuch lesbar.

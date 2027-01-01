@@ -4,7 +4,7 @@ import { $ } from '/kit/js/dom.js';
 // Erster Teil der Adresse: Name, Ebene und wohin es ohne Vorgeschichte geht. Ebene 0 sind die Hauptziele.
 const PAGES = {
   '': ['Sammlung', 0], tagebuch: ['Tagebuch', 0], suche: ['Suche', 0], entdecken: ['Entdecken', 0], mehr: ['Mehr', 0],
-  statistik: ['Statistik', 1, 'mehr'], gruppen: ['Gruppen', 1, 'mehr'], jahr: ['Jahres-Watchlist', 1, 'mehr'], neu: ['Neu für dich', 1, 'mehr'], starts: ['Kommende Starts', 1, 'mehr'], settings: ['Einstellungen', 1, 'mehr'],
+  statistik: ['Statistik', 1, 'mehr'], gruppen: ['Gruppen', 1, 'mehr'], jahr: ['Jahres-Watchlist', 1, 'mehr'], neu: ['Neu für dich', 1, 'mehr'], starts: ['Kommende Starts', 1, 'mehr'], teilen: ['Regale teilen', 1, 'mehr'], settings: ['Einstellungen', 1, 'mehr'],
   heute: ['Was schauen wir heute?', 1, 'entdecken'],
   rueckblick: ['Jahresrückblick', 2, 'statistik'], top: ['Top 10', 2, 'statistik'], bewertungen: ['Deine Bewertungen', 2, 'statistik'], tierlist: ['Tierlist', 2, 'statistik'],
   gruppe: ['Gruppe', 2, 'gruppen'],
@@ -36,8 +36,8 @@ export function initBack() {
 
   const show = () => {
     const page = pageOf(location.hash);
-    // Die Einstellungen bringen ihren eigenen Zurück-Link mit.
-    bar.hidden = !page?.level || page.key === 'settings';
+    // Die Einstellungen und die Vorschau eines Regals bringen ihren eigenen Zurück-Link mit.
+    bar.hidden = !page?.level || page.key === 'settings' || page.hash.startsWith('#/teilen?');
     // Am Rechner steht die Statistik in der Kopfzeile und ist dort selbst ein Hauptziel.
     bar.classList.toggle('back--phone', page?.label === 'Statistik');
     if (bar.hidden) return;
