@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 axum = "0.8"
-bauhaus-kit = { path = "kit/rust" }
+bauhaus-kit = { path = "kit/rust", features = ["images"] }
 # Import und Export: Anführungszeichen, Kommas und Zeilenumbrüche in Titeln sicher lesen und schreiben.
 csv = "1"
 # Einziger Weg zu TMDB. rustls statt OpenSSL, damit das Image ohne weitere Pakete auskommt.

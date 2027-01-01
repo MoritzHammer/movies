@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+
 import { expect, test } from '@playwright/test';
 import { designProblems } from '../../kit/design.mjs';
 
@@ -20,7 +23,7 @@ test('Jahr vom Tagebuch aus teilen, öffentlich ansehen, zurückziehen', async (
   await expect(page.locator('#back')).toBeHidden();
   await expect(page.getByRole('option')).toHaveCount(2);
 
-  await page.getByRole('button', { name: 'Als Poster' }).click();
+  await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
   const poster = page.getByRole('dialog', { name: 'Als Poster' });
   await poster.getByLabel('Format').selectOption('a4');
   const sheet = poster.getByRole('img', { name: 'Vorschau des Posters' });
@@ -70,4 +73,60 @@ test('Gefiltertes Tagebuch führt gleich zum Jahr, ohne Einträge gibt es nichts
   await page.goto('/#/tagebuch?jahr=2026');
   await page.getByRole('link', { name: '2026 teilen' }).click();
   await expect(page.getByRole('option')).toHaveCount(1);
+});
+
+test('Regal eines anderen Servers daneben stellen, einbetten, Empfehlung bekommen', async ({ page, request, browser, baseURL }) => {
+  const other = `http://127.0.0.1:${process.env.TEST_GROUPS_PORT || '4197'}`;
+  const headers = { 'remote-user': 'uli', 'remote-name': 'Uli' };
+  const theirs = (data) => request.post(`${other}/api/diary`, { headers, data: { kind: 'film', watched_on: '2026-03-03', ...data } });
+  const mine = [await log(request, { tmdb_id: 949, rating: 10 }), await log(request, { tmdb_id: 603, rating: 6 })];
+  const uli = [await theirs({ tmdb_id: 949, rating: 4 })];
+  for (const answer of [...mine, ...uli]) expect(answer.ok()).toBe(true);
+  const share = async (base, opts = {}) => (await request.post(`${base}/api/shares`, { ...opts, data: { what: 'jahr/2026' } })).json();
+  const [link, foreign] = [await share(baseURL), await share(other, { headers })];
+
+  await page.goto('/#/teilen?was=jahr%2F2026');
+  await page.getByRole('button', { name: 'Zweites Regal dazu' }).click();
+  await page.getByLabel('Link zum zweiten Regal').fill(`${other}${foreign.path}`);
+  await page.getByLabel('Im Vergleich').check();
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.getByText('im Vergleich mit')).toBeVisible();
+
+  const guest = await browser.newPage();
+  const problems = [];
+  guest.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  await fakePosters(guest);
+  await guest.goto(`${baseURL}${link.path}`);
+  await expect(guest.getByRole('heading', { level: 1 })).toContainText('und Uli');
+  await expect(guest.getByText('Beide gesehen')).toBeVisible();
+  await expect(guest.getByText('Da seid ihr uneins')).toBeVisible();
+  expect(await designProblems(guest)).toEqual([]);
+
+  // Als ein Regal: Was beide haben, steht doppelt darin, weil es zwei Regale bleiben.
+  await request.put(`/api/shares/${link.id}`, { data: { partner: `${other}${foreign.path}`, mode: 'eins' } });
+  await guest.reload();
+  await expect(guest.locator('.spine').first()).toBeVisible();
+  expect(problems).toEqual([]);
+
+  // Fremde Seite mit eingebettetem Regal.
+  const blog = createServer((_, res) => res.setHeader('content-type', 'text/html').end(`<iframe src="${baseURL}${link.path}/einbetten" width="600" height="300"></iframe>`)).listen(0, '127.0.0.1');
+  await once(blog, 'listening');
+  await guest.goto(`http://127.0.0.1:${blog.address().port}/`);
+  await expect(guest.frameLocator('iframe').locator('.spine').first()).toBeVisible();
+  await guest.close();
+  blog.close();
+
+  await request.put(`/api/shares/${link.id}`, { data: { tips: true, partner: '', mode: 'eins' } });
+  const visitor = await browser.newPage();
+  await fakePosters(visitor);
+  await visitor.goto(`${baseURL}${link.path}`);
+  await visitor.getByLabel('Film oder Serie').fill('Alien');
+  await visitor.getByLabel('Dein Name').fill('Uli');
+  await visitor.getByRole('button', { name: 'Empfehlen' }).click();
+  await expect(visitor.getByText('ist angekommen')).toBeVisible();
+  await visitor.close();
+  await page.goto('/#/teilen');
+  await expect(page.locator('[data-tip]')).toContainText('Alien');
+  await page.locator('[data-tip]').getByRole('button').first().click();
+  await expect(page.locator('[data-tip]')).toHaveCount(0);
 });

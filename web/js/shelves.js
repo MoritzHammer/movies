@@ -4,5 +4,6 @@ import { sharesView } from '/kit/js/shares.js';
 
 export const shelvesView = sharesView({
   nouns: ['Titel', 'Titel'],
+  tipHref: (tip) => `#/suche?q=${encodeURIComponent(tip.title)}`,
   groups: ({ signal }) => api.get('/api/shares/auswahl', { signal }),
 });

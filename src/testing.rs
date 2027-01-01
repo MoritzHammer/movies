@@ -16,6 +16,9 @@ use crate::{iptv::Xtream, jellyfin::Accounts, jellyseerr::Jellyseerr, letterboxd
 /// Dort antwortet niemand, wie bei einem Ausfall.
 pub const UNREACHABLE: &str = "http://127.0.0.1:1";
 
+/// Ein blaues PNG aus sechs Punkten, steht für jedes Plakat in klein.
+const BLUE: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x02\x00\x00\x00\x03\x08\x02\x00\x00\x00\x36\x88\x49\xd6\x00\x00\x00\x10\x49\x44\x41\x54\x78\x9c\x63\x10\xb1\x59\x00\x44\x0c\x28\x14\x00\x37\xdd\x05\xa1\xc5\x98\x4b\x54\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+
 fn heat() -> Value {
     json!({ "adult": false, "id": 949, "title": "Heat", "original_title": "Heat", "original_language": "en",
         "overview": "", "release_date": "1995-12-15", "poster_path": "/heat.jpg", "vote_average": 7.9, "vote_count": 7000 })
@@ -232,6 +235,7 @@ pub async fn fake_tmdb() -> String {
         .route("/watch/providers/{kind}", get(services))
         .route("/{kind}/{id}/images", get(|| async { Json(json!({ "posters": [{ "file_path": "/heat.jpg" }, { "file_path": "/heat-2.jpg" }, { "file_path": "/x.svg" }] })) }))
         // Statt eines Bildes die Adresse, damit der Test sieht, was geholt wurde.
+        .route("/t/p/w92/{file}", get(|| async { BLUE }))
         .route("/t/p/{size}/{file}", get(|uri: axum::http::Uri| async move { Json(uri.path().to_string()) }));
     serve(router).await
 }

@@ -1,16 +1,18 @@
 //! Regale teilen: Gesehenes, Lieblinge, Watchlist, Top 10, ein Genre oder eine Person als öffentliche Seite mit Filmrücken.
 //!
 //! Links und Seite macht das Kit (`Shares`). Hier steht, was sich teilen lässt (`what`, z. B. `jahr/2026`) und was darin
-//! steht. Nach außen gehen Titel, Regie, Minuten, Sterne und Plakat, nie eine Notiz oder ein Datum.
+//! steht. Nach außen gehen Titel, Regie, Minuten, Sterne und Plakat, bei einem Jahr auch die Minuten je Monat, nie eine
+//! Notiz oder ein genaues Datum.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use axum::{extract::State, routing::get, Json, Router};
-use bauhaus_kit::{AppError, AppResult, CurrentUser, Look, Shares, Shelf, ShelfItem};
+use bauhaus_kit::{AppError, AppResult, CurrentUser, Look, Review, Shares, Shelf, ShelfItem};
 use serde::Serialize;
 use sqlx::SqlitePool;
 
 use crate::{
+    poster_tones,
     tmdb::{Kind, IMAGE_HOST},
     Movies,
 };
@@ -21,7 +23,11 @@ const MIN: usize = 3;
 const MAX_NAMES: usize = 30;
 
 pub fn shares(app: &Movies) -> Shares {
-    Shares::new(app.kit.clone(), |kit, user, what| async move { shelf(&kit.db, user, &what).await })
+    let app = app.clone();
+    Shares::new(app.kit.clone(), move |_, user, what| {
+        let app = app.clone();
+        async move { shelf(&app, user, &what).await }
+    })
 }
 
 pub fn routes(app: Movies) -> Router {
@@ -56,6 +62,8 @@ struct Work {
     rating: Option<i64>,
     /// Woraus die Liste besteht: bei Gesehenem das Jahr, bei Top 10 und Watchlist fürs Jahr deren Jahr.
     in_year: Option<i64>,
+    /// Nur bei Gesehenem.
+    in_month: Option<i64>,
     /// Nur auf der Watchlist: gerade angefangen.
     started: bool,
 }
@@ -87,7 +95,7 @@ async fn works(db: &SqlitePool, user: i64, rating: &str, in_year: &str, started:
     let query = format!(
         "SELECT t.id AS title_id, t.kind, t.title, t.year, COALESCE(p.path, t.poster) AS poster, t.runtime,
             (SELECT SUM(s.episodes) FROM title_seasons s WHERE s.title_id = t.id AND s.air_date <= date('now')) AS episodes,
-            NULL AS season, t.genres, {rating} AS rating, {in_year} AS in_year, {started} AS started
+            NULL AS season, t.genres, {rating} AS rating, {in_year} AS in_year, NULL AS in_month, {started} AS started
          FROM {} x JOIN titles t ON t.id = x.title_id LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = x.user_id
          WHERE x.user_id = ?1 AND {}",
         from.0, from.1
@@ -100,7 +108,7 @@ impl Collection {
         let seen = sqlx::query_as(
             "SELECT t.id AS title_id, t.kind, t.title, t.year, COALESCE(p.path, t.poster) AS poster, t.runtime,
                 (SELECT SUM(s.episodes) FROM title_seasons s WHERE s.title_id = t.id AND (s.season = v.season OR (v.season IS NULL AND s.air_date <= v.watched_on))) AS episodes,
-                v.season, t.genres, v.rating, CAST(substr(v.watched_on, 1, 4) AS INTEGER) AS in_year, 0 AS started
+                v.season, t.genres, v.rating, CAST(substr(v.watched_on, 1, 4) AS INTEGER) AS in_year, CAST(substr(v.watched_on, 6, 2) AS INTEGER) AS in_month, 0 AS started
              FROM viewings v JOIN titles t ON t.id = v.title_id LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = v.user_id
              WHERE v.user_id = ? AND v.deleted_at IS NULL ORDER BY v.watched_on DESC, v.id DESC",
         )
@@ -232,7 +240,24 @@ impl Collection {
         ]
     }
 
-    fn item(&self, n: usize, work: &Work) -> ShelfItem {
+    /// Minuten je Monat und Platz 1 der Top 10. Jeder Film und jede Staffel zählt einmal, wie im Regal.
+    fn review(&self, what: &str, works: &[&Work]) -> Option<Review> {
+        let (_, year) = what.split_once('/').filter(|(list, _)| ["jahr", "filme", "serien"].contains(list))?;
+        let year: i64 = year.parse().ok()?;
+        let mut review = Review::default();
+        for work in works {
+            if let Some(sum) = work.in_month.and_then(|m| review.months.get_mut(usize::try_from(m - 1).ok()?)) {
+                *sum += minutes(work).unwrap_or(0);
+            }
+        }
+        // Platz 1 bei den Filmen, sonst der bei den Serien. Die Liste ist nach Platz geordnet.
+        let best = |kind: Kind| self.top.iter().find(|w| w.in_year == Some(year) && w.kind == kind);
+        let first = [Kind::Film, Kind::Serie].into_iter().filter_map(best).find_map(|t| works.iter().position(|w| w.title_id == t.title_id));
+        review.favorite = first.map(|n| n.to_string());
+        Some(review)
+    }
+
+    fn item(&self, n: usize, work: &Work, tones: &HashMap<String, &'static str>) -> ShelfItem {
         let film = work.kind == Kind::Film;
         // Bei Serien steht an dieser Stelle, von wem sie stammt.
         let role = if film { "regie" } else { "idee" };
@@ -242,12 +267,19 @@ impl Collection {
             id: n.to_string(),
             title: work.season.map_or_else(|| work.title.clone(), |s| format!("{} S{s}", work.title)),
             by: Some(by.join(", ")).filter(|b| !b.is_empty()),
-            size: if film { work.runtime } else { work.runtime.zip(work.episodes).map(|(minutes, episodes)| minutes * episodes) },
+            size: minutes(work),
             rating: work.rating,
             cover: work.poster.as_ref().map(|path| format!("{IMAGE_HOST}/t/p/w342{path}")),
             note: Some(note.join(", ")).filter(|n| !n.is_empty()),
+            month: None,
+            tone: work.poster.as_ref().and_then(|path| tones.get(path).copied()),
         }
     }
+}
+
+/// Laufzeit des Films oder aller Folgen.
+fn minutes(work: &Work) -> Option<i64> {
+    if work.kind == Kind::Film { work.runtime } else { work.runtime.zip(work.episodes).map(|(minutes, episodes)| minutes * episodes) }
 }
 
 fn genres(work: &Work) -> impl Iterator<Item = &str> {
@@ -270,13 +302,26 @@ fn year_of(raw: &str) -> AppResult<i64> {
     raw.parse().ok().filter(|y| raw.len() == 4 && (1000..=9999).contains(y)).ok_or(AppError::NotFound)
 }
 
-async fn shelf(db: &SqlitePool, user: i64, what: &str) -> AppResult<Shelf> {
+async fn shelf(app: &Movies, user: i64, what: &str) -> AppResult<Shelf> {
+    let db = &app.kit.db;
     let owner = sqlx::query_scalar("SELECT COALESCE(NULLIF(TRIM(display_name), ''), username) FROM users WHERE id = ?").bind(user).fetch_one(db).await?;
     let collection = Collection::load(db, user).await?;
     let (title, mark, works) = collection.pick(what)?;
     let nouns = if works.iter().all(|w| w.kind == Kind::Film) { ["Film", "Filme"] } else { ["Titel", "Titel"] };
-    let items = works.iter().enumerate().map(|(n, work)| collection.item(n, work)).collect();
-    Ok(Shelf { owner: Some(owner), title, mark, unit: "Minuten", look: Look::Dvd, nouns, items })
+    let tones = poster_tones::of(app, works.iter().filter_map(|w| w.poster.clone()).collect()).await.unwrap_or_else(|err| {
+        tracing::warn!(error = ?err, "poster tones failed");
+        HashMap::new()
+    });
+    let order = match what.split('/').next().unwrap_or_default() {
+        "lieblinge" | "top" => Some("Platz"),
+        "watchlist" | "gerade" => Some("Priorität"),
+        "plan" => None,
+        _ => Some("Datum gesehen"),
+    };
+    let review = collection.review(what, &works);
+    // Den Monat verrät nur ein einzelnes Jahr.
+    let items = works.iter().enumerate().map(|(n, work)| ShelfItem { month: review.as_ref().and(work.in_month).and_then(|m| u32::try_from(m).ok()), ..collection.item(n, work, &tones) }).collect();
+    Ok(Shelf { owner: Some(owner), title, mark, unit: "Minuten", look: Look::Dvd, nouns, order, review, items })
 }
 
 async fn choices(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Vec<Group>>> {
@@ -339,8 +384,8 @@ mod tests {
         let (_, shelf) = preview(&app, "alice", "jahr/2026").await;
         assert_eq!((&shelf["title"], &shelf["mark"], &shelf["owner"], &shelf["nouns"][1]), (&json!("Gesehen"), &json!("2026"), &json!("alice"), &json!("Titel")));
         // Drei Folgen zu 47 Minuten.
-        assert_eq!(shelf["items"][0], json!({ "id": "0", "title": series, "by": "Vince Gilligan", "size": 141, "rating": null, "cover": "https://image.tmdb.org/t/p/w342/bb.jpg", "note": "Staffel 1, 2008" }));
-        assert_eq!(shelf["items"][1], json!({ "id": "1", "title": "Heat", "by": "Michael Mann", "size": 170, "rating": 10, "cover": "https://image.tmdb.org/t/p/w342/heat.jpg", "note": "1995" }));
+        assert_eq!(shelf["items"][0], json!({ "id": "0", "title": series, "by": "Vince Gilligan", "size": 141, "month": 1, "tone": "blue", "rating": null, "cover": "https://image.tmdb.org/t/p/w342/bb.jpg", "note": "Staffel 1, 2008" }));
+        assert_eq!(shelf["items"][1], json!({ "id": "1", "title": "Heat", "by": "Michael Mann", "size": 170, "month": 3, "tone": "blue", "rating": 10, "cover": "https://image.tmdb.org/t/p/w342/heat.jpg", "note": "1995" }));
     }
 
     #[tokio::test]
@@ -381,6 +426,13 @@ mod tests {
         assert_eq!(titles(&app, "bob", "jahr/2026").await, ["Breaking Bad"]);
         assert_eq!(call(&app, "bob", "GET", "/api/shares", None).await.1, json!([]));
         assert_eq!(call(&app, "bob", "DELETE", &format!("/api/shares/{id}"), None).await.0, 404);
+
+        // Jahresrückblick: 141 Minuten im Januar, 170 im März (der Februar war derselbe Film). Ohne Top 10 kein Favorit.
+        assert_eq!(shelf["review"], json!({ "months": [141, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0], "favorite": null }));
+        assert_eq!(call(&app, "alice", "PUT", "/api/top-ten/2026/film", Some(json!({ "tmdb_ids": [949] }))).await.0, 204);
+        let (_, shelf) = data().await;
+        assert_eq!((&shelf["review"]["favorite"], &shelf["items"][1]["title"]), (&json!("1"), &json!("Heat")));
+        assert_eq!(preview(&app, "alice", "gesehen").await.1["review"], Value::Null);
 
         // Gelöschtes verschwindet sofort.
         let (_, diary) = call(&app, "alice", "GET", "/api/diary", None).await;
