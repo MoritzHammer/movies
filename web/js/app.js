@@ -17,6 +17,7 @@ import { ratedView } from './rated.js';
 import { reviewView } from './review.js';
 import { initHeaderSearch, openAddFilm, searchView } from './search.js';
 import { settings } from './settings.js';
+import { shelvesView } from './shelves.js';
 import { statsView } from './stats.js';
 import { tidyView } from './tidy.js';
 import { tierlistView } from './tierlist.js';
@@ -48,6 +49,7 @@ const router = startRouter({
     { path: '/gruppe/:id', tab: 'mehr', view: groupView },
     { path: '/neu', tab: 'mehr', view: newsView },
     { path: '/jahr', tab: 'mehr', view: yearListView },
+    { path: '/teilen', tab: 'mehr', view: shelvesView },
     { path: '/starts', tab: 'mehr', view: upcomingView },
     { path: '/statistik', tab: 'statistik', view: statsView },
     { path: '/rueckblick', tab: 'statistik', view: reviewView },

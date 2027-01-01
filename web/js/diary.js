@@ -62,7 +62,7 @@ export async function diaryView({ root, query, signal }) {
     const entries = applyFilters(FILTERS, active, all);
     const total = all.length === 1 ? '1 Eintrag' : `${all.length} Einträge`;
     render(root, html`
-      <div class="page-head"><h1 class="section-title">Tagebuch</h1><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span></div>
+      <div class="page-head"><h1 class="section-title">Tagebuch</h1><div class="row"><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span>${all.length ? html`<a class="btn" href="#/teilen${active.jahr ? `?was=jahr/${active.jahr}` : ''}">${active.jahr ? `${active.jahr} teilen` : 'Regale teilen'}</a>` : ''}</div></div>
       ${all.length ? html`<div class="stack stack--loose ${grid ? '' : 'narrow'}">
         ${back.entries.length && !count ? memory(back) : ''}
         <div class="row row--between">

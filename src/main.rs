@@ -18,6 +18,7 @@ mod position;
 mod posters;
 mod priority;
 mod search;
+mod shares;
 mod streaming;
 #[cfg(test)]
 mod testing;
@@ -31,7 +32,7 @@ mod year_list;
 
 use std::sync::Arc;
 
-use bauhaus_kit::{account_routes, app, serve, server::init_logging, Kit, KitConfig};
+use bauhaus_kit::{account_routes, app_with_ext, serve, server::init_logging, Ext, Kit, KitConfig};
 use sqlx::migrate::Migrator;
 
 use iptv::Xtream;
@@ -99,6 +100,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         ntfy: services.ntfy.map(Arc::new),
         iptv: services.iptv.map(Arc::new),
     };
+    let shares = shares::shares(&movies);
     let api = diary::routes(movies.clone())
         .merge(own::routes(movies.clone()))
         .merge(corrections::routes(movies.clone()))
@@ -115,6 +117,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(people::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
+        .merge(shares::routes(movies.clone()))
+        .merge(shares.routes())
         .merge(streaming::routes(movies.clone()))
         .merge(tierlist::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
@@ -125,7 +129,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(priority::routes(movies.clone()))
         .merge(year_list::routes(movies.clone()))
         .merge(account_routes(movies.kit.clone(), env!("CARGO_PKG_VERSION")));
-    let router = app::<Web>(&movies.kit, api);
+    // Ohne Anmeldung erreichbar sind nur die geteilten Regale.
+    let router = app_with_ext::<Web>(&movies.kit, api, Ext::new(movies.kit.clone()).open(shares.links()));
     Ok((movies, router))
 }
 

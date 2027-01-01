@@ -13,7 +13,7 @@ export const sources = html`
 
 const view = kitMore({
   groups: () => [
-    { label: 'Ansehen', items: [{ label: 'Statistik', href: '#/statistik' }, { label: `Watchlist ${usualYear()}`, href: '#/jahr' }, { label: 'Gruppen', href: '#/gruppen' }] },
+    { label: 'Ansehen', items: [{ label: 'Statistik', href: '#/statistik' }, { label: `Watchlist ${usualYear()}`, href: '#/jahr' }, { label: 'Gruppen', href: '#/gruppen' }, { label: 'Regale teilen', href: '#/teilen' }] },
     { label: 'Neues', items: [{ label: 'Neu für dich', href: '#/neu' }, { label: 'Kommende Starts', href: '#/starts' }] },
   ],
 });
