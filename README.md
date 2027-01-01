@@ -48,7 +48,7 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 Mit `ADMIN_USER` in der `.env`, deinem Namen bei Authelia, siehst nur du in den Einstellungen „Verwaltung“. Dort lädst du Sicherungen der Datenbank herunter oder legst eine an.
 
-„Regale teilen“ unter „Mehr“ und im Tagebuch macht aus einem Jahr, den Lieblingen, der Watchlist, einer Top 10, einem Genre oder einer Person eine öffentliche Seite voller DVD-Hüllen: Punkte für Sterne, gelber Aufkleber bei fünf Sternen, Staffeln als breite Box, jeder Titel anklickbar. Wer den Link hat, sieht deinen Namen, Titel, Regie, Minuten, Sterne und Plakate, nie Notizen oder Tage. Die Seite bleibt aktuell und lässt sich jederzeit zurückziehen. Dafür braucht der Proxy Ausnahmen für `/ext/` und `/kit/`, siehe `deploy/nginx-authelia.conf`.
+„Regale teilen“ unter „Mehr“ und im Tagebuch macht aus einem Jahr, den Lieblingen, der Watchlist, einer Top 10, einem Genre oder einer Person eine öffentliche Seite voller DVD-Hüllen: Punkte für Sterne, gelber Aufkleber bei fünf Sternen, Staffeln als breite Box, jeder Titel anklickbar. Wer den Link hat, sieht deinen Namen, Titel, Regie, Minuten, Sterne und Plakate, nie Notizen oder Tage. Die Seite bleibt aktuell und lässt sich jederzeit zurückziehen. Dasselbe Regal gibt es als Poster zum Drucken: PDF oder Bild, DIN A4 bis A1, Rahmengrößen oder eigene Maße. Dafür braucht der Proxy Ausnahmen für `/ext/` und `/kit/`, siehe `deploy/nginx-authelia.conf`.
 
 „Gruppen“ unter „Mehr“ und am Rechner über der Watchlist legt die Watchlists mehrerer Nutzer zusammen und zeigt, was alle sehen wollen. Geteilt wird erst nach der Zusage und nur Vorgemerktes. Tagebuch, Sterne und Notizen bleiben privat.
 

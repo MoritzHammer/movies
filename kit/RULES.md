@@ -67,6 +67,7 @@ Nur aus `charts.js`, keine Bibliothek. Die Einheit steht im Titel oder an der Za
 - Bücher stehen als Buchrücken im Regal, Filme und Serien als DVD-Hüllen (`look: 'dvd'`).
 - Ein Punkt steht für einen Stern, Gelb für fünf Sterne: beim Buch das Lesezeichen, bei der Hülle der Aufkleber. Die Breite zeigt beim Buch den Umfang. Hüllen sind gleich breit, ab vier Stunden werden sie zur breiteren Box. Die Farbe der Rücken bedeutet nichts.
 - Jeder Rücken ist einzeln wählbar. Weil schmale Rücken unter `--tap` liegen, gehören die Pfeilknöpfe neben dem gewählten Werk immer dazu.
+- Das Poster (`shelf-poster.js`) zeigt dasselbe Regal ohne Bedienung. Format, Ausrichtung und helles oder dunkles Papier wählt der Nutzer, alles andere ergibt sich aus der Anzahl der Werke.
 - Öffentlich wird ein Regal erst nach der Vorschau und mit einem eigenen Schritt.
 
 ### Handy-Gefühl
