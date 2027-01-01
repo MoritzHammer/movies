@@ -19,6 +19,16 @@ test('Jahr vom Tagebuch aus teilen, öffentlich ansehen, zurückziehen', async (
   await page.getByRole('link', { name: /Gesehen 2026.*2 Titel/ }).click();
   await expect(page.locator('#back')).toBeHidden();
   await expect(page.getByRole('option')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Als Poster' }).click();
+  const poster = page.getByRole('dialog', { name: 'Als Poster' });
+  await poster.getByLabel('Format').selectOption('a4');
+  const sheet = poster.getByRole('img', { name: 'Vorschau des Posters' });
+  await expect.poll(() => sheet.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  const [file] = await Promise.all([page.waitForEvent('download'), poster.getByRole('button', { name: 'Poster sichern' }).click()]);
+  expect(file.suggestedFilename()).toBe('poster-gesehen-2026.pdf');
+  await poster.getByRole('button', { name: 'Dialog schließen' }).click();
+
   await page.getByRole('button', { name: 'Öffentlich teilen' }).click();
   await expect(page.getByRole('button', { name: 'Link verschicken' })).toBeVisible();
   const url = await page.evaluate(() => navigator.clipboard.readText());

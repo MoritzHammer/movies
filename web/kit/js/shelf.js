@@ -169,7 +169,7 @@ function endCap({ row, n, rows, items, x, geo, nouns, unit }) {
   const r = dx * 0.5;
   const shape = [`M${px(dx)} ${px(h - r * 2)}v${px(r * 2)}h${px(-r * 2)}a${px(r * 2)} ${px(r * 2)} 0 0 1 ${px(r * 2)} ${px(-r * 2)}z`, `M0 ${h}a${px(r)} ${px(r)} 0 0 1 ${px(dx)} 0z`, `M0 ${px(h - r * 2)}a${px(r * 2)} ${px(r * 2)} 0 0 1 ${px(r * 2)} ${px(r * 2)}h${px(-r * 2)}z`][n % 3];
   // Innerhalb der schrägen Reihe: zurück zur Waagerechten (-SLOPE) und dann entlang der Tiefe nach oben.
-  return html`<g class="shelf-cap shelf-cap--${CAPS[n % CAPS.length]}" transform="matrix(1 ${px(-dy / depth - SLOPE)} 0 1 ${px(x)} 0)" aria-hidden="true">
+  return html`<g class="shelf-cap shelf-cap--${CAPS[n % CAPS.length]}${rim ? ' shelf-cap--dvd' : ''}" transform="matrix(1 ${px(-dy / depth - SLOPE)} 0 1 ${px(x)} 0)" aria-hidden="true">
     ${rim ? html`<rect class="spine-shell" width="${px(depth)}" height="${geo.h}"/>` : ''}<g transform="translate(${rim} ${rim})">
     <rect class="shelf-cap-face" width="${px(dx)}" height="${h}"/><path class="shelf-cap-shape" d="${shape}"/>
     <text class="spine-text--display" font-size="17" x="8" y="21">${rows > 1 ? `REIHE ${n + 1}` : nf.format(row.length)}</text>
@@ -179,6 +179,29 @@ function endCap({ row, n, rows, items, x, geo, nouns, unit }) {
 }
 
 const factsOf = (item, unit) => [item.size ? `${nf.format(item.size)} ${unit}` : '', item.note].filter(Boolean).join(' · ');
+
+/** Zeichnet die Reihen in ein Feld der Breite `width`. `air` ist zusätzlicher Abstand zwischen den Reihen. Auch für das Poster. */
+export function shelfDrawing({ items, tones = tonesOf(items), width, phone = false, air = 0, id = 'shelf', dvd, nouns, unit, label = () => '' }) {
+  const h = dvd ? (phone ? 156 : 196) : phone ? 138 : 176;
+  const mean = dvd ? (phone ? 21 : 26) : phone ? 24 : 31;
+  const dx = Math.round(h * (phone ? 0.5 : 0.56));
+  const dy = Math.round(h * 0.26);
+  const geo = { id, h, dx, dy, up: dy + SLOPE * dx, dvd, mean };
+  const lift = Math.round(h * 0.14);
+  const rows = shelfRows(dvd ? casesOf(items, mean) : widthsOf(items, mean, 15), width - dx - 2);
+  const pitch = h + dy + lift + (phone ? 14 : 22) + air;
+  const longest = Math.max(...rows.map((row) => row.reduce((s, r) => s + r.w, 0)));
+  const height = Math.ceil(pitch * rows.length - air + longest * SLOPE + 4);
+  const content = () => rows.map((row, n) => {
+    let x = 0;
+    const spines = row.map(({ i, w }) => { const part = (dvd ? dvdCase : spine)({ item: items[i], i, tone: tones[i], w, x, geo, label }); x += w; return part; });
+    return html`<g transform="matrix(1 ${SLOPE} 0 1 1 ${px(dy + lift + n * pitch)})">${spines}${endCap({ row, n, rows: rows.length, items, x, geo, nouns, unit })}</g>`;
+  });
+  return { rows, height, lift, length: longest + dx + 2, content };
+}
+
+/** Wartet auf die Schriften der Rücken. Ohne sie wären die Titel falsch gemessen. */
+export const shelfFonts = () => Promise.all(FACES.map((f) => document.fonts.load(f.font(14)))).catch(() => {});
 
 /**
  * Zeichnet das Regal in `el`.
@@ -270,24 +293,11 @@ export function mountShelf(el, data, { tools = '', linkLabel = 'Öffnen', signal
   const draw = () => {
     width = Math.floor(stage.clientWidth);
     if (!width || !items.length) return;
-    const phone = width < 600;
-    const h = dvd ? (phone ? 156 : 196) : phone ? 138 : 176;
-    const mean = dvd ? (phone ? 21 : 26) : phone ? 24 : 31;
-    const dx = Math.round(h * (phone ? 0.5 : 0.56));
-    const dy = Math.round(h * 0.26);
-    const geo = { id, h, dx, dy, up: dy + SLOPE * dx, dvd, mean };
-    const lift = Math.round(h * 0.14);
-    const length = width - dx - 2;
-    layout = shelfRows(dvd ? casesOf(items, mean) : widthsOf(items, mean, 15), length);
-    const pitch = h + dy + lift + (phone ? 14 : 22);
-    const longest = Math.max(...layout.map((row) => row.reduce((s, r) => s + r.w, 0)));
-    const height = Math.ceil(pitch * layout.length + longest * SLOPE + 4);
+    const drawn = shelfDrawing({ items, tones, width, phone: width < 600, id, dvd, nouns, unit, label });
+    const { height, lift } = drawn;
+    layout = drawn.rows;
     render(stage, html`<svg class="shelf-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="listbox" tabindex="0" aria-label="${title}: ${nouns[1]}" data-vars="--lift:${-lift}px">
-      ${layout.map((row, n) => {
-        let x = 0;
-        const spines = row.map(({ i, w }) => { const part = (dvd ? dvdCase : spine)({ item: items[i], i, tone: tones[i], w, x, geo, label }); x += w; return part; });
-        return html`<g transform="matrix(1 ${SLOPE} 0 1 1 ${px(dy + lift + n * pitch)})">${spines}${endCap({ row, n, rows: layout.length, items, x, geo, nouns, unit })}</g>`;
-      })}
+      ${drawn.content()}
     </svg>
     ${items.length < all.length ? html`<button type="button" class="btn" data-all>Alle ${nf.format(all.length)} anzeigen</button>` : ''}`);
     markCurrent();
@@ -315,9 +325,7 @@ export function mountShelf(el, data, { tools = '', linkLabel = 'Öffnen', signal
   // Neu zeichnen nur bei anderer Breite: Am Handy ändert die Adressleiste beim Scrollen ständig die Höhe.
   const observer = new ResizeObserver(() => { if (Math.floor(stage.clientWidth) !== width) draw(); });
   signal?.addEventListener('abort', () => observer.disconnect(), { once: true });
-  // Ohne geladene Schrift wären die Titel falsch gemessen.
-  const fonts = Promise.all(FACES.map((f) => document.fonts.load(f.font(14)))).catch(() => {});
-  const ready = fonts.then(() => {
+  const ready = shelfFonts().then(() => {
     if (signal?.aborted || !items.length) return;
     shelf.classList.add('shelf--enter');
     draw();
