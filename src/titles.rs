@@ -15,7 +15,7 @@ use crate::{
     tmdb::{Kind, Person, Providers, Title},
     iptv::{self, Wanted},
     jellyfin,
-    own, people, posters, streaming, watchlist, year_list, Movies,
+    own, people, posters, sagas, streaming, watchlist, year_list, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
@@ -145,13 +145,13 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     let mut tx = begin_write(&app.kit.db).await?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO titles (kind, tmdb_id, imdb_id, title, original_title, year, poster, tmdb_rating, tmdb_votes, seasons, runtime,
-            backdrop, overview, genres, trailer, countries, credits)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            backdrop, overview, genres, trailer, countries, saga_id, credits)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
          ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = excluded.imdb_id, title = excluded.title,
             original_title = excluded.original_title, year = excluded.year, poster = excluded.poster, tmdb_rating = excluded.tmdb_rating,
             tmdb_votes = excluded.tmdb_votes, seasons = excluded.seasons, runtime = excluded.runtime,
             backdrop = excluded.backdrop, overview = excluded.overview, genres = excluded.genres, trailer = excluded.trailer,
-            countries = excluded.countries, credits = 1,
+            countries = excluded.countries, saga_id = excluded.saga_id, credits = 1,
             fetched_at = excluded.fetched_at
          RETURNING id",
     )
@@ -171,6 +171,7 @@ async fn save(app: &Movies, title: Title) -> AppResult<i64> {
     .bind(title.about.genres)
     .bind(title.about.trailer)
     .bind(title.countries)
+    .bind(title.saga.unwrap_or(0))
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM title_seasons WHERE title_id = ?").bind(id).execute(&mut *tx).await?;
@@ -202,6 +203,9 @@ pub async fn refresh_daily(app: Movies) {
             Ok(0) => {}
             Ok(count) => tracing::info!(count, "titles refreshed"),
             Err(err) => tracing::warn!(error = ?err, "refreshing titles failed"),
+        }
+        if let Err(err) = sagas::refresh(&app).await {
+            tracing::warn!(error = ?err, "refreshing sagas failed");
         }
     }
 }
@@ -235,7 +239,7 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
 pub async fn refresh_old(app: &Movies) -> AppResult<u32> {
     forget_unused(app).await?;
     let old: Vec<(Kind, i64)> = sqlx::query_as(
-        "SELECT kind, tmdb_id FROM titles t WHERE owner_id IS NULL AND (tmdb_votes IS NULL OR credits = 0 OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
+        "SELECT kind, tmdb_id FROM titles t WHERE owner_id IS NULL AND (tmdb_votes IS NULL OR credits = 0 OR (kind = 'film' AND saga_id IS NULL) OR fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)
             OR (kind = 'serie' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2)
                 AND (EXISTS (SELECT 1 FROM viewings WHERE title_id = t.id) OR EXISTS (SELECT 1 FROM watchlist WHERE title_id = t.id)))
             OR (kind = 'film' AND fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) AND COALESCE(year, 9999) >= strftime('%Y', 'now') - 1
