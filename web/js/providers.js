@@ -2,9 +2,9 @@
 import { api } from '/kit/js/api.js';
 import { html, render } from '/kit/js/dom.js';
 
-const GROUPS = [['free', 'Kostenlos'], ['subscription', 'Im Abo'], ['buy', 'Kostet extra']];
+const GROUPS = [['free', 'Gratis'], ['subscription', 'Im Abo'], ['buy', 'Kostet extra']];
 // Was es kostet, steht bei jedem Anbieter. Preise in Euro liefert TMDB nicht.
-const COSTS = { free: 'Kostenlos', ads: 'Kostenlos mit Werbung', subscription: 'Abo nötig', rent: 'Leihen', buy: 'Kaufen', rent_or_buy: 'Leihen oder kaufen' };
+const COSTS = { free: 'Gratis', ads: 'Gratis mit Werbung', subscription: 'Abo nötig', rent: 'Leihen', buy: 'Kaufen', rent_or_buy: 'Leihen oder kaufen' };
 /** link führt zur Seite des Titels bei TMDB mit den Angeboten selbst. */
 const source = (link) => html`<p class="hint">Angaben für Deutschland von <a class="text-link" href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>, über ${link ? html`<a class="text-link" href="${link}" target="_blank" rel="noopener">TMDB</a>` : 'TMDB'}.</p>`;
 
@@ -20,9 +20,10 @@ export async function mountProviders(el, film, signal) {
     if (!signal.aborted) render(el, html`<p class="body-copy">Die Anbieter lassen sich gerade nicht laden.</p>`);
     return;
   }
-  const groups = GROUPS.filter(([key]) => found[key].length);
+  // „Gratis“ steht auch da, wenn es nichts gibt, sonst bleibt offen, ob nachgesehen wurde.
+  const groups = GROUPS.some(([key]) => found[key].length) ? GROUPS.filter(([key]) => key === 'free' || found[key].length) : [];
   render(el, html`
-    ${groups.length ? groups.map(([key, label]) => html`<div class="stack stack--tight"><h3 class="meta-label">${label}</h3><ul class="row providers">${found[key].map(provider)}</ul></div>`)
+    ${groups.length ? groups.map(([key, label]) => html`<div class="stack stack--tight"><h3 class="meta-label">${label}</h3>${found[key].length ? html`<ul class="row providers">${found[key].map(provider)}</ul>` : html`<p class="body-copy">Zurzeit nirgends gratis.</p>`}</div>`)
       : html`<p class="body-copy">Zurzeit bei keinem Anbieter in Deutschland.</p>`}
     ${source(found.link)}`);
 }

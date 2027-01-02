@@ -27,7 +27,7 @@ const FILMS = [
 ];
 const IMDB = { 949: 'tt0113277', 603: 'tt0133093', 78: 'tt0083658', 1396: 'tt0903747' };
 const RUNTIME = { 949: { runtime: 170 }, 78: { runtime: 117 }, 335984: { runtime: 164 }, 603: { runtime: 136 }, 1396: { episode_run_time: [], last_episode_to_air: { runtime: 47 } } };
-const SERVICES = { Netflix: 8, 'Amazon Prime Video': 9, WOW: 30, 'Disney Plus': 337, 'RTL+': 298, 'Joyn Plus': 421, 'ARD Mediathek': 219, ZDF: 537, Arte: 234, 'Paramount Plus': 531, 'Apple TV Plus': 350, MUBI: 11, 'Crunchyroll': 283, 'Netflix Standard with Ads': 1796, MagentaTV: 178, 'Apple TV': 2, 'Amazon Video': 10 };
+const SERVICES = { Netflix: 8, 'Amazon Prime Video': 9, WOW: 30, 'Disney Plus': 337, 'RTL+': 298, 'Joyn Plus': 421, 'ARD Mediathek': 219, ZDF: 537, Arte: 234, 'Paramount Plus': 531, 'Apple TV Plus': 350, MUBI: 11, 'Crunchyroll': 283, 'Netflix Standard with Ads': 1796, MagentaTV: 178, 'Apple TV': 2, 'Amazon Video': 10, 'Pluto TV': 300, Netzkino: 28 };
 const offer = (provider_name) => ({ provider_id: SERVICES[provider_name], provider_name, logo_path: `/${provider_name.toLowerCase().replaceAll(' ', '')}.jpg` });
 const OFFERS = { link: 'https://www.themoviedb.org/movie/949/watch?locale=DE', flatrate: ['Netflix', 'Amazon Prime Video', 'WOW'].map(offer), free: ['ARD Mediathek'].map(offer), ads: ['RTL+'].map(offer), rent: ['Apple TV', 'Amazon Video', 'MagentaTV'].map(offer), buy: ['Apple TV', 'Amazon Video'].map(offer) };
 // Breaking Bad hat fünf alte Staffeln. Bei Dark ist die dritte erst 2026 erschienen, mit zwei Folgen je Staffel.
@@ -82,7 +82,7 @@ createServer((req, res) => {
   // „Heat“, „Serienfilm“ und Serien laufen irgendwo, alles andere nirgends. „Metropolis“ meldet einen Fehler.
   if (pathname.endsWith('/watch/providers')) {
     if (pathname === '/movie/19/watch/providers') return send(503, { status_code: 9, success: false });
-    return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') || /^\/movie\/10\d\d\//.test(pathname) ? { DE: OFFERS } : {} });
+    return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') || /^\/movie\/10\d\d\//.test(pathname) ? { DE: OFFERS } : pathname.startsWith('/movie/78/') ? { DE: { ...OFFERS, free: [], ads: [] } } : {} });
   }
   if (pathname.startsWith('/watch/providers/')) return send(200, { results: Object.keys(SERVICES).map((name, i) => ({ ...offer(name), display_priority: 0, display_priorities: { DE: i } })) });
   // Al Pacino spielt auch in allen Serienfilmen, Michael Mann führt nur bei zwei Filmen Regie. Bei Bryan Cranston fällt TMDB aus.
