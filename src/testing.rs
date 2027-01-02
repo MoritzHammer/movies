@@ -83,6 +83,15 @@ async fn two_films() -> Json<Value> {
     Json(json!({ "page": 1, "total_pages": 3, "results": [heat(), { "id": 950, "title": "Bald", "release_date": "2998-01-01" }] }))
 }
 
+/// Nach Jahren gefiltert nur das, was hineinpasst.
+async fn discover(Query(query): Query<HashMap<String, String>>) -> Json<Value> {
+    let Json(mut found) = two_films().await;
+    let limit = |key: &str, open: &str| query.get(key).cloned().unwrap_or(open.into());
+    let (from, to) = (limit("primary_release_date.gte", "0"), limit("primary_release_date.lte", "9"));
+    found["results"].as_array_mut().unwrap().retain(|f| (from.as_str()..=to.as_str()).contains(&f["release_date"].as_str().unwrap()));
+    Json(found)
+}
+
 /// Deutsche Titel, wie die Suche sie holt. Bei „Obsession“ ist eine Zeile unbrauchbar.
 fn search(kind: Kind, query: &HashMap<String, String>, headers: &HeaderMap) -> (StatusCode, Json<Value>) {
     if !allowed(headers, query) {
@@ -230,7 +239,7 @@ pub async fn serve(router: Router) -> String {
 
 pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/person/{id}", get(person)).route("/person/{id}/movie_credits", get(movie_credits)).route("/search/movie", get(search_films))
-        .route("/search/tv", get(search_shows)).route("/movie/top_rated", get(two_films)).route("/discover/movie", get(two_films))
+        .route("/search/tv", get(search_shows)).route("/movie/top_rated", get(two_films)).route("/discover/movie", get(discover))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
         .route("/watch/providers/{kind}", get(services))

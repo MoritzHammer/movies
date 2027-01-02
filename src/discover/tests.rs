@@ -52,6 +52,29 @@ async fn feste_liste_mit_plakaten_und_auch_ohne_tmdb() {
 }
 
 #[tokio::test]
+async fn jahresfilter_fuer_feste_listen_und_tmdb() {
+    let (movies, app) = app("entdecken-jahre").await;
+    let count = async |path: &str| show(&app, "alice", &format!("/api/discover/lists/{path}")).await["entries"].as_array().unwrap().len();
+    // TMDB filtert selbst, der Platz zählt dann innerhalb der Jahre.
+    let list = show(&app, "alice", "/api/discover/lists/tmdb?von=2000").await;
+    assert_eq!((list["entries"].as_array().unwrap().len(), &list["entries"][0]["tmdb_id"], &list["entries"][0]["rank"]), (1, &json!(950), &json!(1)));
+    assert_eq!((count("tmdb?bis=1995").await, count("tmdb?von=1996&bis=2026").await), (1, 0));
+
+    // Die Filme gelten als frisch geholt, es geht hier nur um die Jahre.
+    sqlx::query("INSERT INTO list_titles (kind, tmdb_id, title) SELECT 'film', value ->> 'id', value ->> 'title' FROM json_each(?, '$.entries')").bind(include_str!("lists/regie.json")).execute(&movies.kit.db).await.unwrap();
+    let list = show(&app, "alice", "/api/discover/lists/regie?von=1968&bis=1968").await;
+    let entries = list["entries"].as_array().unwrap();
+    assert!(!entries.is_empty() && entries.iter().all(|e| e["year"] == 1968));
+    assert_eq!((count("regie").await, count("regie?von=2027").await), (104, 0));
+    assert_eq!(count("regie?bis=1967").await + count("regie?von=1968").await, 104);
+
+    for wrong in ["von=2020&bis=2010", "von=20", "bis=99999", "von=x"] {
+        assert_eq!(call(&app, "alice", "GET", &format!("/api/discover/lists/regie?{wrong}"), None).await.0, 400, "{wrong}");
+    }
+    assert_eq!(show(&app, "alice", "/api/discover").await["oldest"], 1916);
+}
+
+#[tokio::test]
 async fn ueberraschung_nennt_den_grund_und_prueft_die_quelle() {
     let (_, app) = app("entdecken-ziehen").await;
     let film = show(&app, "alice", "/api/discover/surprise?quelle=tmdb").await;

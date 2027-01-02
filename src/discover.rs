@@ -74,13 +74,16 @@ struct Genre {
 #[derive(Serialize)]
 struct Overview {
     lists: Vec<Choice>,
+    /// Das früheste Jahr der festen Listen, dort beginnt der Jahresfilter.
+    oldest: i64,
     genres: Vec<Genre>,
 }
 
 /// Was es zur Auswahl gibt.
 async fn overview(_: CurrentUser) -> Json<Overview> {
     let lists = [Choice { id: TMDB, label: "TMDB" }].into_iter().chain(LISTS.iter().map(|l| Choice { id: &l.id, label: &l.label })).collect();
-    Json(Overview { lists, genres: GENRES.map(|(id, name)| Genre { id, name }).into() })
+    let oldest = LISTS.iter().flat_map(|l| &l.entries).filter_map(|e| e.year).min().unwrap_or(1900);
+    Json(Overview { lists, oldest, genres: GENRES.map(|(id, name)| Genre { id, name }).into() })
 }
 
 /// Ein Film einer Liste, wie der Nutzer ihn sieht.
@@ -103,22 +106,48 @@ struct Shown {
     title: &'static str,
     source: &'static str,
     url: &'static str,
+    /// Das Jahr ist das der Verleihung, nicht das des Films.
+    award: bool,
     entries: Vec<Row>,
     /// Plakate fehlen, weil TMDB nicht antwortet.
     problem: Option<String>,
 }
 
-async fn list(State(app): State<Movies>, user: CurrentUser, Path(id): Path<String>) -> AppResult<Json<Shown>> {
+/// Jahresfilter, beide Jahre zählen mit. Ohne Angabe ist die Seite offen.
+#[derive(Deserialize)]
+struct Years {
+    von: Option<i64>,
+    bis: Option<i64>,
+}
+
+impl Years {
+    fn check(&self) -> AppResult<()> {
+        let real = |year: Option<i64>| year.is_none_or(|y| (1800..=2200).contains(&y));
+        if !real(self.von) || !real(self.bis) || matches!((self.von, self.bis), (Some(from), Some(to)) if from > to) {
+            return Err(AppError::bad("Diese Jahre passen nicht zusammen."));
+        }
+        Ok(())
+    }
+
+    fn contains(&self, year: Option<i64>) -> bool {
+        (self.von.is_none() || year >= self.von) && (self.bis.is_none() || year.is_some_and(|y| Some(y) <= self.bis))
+    }
+}
+
+async fn list(State(app): State<Movies>, user: CurrentUser, Path(id): Path<String>, Query(years): Query<Years>) -> AppResult<Json<Shown>> {
+    years.check()?;
     if id == TMDB {
-        let films = app.tmdb.top_rated().await?;
+        let films = app.tmdb.top_rated(years.von, years.bis).await?;
         let entries = films.into_iter().zip(1..).map(|(f, rank)| Entry { rank: Some(rank), poster: f.poster, ..Entry::new(f.tmdb_id, f.title, f.year) }).collect::<Vec<_>>();
         let entries = mine(&app, &user, &entries).await?;
-        return Ok(Json(Shown { title: "Bestbewertete Filme bei TMDB", source: "TMDB, heute", url: "https://www.themoviedb.org/movie/top-rated", entries, problem: None }));
+        return Ok(Json(Shown { title: "Bestbewertete Filme bei TMDB", source: "TMDB, heute", url: "https://www.themoviedb.org/movie/top-rated", award: false, entries, problem: None }));
     }
     let list: &'static List = LISTS.iter().find(|l| l.id == id).ok_or(AppError::NotFound)?;
     let problem = refresh(&app, &list.entries).await?;
-    let entries = mine(&app, &user, &list.entries).await?;
-    Ok(Json(Shown { title: &list.title, source: &list.source, url: &list.url, entries, problem }))
+    let mut entries = mine(&app, &user, &list.entries).await?;
+    // Der Platz bleibt der aus der ganzen Liste.
+    entries.retain(|e| years.contains(e.year));
+    Ok(Json(Shown { title: &list.title, source: &list.source, url: &list.url, award: list.award.is_some(), entries, problem }))
 }
 
 /// Ergänzt Plakat, deutschen Namen und was der Nutzer davon kennt. Die Reihenfolge der Liste bleibt.

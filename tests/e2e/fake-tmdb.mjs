@@ -93,7 +93,8 @@ createServer((req, res) => {
   // Zum Entdecken: Bestbewertete ohne den Film ohne Plakat, je Genre nur „Blade Runner 2049“. Den importiert kein anderer Test: Was hier vorgemerkt und gelöscht wird, käme dort nicht zurück.
   if (pathname === '/movie/top_rated' || pathname === '/discover/movie') {
     const page = Number(searchParams.get('page') ?? 1);
-    const all = FILMS.filter((f) => f.kind === 'movie' && f.id !== 1 && (!searchParams.has('with_genres') || f.id === 335984));
+    const all = FILMS.filter((f) => f.kind === 'movie' && f.id !== 1 && (!searchParams.has('with_genres') || f.id === 335984))
+      .filter((f) => f.release_date >= (searchParams.get('primary_release_date.gte') ?? '') && f.release_date <= (searchParams.get('primary_release_date.lte') ?? '9'));
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE) });
   }
   const person = [MANN, ...CAST, ...CREDITS[1396].aggregate_credits.cast].find((p) => pathname === `/person/${p.id}`);
