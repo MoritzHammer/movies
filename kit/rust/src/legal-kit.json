@@ -1,0 +1,31 @@
+{
+  "reviewed": "2027-01-02",
+  "data": [
+    { "what": "Aufruf einer Seite: IP-Adresse, Zeitpunkt, Adresse der Seite und Angaben deines Browsers", "why": "Ohne sie kann der Server nicht antworten. Die App zählt damit Anfragen, um Missbrauch zu bremsen", "basis": "interesse", "keep": "In der App nur kurz im Arbeitsspeicher, nie auf der Festplatte", "visitors": true },
+    { "what": "Name und Benutzername deiner Anmeldung", "why": "Damit du nur deine eigenen Daten siehst", "basis": "vertrag", "keep": "Bis du dein Konto löschst" },
+    { "uses": "shares", "what": "Empfehlungen zu einem geteilten Regal: Titel, dein Name und deine Nachricht", "why": "Damit der Besitzer des Regals sie lesen kann. Die Angabe ist freiwillig", "basis": "interesse", "keep": "Bis der Besitzer sie erledigt oder sein Konto löscht", "visitors": true },
+    { "uses": "notify", "what": "Adresse deines Geräts für Benachrichtigungen und deine gewählten Themen", "why": "Damit Benachrichtigungen ankommen, die du eingeschaltet hast", "basis": "einwilligung", "keep": "Bis du sie ausschaltest oder dein Konto löschst" }
+  ],
+  "services": [
+    { "uses": "notify", "name": "Push-Dienst deines Browsers", "who": "Apple, Google oder Mozilla", "where": "USA", "from": "server", "why": "Stellt Benachrichtigungen zu, wenn du sie eingeschaltet hast", "gets": "Adresse deines Geräts und den verschlüsselten Text" },
+    { "uses": "notify", "name": "ntfy", "who": "Der Server, den du in den Einstellungen wählst", "where": "Je nach Server", "from": "server", "why": "Stellt Benachrichtigungen zu, wenn du ntfy einrichtest", "gets": "Thema und Text der Benachrichtigung" }
+  ],
+  "storage": [
+    { "key": "mh_theme", "why": "Gewählte Darstellung" },
+    { "key": "mh_bunt", "why": "Gewählte Darstellung" },
+    { "key": "mh_background", "why": "Gewählter Hintergrund" },
+    { "key": "mh_sidebar", "why": "Seitenleiste offen oder zu" },
+    { "key": "mh_haptics", "why": "Vibration an oder aus" },
+    { "key": "mh_shortcuts", "why": "Tastenbefehle an oder aus" },
+    { "key": "mh_reader_*", "why": "Schrift und Stelle beim Lesen" },
+    { "key": "mh_lock*", "why": "App-Sperre auf diesem Gerät" },
+    { "key": "mh_setup", "why": "Stand der Einrichtung" },
+    { "key": "mh_outbox", "why": "Offline Eingetragenes, bis es gesendet ist" },
+    { "key": "mh_push", "why": "Welchem Nutzer die Benachrichtigungen auf diesem Gerät gehören" },
+    { "key": "mh_shelf_sort", "why": "Gewählte Reihenfolge im Regal" },
+    { "key": "mh_poster", "why": "Gewähltes Format des Posters" },
+    { "key": "mh_gifts", "why": "Was du auf einem Wunschregal reserviert hast, damit du es zurücknehmen kannst" },
+    { "key": "kit-shell-*", "why": "Die App selbst, damit sie schnell und ohne Netz startet" },
+    { "key": "kit-data", "why": "Zuletzt geladene Daten, damit du sie ohne Netz lesen kannst" }
+  ]
+}

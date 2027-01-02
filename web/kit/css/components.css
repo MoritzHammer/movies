@@ -137,3 +137,9 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; text-alig
 .toast.toast--ok { border-left-color: var(--green); }
 .toast.toast--error { border-left-color: var(--red); }
 @media (max-width: 960px) { .toast-stack { left: max(var(--space-4), env(safe-area-inset-left)); right: max(var(--space-4), env(safe-area-inset-right)); max-width: none; bottom: calc(82px + env(safe-area-inset-bottom)); } }
+
+/* Impressum und Datenschutz: Links am Ende jeder Seite ohne Anmeldung, dazu die beiden Seiten selbst (legal_page.rs) */
+.legal-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); padding-block: var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); }
+.legal-links a { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); font-size: var(--text-sm); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.legal .panel-title { margin-top: var(--space-5); }
+.legal address { font-style: normal; }

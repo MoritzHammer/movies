@@ -34,7 +34,7 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 | --- | --- | --- |
 | Anmeldung | Authelia meldet an, die App speichert keine Passwörter. `Remote-User` gilt nur von Adressen in `TRUSTED_PROXIES`. Ohne diese Angabe oder mit einem offenen Netz startet die App nicht. | Kit: `config.rs`, `auth.rs` |
 | Erreichbarkeit | Der Container lauscht am Host nur auf `127.0.0.1` oder im Netz des Proxys. Der Proxy setzt `Remote-User` selbst und verwirft den Wert des Browsers. | Kit: `docker-compose.yml` der Vorlage. Proxy: Betreiber |
-| Zugriff | Alles unter `/api` liegt hinter der Anmeldung. Ohne Anmeldung erreichbar ist nur `/ext`, und dort weist sich jede Anfrage mit einem Schlüssel, einem Link zum einmaligen Gebrauch oder dem Link eines geteilten Regals aus. | Kit: `server.rs`, `ext.rs` |
+| Zugriff | Alles unter `/api` liegt hinter der Anmeldung. Ohne Anmeldung erreichbar ist nur `/ext`, und dort weist sich jede Anfrage mit einem Schlüssel, einem Link zum einmaligen Gebrauch oder dem Link eines geteilten Regals aus. Offen sind allein Impressum und Datenschutz. | Kit: `server.rs`, `ext.rs` |
 | Trennung der Nutzer | Neues ist privat. Jede Abfrage filtert nach `user.id`. Fremdes ergibt 404, damit nicht erkennbar ist, dass es existiert. Jeder Bereich hat einen Test mit zwei Nutzern. | App, Vorbild `entries.rs` |
 | Rollen | Es gibt Nutzer und einen Admin (`ADMIN_USER`). Ohne Angabe hat niemand Adminrechte. Handler der Verwaltung beginnen mit `kit.require_admin(&user)?`. Ausblenden in der Oberfläche ist kein Schutz. | Kit: `account.rs`. Aufruf: App |
 | Fremde Seiten | Schreiben geht nur von der eigenen Seite, geprüft an `Origin` und `Sec-Fetch-Site`. Lesen ändert nie etwas. | Kit: `auth.rs`. Kein Schreiben per `GET`: App |
@@ -67,13 +67,30 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 - Diese Sicherungen liegen auf demselben Datenträger und enthalten weder Bilder noch `secret.key` und `push.key`. Eine regelmäßige Kopie an einen anderen Ort richtet der Betreiber ein.
 - Ein Export ist keine Sicherung.
 
-## 5. Prüfen und ausliefern
+## 5. Recht
+
+Stand 2. Januar 2027, für Deutschland und private Apps ohne Werbung und Verkauf. Keine Rechtsberatung. Nach einem Jahr erinnert `check.mjs` daran, diese Tabelle neu zu prüfen. Das Datum steht in `rust/src/legal-kit.json` unter `reviewed`.
+
+| Vorgabe | Gilt | Umgesetzt |
+| --- | --- | --- |
+| Impressum (§ 18 Abs. 1 MStV, § 5 DDG): Name, ladungsfähige Anschrift, schneller Kontakt | Sobald Fremde eine Seite öffnen können. Ausgenommen sind nur persönliche und familiäre Zwecke, und das wird eng ausgelegt. Im Zweifel eintragen | Kit: `/ext/impressum`. Angaben: Betreiber, `LEGAL_…` in der `.env`, nie im Repository |
+| Datenschutzerklärung (Art. 13 DSGVO) | Wie oben. Eine Seite für alle ist keine rein private Tätigkeit mehr (EuGH C-101/01, Lindqvist) | Kit: `/ext/datenschutz`, entsteht aus `src/legal.json`. Inhalt: App |
+| Beides leicht zu finden | Auf jeder Seite ohne Anmeldung ein Link, in der App unter Hilfe | Kit: `share.html`, `legalBlock`. Eigene Seiten: App |
+| Speichern auf dem Gerät (§ 25 TDDDG) | Ohne Einwilligung nur, was für eine gewünschte Funktion unbedingt nötig ist. Darum kein Banner, aber auch keine Auswertung und keine Werbung | Jeder Name steht mit Zweck in `src/legal.json`. **Geprüft** |
+| Weitergabe an Dienste (Art. 13, 44 ff. DSGVO) | Jeder Dienst wird genannt, mit Sitz und was er erhält. Lädt der Browser etwas direkt, erfährt der Dienst die IP-Adresse, darum besser über den eigenen Server | `src/legal.json`, der direkte Weg braucht einen Grund. **Geprüft** |
+| Auskunft, Mitnehmen, Löschen (Art. 15 bis 20 DSGVO) | Für jeden Nutzer | Kit: Export, `deleteAccountBlock`. Eigene Tabellen: App |
+| Nur das Nötige, nur so lange wie nötig (Art. 5 DSGVO) | Immer | Jede Tabelle mit Bezug zu einem Nutzer steht mit Zweck und Dauer in `src/legal.json`. **Geprüft** |
+
+Nicht prüfen lässt sich, ob die Angaben stimmen, ob Cover und Plakate auf öffentlichen Seiten gezeigt werden dürfen (Urheberrecht), ob mit Dienstleistern ein Vertrag zur Auftragsverarbeitung nötig ist und wie lange der Proxy wirklich protokolliert. Wer etwas verkauft, Werbung zeigt oder die App Fremden anbietet, braucht mehr als diese Seiten.
+
+## 6. Prüfen und ausliefern
 
 | Prüfung | Bricht ab bei | Umgesetzt |
 | --- | --- | --- |
 | Abhängigkeiten | Bekannter Lücke, zurückgezogener Fassung, Code von außerhalb crates.io oder etwas selbst Eingebundenem, das niemand mehr pflegt | Kit: `kit/deny.toml` mit cargo-deny |
 | GitHub-Abläufe | Zu weiten Rechten, Actions ohne Prüfsumme, eingeschleusten Befehlen | Kit: zizmor in der `ci.yml` der Vorlage |
 | Updates | Nichts, Dependabot schlägt sie nach sieben Tagen als Pull Request vor | Kit: `dependabot.yml` der Vorlage |
+| Recht | Fehlender Datenschutzerklärung, Angaben, die nicht zum Code passen, Seiten ohne Anmeldung ohne Links, Zählern und fremden Schriften | Kit: `kit/legal.mjs`, läuft in `check.mjs` mit. Aufruf mit `legalTests`: App |
 | Startzeit | Zu langem Start, zu vielen Anfragen, zu vielen Daten, gemischten Versionen nach einem Update, hängender Anmeldung | Kit: `kit/start.mjs`. Aufruf mit `startTests`: App |
 
 Die ersten beiden laufen auch jeden Montag, weil neue Lücken bekannt werden, ohne dass sich hier etwas ändert.

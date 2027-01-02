@@ -12,6 +12,8 @@ pub mod ext;
 pub mod fetch;
 #[cfg(feature = "images")]
 pub mod images;
+pub mod legal;
+pub mod legal_page;
 pub mod limit;
 pub mod nightly;
 #[cfg(feature = "notify")]
@@ -39,6 +41,7 @@ pub use ext::Ext;
 pub use fetch::Fetcher;
 #[cfg(feature = "images")]
 pub use images::Images;
+pub use legal::Legal;
 pub use nightly::Nightly;
 #[cfg(feature = "notify")]
 pub use notify::{Notice, NoticeKind, Notify};

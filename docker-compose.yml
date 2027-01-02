@@ -23,6 +23,11 @@ services:
       NTFY_URL: ${NTFY_URL:-}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # Impressum und Datenschutz. Leer heißt: Dort steht, dass die Angaben fehlen.
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_LOG_DAYS: ${LEGAL_LOG_DAYS:-}
       # Leer heißt: kein Abgleich mit einem IPTV-Anbieter.
       XTREAM_URL: ${XTREAM_URL:-}
       XTREAM_USERNAME: ${XTREAM_USERNAME:-}

@@ -2,9 +2,10 @@
 const SIZES = [['Kleines Handy', 320, 640, true], ['Handy', 390, 844, true], ['Tablet hoch', 820, 1180, true], ['Tablet quer', 1024, 768, true], ['Desktop', 1440, 900, false]];
 const MAX_CONTROLS = 25;
 const MAX_SCREENS = 6;
+const MAX_ICON = 48;
 
 /** Läuft im Browser und gibt Verstöße als Text zurück. */
-function measure({ maxControls, maxScreens }) {
+function measure({ maxControls, maxScreens, maxIcon }) {
   const out = [];
   const shown = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getClientRects().length > 0;
   const name = (el) => `${el.tagName.toLowerCase()}.${el.className?.baseVal ?? el.className} „${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}“`;
@@ -30,10 +31,17 @@ function measure({ maxControls, maxScreens }) {
   if (filled.length > 1) out.push(`${filled.length} gefüllte Hauptknöpfe im ersten Blick`);
   if (firstView.length > maxControls) out.push(`${firstView.length} Bedienelemente im ersten Blick, höchstens ${maxControls}`);
 
-  if (innerWidth >= 390 && innerWidth <= 640 && document.documentElement.scrollHeight > innerHeight * maxScreens) out.push(`Seite ist ${(document.documentElement.scrollHeight / innerHeight).toFixed(1)} Bildschirme lang, höchstens ${maxScreens}`);
+  if (innerWidth >= 390 && innerWidth <= 640 && !main.querySelector('article.legal') && document.documentElement.scrollHeight > innerHeight * maxScreens) out.push(`Seite ist ${(document.documentElement.scrollHeight / innerHeight).toFixed(1)} Bildschirme lang, höchstens ${maxScreens}`);
   for (const mark of [...document.querySelectorAll('.poster .badge')].filter(shown)) {
     const [m, p] = [mark, mark.closest('.poster')].map((el) => el.getBoundingClientRect());
     if (m.top < p.top + p.height / 3) out.push(`Verdeckt den Titel auf dem Bild: ${name(mark)}`);
+  }
+
+  // Ein Icon ohne eigene Größe wächst auf die ganze Breite. Icon heißt: quadratische Zeichenfläche bis 32, Formen und Bilder zählen nicht.
+  for (const svg of [...document.querySelectorAll('svg:not(.shapes)')].filter(shown)) {
+    const { width, height } = svg.viewBox.baseVal ?? {};
+    const r = svg.getBoundingClientRect();
+    if (width && width === height && width <= 32 && Math.max(r.width, r.height) > maxIcon) out.push(`Icon ${Math.round(r.width)} x ${Math.round(r.height)} px, höchstens ${maxIcon}: ${name(svg)} in ${name(svg.parentElement)}`);
   }
 
   // Name der App und Ziele stehen in einer Zeile und sind ganz zu lesen.
@@ -61,7 +69,8 @@ function measure({ maxControls, maxScreens }) {
     return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
   };
   const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const paper = over(getComputedStyle(document.body).backgroundColor, [255, 255, 255]);
+  // Ist body durchsichtig, zählt der Grund von html, etwa unter einem eigenen Hintergrundbild.
+  const paper = [document.documentElement, document.body].reduce((base, el) => over(getComputedStyle(el).backgroundColor, base), [255, 255, 255]);
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const el = walker.currentNode.parentElement;
@@ -81,7 +90,7 @@ function measure({ maxControls, maxScreens }) {
 }
 
 export async function designProblems(page) {
-  return page.evaluate(measure, { maxControls: MAX_CONTROLS, maxScreens: MAX_SCREENS });
+  return page.evaluate(measure, { maxControls: MAX_CONTROLS, maxScreens: MAX_SCREENS, maxIcon: MAX_ICON });
 }
 
 export function designTests(test, expect, views, { prepare } = {}) {
