@@ -60,7 +60,7 @@ impl Where {
     }
 }
 
-/// Zieht und speichert die Filme. Haben zwei gleichzeitig gezogen, gilt, wer zuerst fertig war.
+/// Zieht und speichert die Filme, oder bei „Bis zum Match“ weitere. Haben zwei gleichzeitig gezogen, gilt, wer zuerst fertig war.
 pub(super) async fn draw(app: &Movies, round: &Round) -> AppResult<()> {
     let members = members(app, round).await?;
     let users: Vec<i64> = members.iter().filter(|m| m.seat.is_some()).filter_map(|m| m.user_id).collect();
@@ -70,12 +70,18 @@ pub(super) async fn draw(app: &Movies, round: &Round) -> AppResult<()> {
     let place = Where { services: ids, buy: round.buy };
 
     let users = serde_json::to_string(&users)?;
-    let skip = unwanted(app, round, &users).await?;
+    let shown: Vec<i64> = sqlx::query_scalar("SELECT tmdb_id FROM round_films WHERE round_id = ?").bind(round.id).fetch_all(&app.kit.db).await?;
+    let next: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(position) + 1, 0) FROM round_films WHERE round_id = ?").bind(round.id).fetch_one(&app.kit.db).await?;
+    let mut skip = unwanted(app, round, &users).await?;
+    skip.extend(&shown);
     let size = round.size as usize;
     let mut pool = known(app, round, &users, &wishes, &place, &skip).await?;
-    pool.extend(at_tmdb(app, round, &wishes, &place, skip, &pool).await?);
+    pool.extend(at_tmdb(app, round, &wishes, &place, skip, &pool, shown.len()).await?);
     let picked = pick(pool, &wishes, size);
     if picked.is_empty() {
+        if round.drawn {
+            return Ok(());
+        }
         return Err(AppError::bad("Dazu finde ich bei euren Diensten gerade nichts. Nehmt noch ein Genre dazu."));
     }
 
@@ -83,7 +89,7 @@ pub(super) async fn draw(app: &Movies, round: &Round) -> AppResult<()> {
     for (nth, batch) in picked.chunks(PARALLEL).enumerate() {
         let mut tasks = JoinSet::new();
         for (i, film) in batch.iter().enumerate() {
-            let (app, kind, tmdb_id, position) = (app.clone(), round.kind, film.tmdb_id, (nth * PARALLEL + i) as i64);
+            let (app, kind, tmdb_id, position) = (app.clone(), round.kind, film.tmdb_id, next + (nth * PARALLEL + i) as i64);
             tasks.spawn(async move { (position, details(&app, kind, tmdb_id).await) });
         }
         while let Some(done) = tasks.join_next().await {
@@ -101,7 +107,10 @@ pub(super) async fn draw(app: &Movies, round: &Round) -> AppResult<()> {
     }
 
     let mut tx = begin_write(&app.kit.db).await?;
-    let first = sqlx::query("UPDATE rounds SET drawn_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ? AND drawn_at IS NULL AND ended_at IS NULL").bind(round.id).execute(&mut *tx).await?.rows_affected() == 1;
+    let first = sqlx::query("UPDATE rounds SET drawn_at = COALESCE(drawn_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')) WHERE id = ?1 AND (drawn_at IS NULL OR until_match) AND ended_at IS NULL AND (SELECT COUNT(*) FROM round_films WHERE round_id = ?1) = ?2")
+        .bind(round.id)
+        .bind(shown.len() as i64)
+        .execute(&mut *tx).await?.rows_affected() == 1;
     if !first || films.is_empty() {
         // Ohne commit bleibt die Runde offen.
         return Ok(());
@@ -224,7 +233,7 @@ fn numbers(kind: Kind, names: Option<String>) -> Vec<i64> {
 }
 
 /// Gute Filme von TMDB zu jedem Wunsch, gemischt, ohne `skip` und ohne das, was schon in `have` steht.
-async fn at_tmdb(app: &Movies, round: &Round, wishes: &[Vec<i64>], place: &Where, mut skip: HashSet<i64>, have: &[Candidate]) -> AppResult<Vec<Candidate>> {
+async fn at_tmdb(app: &Movies, round: &Round, wishes: &[Vec<i64>], place: &Where, mut skip: HashSet<i64>, have: &[Candidate], shown: usize) -> AppResult<Vec<Candidate>> {
     let size = round.size as usize;
     skip.extend(have.iter().map(|f| f.tmdb_id));
     let mut wishes = wishes.to_vec();
@@ -238,7 +247,7 @@ async fn at_tmdb(app: &Movies, round: &Round, wishes: &[Vec<i64>], place: &Where
             let (mut films, pages) = app.tmdb.titles_on(round.kind, &place.services, place.buy, genres, bar, 1).await?;
             // Die erste Seite kennt jeder, deshalb kommen zufällige dazu, je mehr Filme, desto mehr Seiten.
             let mut pages: Vec<u32> = (2..=(pages as usize).min(PAGES) as u32).collect();
-            for _ in 0..1 + size / 20 {
+            for _ in 0..1 + (size + shown) / 20 {
                 if pages.is_empty() {
                     break;
                 }
