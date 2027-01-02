@@ -106,7 +106,7 @@ async fn draw_now(State(app): State<Movies>, Path(token): Path<String>, ConnectI
 
 async fn vote(State(app): State<Movies>, Path(token): Path<String>, Json(input): Json<Vote>) -> AppResult<StatusCode> {
     let round = round_of(&app, &token).await?;
-    cast(&app, round, None, input).await
+    cast(&app, round, None, input, None).await
 }
 
 async fn stop(State(app): State<Movies>, Path(token): Path<String>, Json(input): Json<Stop>) -> AppResult<StatusCode> {

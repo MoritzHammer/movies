@@ -309,3 +309,17 @@ async fn angefangener_film_ist_nach_dem_import_gesehen() {
     confirm(&app, "alice", json!([])).await;
     assert_eq!(call(&app, "alice", "GET", "/api/watchlist", None).await.1, json!([]));
 }
+
+/// „2024“ von Hand nachgetragen und der genaue Tag in der Datei sind dieselbe Sichtung, aber nur eine.
+#[tokio::test]
+async fn nachgetragenes_wird_durch_den_import_nicht_doppelt() {
+    let (_, app) = app("import-nachgetragen").await;
+    call(&app, "alice", "POST", "/api/diary", Some(json!({ "kind": "film", "tmdb_id": 949, "watched_on": "2024", "rating": 8 }))).await;
+    let zip = letterboxd("2024-03-02,Heat,1995,https://boxd.it/a,4.5,,,2024-03-01\n2024-07-02,Heat,1995,https://boxd.it/b,5,Yes,,2024-07-01\n", "");
+    let expected = [entry("Heat", "2024-07-01", 10), entry("Heat", "2024", 8)];
+    for _ in 0..2 {
+        upload(&app, "alice", zip.clone()).await;
+        confirm(&app, "alice", json!([])).await;
+        assert_eq!(diary(&app, "alice").await, expected);
+    }
+}

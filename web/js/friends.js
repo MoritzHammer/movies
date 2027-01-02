@@ -4,7 +4,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
 import { confirmDialog, openModal, toast } from '/kit/js/ui.js';
-import { addToWatchlist, filmLink, poster } from './film.js';
+import { addToWatchlist, dayText, filmLink, poster } from './film.js';
 import { arrow, attempt, groupRow, invitationRow } from './groups.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, readPeriod, stars, yearsOf } from './rated.js';
 import { ICONS } from './status.js';
@@ -12,7 +12,6 @@ import { ICONS } from './status.js';
 const SHARED = 'Ihr seht dann beide, was der andere gesehen hat, mit Tag und Sternen, auch alles von früher. Notizen, Watchlist und selbst eingetragene Titel bleiben privat.';
 const STEP = 20; // So viele Zeilen zeigt die Seite eines Freundes auf einmal.
 const friendLink = (person) => `#/freund/${person.id}`;
-const day = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** Zeile einer Anfrage, hier und unter „Neu für dich“. Die Knöpfe verbindet bindRequests. */
 export const requestRow = (person) => html`
@@ -53,7 +52,7 @@ const mine = (e) => (e.my_rating ? `Du: ${stars(e.my_rating)} ★` : e.i_saw ? '
 const watchedRow = (e, i, who) => html`
   <li class="list-row">
     <a class="grow film-link" href="${filmLink(e)}">${poster(e)}<span class="grow film-main"><span class="list-row-title">${e.title}</span>
-      <span class="meta-label">${[who && e.friend, e.season ? `Staffel ${e.season}` : e.kind === 'serie' && 'Serie', day(e.watched_on)].filter(Boolean).join(' · ')}</span>
+      <span class="meta-label">${[who && e.friend, e.season ? `Staffel ${e.season}` : e.kind === 'serie' && 'Serie', dayText(e.watched_on)].filter(Boolean).join(' · ')}</span>
       ${mine(e) ? html`<span class="meta-label">${mine(e)}</span>` : ''}</span>${starsText(e.rating)}</a>
     ${e.i_saw || e.i_want ? '' : html`<button type="button" class="icon-btn group-add" data-add="${i}" aria-label="„${e.title}“ vormerken" title="Vormerken">${ICONS.watchlist}</button>`}</li>`;
 

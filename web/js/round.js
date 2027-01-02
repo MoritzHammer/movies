@@ -19,6 +19,7 @@ export async function roundView({ root, params, signal, onLeave }) {
   };
   await mountRound(root, {
     signal, onLeave, over, sendLink,
+    canLog: true,
     href: filmLink,
     services: '#/settings/dienste',
     client: {

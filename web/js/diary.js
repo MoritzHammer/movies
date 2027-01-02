@@ -2,12 +2,13 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
-import { filmInfo, filmLink, poster, today } from './film.js';
+import { dayText, filmInfo, filmLink, isDay, poster, today } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
+import { yearsOf } from './rated.js';
 
 const VIEW_KEY = 'movies.ansicht';
 const format = (iso, options) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', options);
-const month = (iso) => format(iso, { month: 'long', year: 'numeric' });
+const month = (on) => (isDay(on) ? format(on, { month: 'long', year: 'numeric' }) : on ? `${on}, ohne Tag` : 'Ohne Datum');
 
 /** Die Einträge kommen nach Datum sortiert, neueste zuerst. */
 function byMonth(entries) {
@@ -22,8 +23,8 @@ function byMonth(entries) {
 
 const row = (e) => html`
   <li><a class="list-row" href="${filmLink(e)}">
-    <span class="visually-hidden">${format(e.watched_on, { dateStyle: 'full' })}</span>
-    <span class="diary-day" aria-hidden="true"><span class="big-number">${Number(e.watched_on.slice(8))}</span><span class="meta-label">${format(e.watched_on, { weekday: 'short' })}</span></span>
+    ${isDay(e.watched_on) ? html`<span class="visually-hidden">${format(e.watched_on, { dateStyle: 'full' })}</span>
+    <span class="diary-day" aria-hidden="true"><span class="big-number">${Number(e.watched_on.slice(8))}</span><span class="meta-label">${format(e.watched_on, { weekday: 'short' })}</span></span>` : ''}
     ${poster(e)}
     <span class="grow film-main"><span class="list-row-title">${e.title}</span><span class="meta-label">${filmInfo(e)}</span></span>
     ${starsText(e.rating)}
@@ -45,10 +46,11 @@ const card = (e) => html`
   <li><a class="poster-card" href="${filmLink(e)}">
     <span class="visually-hidden">${e.title}${e.season ? `, Staffel ${e.season}` : ''}</span>
     ${poster(e, 'w342')}
-    <span class="row row--between"><span class="meta-label">${format(e.watched_on, { day: 'numeric', month: 'short', year: 'numeric' })}</span>${starsText(e.rating)}</span>
+    <span class="row row--between"><span class="meta-label">${dayText(e.watched_on, { day: 'numeric', month: 'short', year: 'numeric' })}</span>${starsText(e.rating)}</span>
   </a></li>`;
 
-const YEAR = { key: 'jahr', label: 'Gesehen im Jahr', options: (all) => [...new Set(all.map((e) => e.watched_on.slice(0, 4)))].map((y) => [y, y]), test: (e, v) => e.watched_on.startsWith(v) };
+const UNKNOWN = 'ohne';
+const YEAR = { key: 'jahr', label: 'Gesehen im Jahr', options: (all) => [...yearsOf(all).map((y) => [y, y]), ...(all.some((e) => !e.watched_on) ? [[UNKNOWN, 'Ohne Datum']] : [])], test: (e, v) => (v === UNKNOWN ? !e.watched_on : e.watched_on.startsWith(v)) };
 const FILTERS = [YEAR, STARS, KIND];
 
 export async function diaryView({ root, query, signal }) {
@@ -60,9 +62,10 @@ export async function diaryView({ root, query, signal }) {
     const grid = localStorage.getItem(VIEW_KEY) === 'plakate';
     const count = Object.keys(active).length;
     const entries = applyFilters(FILTERS, active, all);
+    const year = active.jahr === UNKNOWN ? '' : active.jahr;
     const total = all.length === 1 ? '1 Eintrag' : `${all.length} Einträge`;
     render(root, html`
-      <div class="page-head"><h1 class="section-title">Tagebuch</h1><div class="row"><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span>${all.length ? html`<a class="btn" href="#/teilen${active.jahr ? `?was=jahr/${active.jahr}` : ''}">${active.jahr ? `${active.jahr} teilen` : 'Regale teilen'}</a>` : ''}</div></div>
+      <div class="page-head"><h1 class="section-title">Tagebuch</h1><div class="row"><span class="meta-label" role="status">${count ? `${entries.length} von ${total}` : total}</span>${all.length ? html`<a class="btn" href="#/teilen${year ? `?was=jahr/${year}` : ''}">${year ? `${year} teilen` : 'Regale teilen'}</a>` : ''}</div></div>
       ${all.length ? html`<div class="stack stack--loose ${grid ? '' : 'narrow'}">
         ${back.entries.length && !count ? memory(back) : ''}
         <div class="row row--between">

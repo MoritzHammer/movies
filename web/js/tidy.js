@@ -4,11 +4,10 @@ import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
 import { mountStars } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
-import { filmFacts, filmLink, poster } from './film.js';
+import { filmFacts, filmLink, poster, seenText } from './film.js';
 import { saveEntry } from './status.js';
 
 const WAIT = 1500; // So lange bleibt Zeit für den zweiten Tipp, der einen halben Stern abzieht.
-const longDate = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 const nameOf = (film) => (film.season ? `${film.title}, Staffel ${film.season}` : film.title);
 const DONE = { watchlist: 'ist vorgemerkt.', removed: 'ist entfernt.' };
 
@@ -100,7 +99,7 @@ export async function tidyView({ root, signal, onLeave }) {
       <div class="page-head"><h1 class="section-title" tabindex="-1">Aufräumen</h1>${film ? html`<span class="meta-label" role="status">${at + 1} von ${open.length}</span>` : ''}</div>
       ${film ? html`<div class="tidy">
         <a class="tidy-poster" href="${filmLink(film)}" aria-label="Zur Seite von ${film.title}">${poster(film, 'w500')}</a>
-        <div class="stack stack--tight"><h2 class="serif-heading">${film.title}</h2><p class="meta-label">${filmFacts(film)}</p><p class="meta-label">Gesehen am ${longDate(film.watched_on)}</p></div>
+        <div class="stack stack--tight"><h2 class="serif-heading">${film.title}</h2><p class="meta-label">${filmFacts(film)}</p><p class="meta-label">${seenText(film.watched_on)}</p></div>
         <div data-stars></div>
         <div class="row"><button type="button" class="btn" data-move="watchlist" title="Als ungesehen auf die Watchlist">Ungesehen, auf Watchlist</button><button type="button" class="btn btn--danger" data-move="removed">Entfernen</button></div>
         <div class="row">${at ? html`<button type="button" class="btn" data-back>Zurück</button>` : ''}<button type="button" class="btn" data-next>${film.rating ? 'Weiter' : 'Überspringen'}</button></div>

@@ -355,3 +355,36 @@ fn watchlist_zuerst_und_jeder_wunsch_kommt_vor() {
     // Gibt es zu wenig, endet es trotzdem.
     assert_eq!(pick(vec![film(1, &[35], Source::Tmdb), film(2, &[18], Source::Tmdb)], &wishes, 10).len(), 1);
 }
+
+/// „Schon gesehen“ trägt ohne Datum ein, zählt für die anderen als Nein und lässt sich mit „Einen zurück“ ganz zurücknehmen.
+#[tokio::test]
+async fn schon_gesehen_kommt_ins_eigene_tagebuch() {
+    let (_, app) = app("rounds-gesehen").await;
+    let group = group(&app, &["bob"], &[]).await;
+    call(&app, "bob", "POST", "/api/watchlist", Some(json!({ "kind": "film", "tmdb_id": 949 }))).await;
+    let id = start(&app, json!({ "kind": "film", "group_id": group })).await;
+    genres(&app, "alice", id, json!([])).await;
+    genres(&app, "bob", id, json!([])).await;
+    let seen = async || put(&app, "bob", id, "vote", json!({ "tmdb_id": 949, "yes": false, "seen": true })).await;
+    let get = async |user: &str, path: &str| call(&app, user, "GET", path, None).await.1;
+    let days = async |user: &str| get(user, "/api/diary").await.as_array().unwrap().iter().map(|e| e["watched_on"].clone()).collect::<Vec<_>>();
+
+    assert_eq!(seen().await, 204);
+    assert_eq!((days("bob").await, days("alice").await), (vec![json!("")], vec![]));
+    assert_eq!(get("bob", "/api/watchlist").await, json!([]));
+    assert_eq!(get("bob", "/api/decisions").await, json!([]));
+    assert!(!round(&app, "alice", id).await.to_string().contains("seen"));
+    // Zweimal tippen trägt nicht zweimal ein.
+    assert_eq!(seen().await, 204);
+    assert_eq!(days("bob").await.len(), 1);
+
+    assert_eq!(vote(&app, "bob", id, 949, json!(null)).await, 204);
+    assert_eq!(days("bob").await.len(), 0);
+    assert_eq!(get("bob", "/api/watchlist").await[0]["tmdb_id"], 949);
+
+    // Was schon im Tagebuch steht, bekommt keinen zweiten Eintrag, und „Einen zurück“ lässt es stehen.
+    call(&app, "bob", "POST", "/api/diary", Some(json!({ "kind": "film", "tmdb_id": 949, "watched_on": "2024" }))).await;
+    assert_eq!(seen().await, 204);
+    assert_eq!(vote(&app, "bob", id, 949, json!(null)).await, 204);
+    assert_eq!(days("bob").await, [json!("2024")]);
+}

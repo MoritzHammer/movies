@@ -58,7 +58,7 @@ struct Row {
 
 async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<Response> {
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched_on AS date, v.rating, v.note, t.tmdb_id, t.imdb_id, NULL AS episode, NULL AS minute, r.priority
+        "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched AS date, v.rating, v.note, t.tmdb_id, t.imdb_id, NULL AS episode, NULL AS minute, r.priority
          FROM viewings v JOIN titles t ON t.id = v.title_id LEFT JOIN rewatches r ON r.title_id = t.id AND r.user_id = v.user_id WHERE v.user_id = ?1 AND v.deleted_at IS NULL
          UNION ALL
          SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' WHEN w.state = 'pausiert' THEN 'Pausiert' WHEN w.state = 'abgebrochen' THEN 'Abgebrochen' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, at.at_season, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id, at.at_episode, at.at_minute, CASE WHEN w.started_at IS NULL THEN w.priority END
@@ -86,7 +86,7 @@ async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
 /// Nur Filme von TMDB, und nur, was dort noch nicht steht. Notizen bleiben hier, sie wären dort öffentlich.
 async fn letterboxd(State(app): State<Movies>, user: CurrentUser) -> AppResult<Response> {
     let rows: Vec<(i64, Option<String>, String, Option<i64>, Option<i64>, String, bool)> = sqlx::query_as(
-        "SELECT t.tmdb_id, t.imdb_id, t.original_title, t.year, v.rating, v.watched_on, COALESCE(v.source LIKE 'letterboxd%', FALSE)
+        "SELECT t.tmdb_id, t.imdb_id, t.original_title, t.year, v.rating, v.watched, COALESCE(v.source LIKE 'letterboxd%', FALSE)
             OR EXISTS (SELECT 1 FROM letterboxd_entries e WHERE e.viewing_id = v.id AND e.user_id = v.user_id)
          FROM viewings v JOIN titles t ON t.id = v.title_id
          WHERE v.user_id = ? AND v.deleted_at IS NULL AND t.kind = 'film' AND t.owner_id IS NULL ORDER BY v.watched_on, v.id",
@@ -98,8 +98,11 @@ async fn letterboxd(State(app): State<Movies>, user: CurrentUser) -> AppResult<R
     let mut cells = vec![];
     for (tmdb_id, imdb_id, title, year, rating, date, from_there) in rows {
         let again = !seen.insert(tmdb_id);
+        // Ohne genauen Tag gilt der Film dort nur als gesehen und kommt nicht ins Tagebuch.
+        let date = Some(date).filter(|d| d.len() == 10);
         if !from_there {
-            cells.push(vec![Some(tmdb_id.to_string()), imdb_id, Some(title), year.map(|y| y.to_string()), stars(rating), Some(date), Some(again.to_string())]);
+            let again = date.as_ref().map(|_| again.to_string());
+            cells.push(vec![Some(tmdb_id.to_string()), imdb_id, Some(title), year.map(|y| y.to_string()), stars(rating), date, again]);
         }
     }
     // Letterboxd erwartet Anführungszeichen im Text mit einem Schrägstrich davor.
@@ -161,5 +164,18 @@ mod tests {
         assert!(text(&app, "alice", "/api/export/movies.csv").await.contains("\nPausiert,serie,Breaking Bad,Breaking Bad,2008,3,2026-01-05,,,1396,tt0903747,5,23,\n"));
         sqlx::query("UPDATE viewings SET source = 'letterboxd' WHERE watched_on = '2025-01-02'").execute(&movies.kit.db).await.unwrap();
         assert_eq!(text(&app, "alice", "/api/export/letterboxd.csv").await.lines().count(), 2);
+    }
+
+    /// Ohne genauen Tag bleibt das Datum leer. Letterboxd merkt sich den Film dann nur als gesehen.
+    #[tokio::test]
+    async fn nachgetragenes_bekommt_kein_erfundenes_datum() {
+        let (_, app) = app("export-nachgetragen").await;
+        for date in ["2024", ""] {
+            call(&app, "alice", "POST", "/api/diary", Some(json!({ "kind": "film", "tmdb_id": 949, "watched_on": date }))).await;
+        }
+        let all = text(&app, "alice", "/api/export/movies.csv").await;
+        assert!(all.contains(",1995,,2024,,,949,") && all.contains(",1995,,,,,949,"), "{all}");
+        let letterboxd = text(&app, "alice", "/api/export/letterboxd.csv").await;
+        assert!(letterboxd.lines().skip(1).all(|l| l == "949,tt0113277,Heat,1995,,,"), "{letterboxd}");
     }
 }

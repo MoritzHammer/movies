@@ -195,7 +195,7 @@ async fn watched(app: &Movies, user: &CurrentUser, only: Option<i64>, limit: i64
     let rows = sqlx::query_as(
         "SELECT t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
             t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, u.id AS friend_id, COALESCE(NULLIF(TRIM(u.display_name), ''), u.username) AS friend,
-            v.season, v.watched_on, v.rating,
+            v.season, v.watched AS watched_on, v.rating,
             (SELECT m.rating FROM viewings m WHERE m.user_id = ?1 AND m.title_id = t.id AND m.season IS v.season AND m.deleted_at IS NULL AND m.rating IS NOT NULL
              ORDER BY m.watched_on DESC, m.id DESC LIMIT 1) AS my_rating,
             EXISTS (SELECT 1 FROM viewings m WHERE m.user_id = ?1 AND m.title_id = t.id AND m.deleted_at IS NULL) AS i_saw,

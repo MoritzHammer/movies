@@ -51,7 +51,7 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ve
          SELECT y.year AS list_year, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
             t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, t.genres,
             EXISTS (SELECT 1 FROM seen s WHERE s.title_id = t.id AND s.in_year = y.year AND (s.season IS NULL
-                OR s.season >= COALESCE((SELECT MAX(season) FROM title_seasons WHERE title_id = t.id AND air_date <= s.watched_on), t.seasons, s.season + 1))) AS done,
+                OR s.season >= COALESCE((SELECT MAX(season) FROM title_seasons WHERE title_id = t.id AND air_date <= s.seen_by), t.seasons, s.season + 1))) AS done,
             (SELECT MAX(s.season) FROM seen s WHERE s.title_id = t.id AND s.in_year = y.year) AS season,
             (SELECT s.rating FROM seen s WHERE s.title_id = t.id AND s.in_year = y.year AND s.rating IS NOT NULL
                 ORDER BY s.season IS NULL DESC, s.watched_on DESC, s.id DESC LIMIT 1) AS rating,

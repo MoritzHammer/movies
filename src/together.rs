@@ -154,7 +154,7 @@ pub async fn offers(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>)
     let rows = sqlx::query_as(
         "SELECT o.id, t.kind, t.tmdb_id, t.imdb_id, t.title, t.original_title, t.year, COALESCE(p.path, t.poster) AS poster,
             t.tmdb_rating, t.tmdb_votes, t.seasons, t.runtime, COALESCE(NULLIF(TRIM(u.display_name), ''), u.username) AS friend,
-            v.watched_on, CASE WHEN o.viewing_id IS NULL THEN o.season ELSE v.season END AS season, o.episode, o.minute,
+            v.watched AS watched_on, CASE WHEN o.viewing_id IS NULL THEN o.season ELSE v.season END AS season, o.episode, o.minute,
             at.at_season AS my_season, at.at_episode AS my_episode, at.at_minute AS my_minute,
             w.id AS my_watchlist_id, w.started_at IS NOT NULL AS my_started
          FROM together o JOIN companions c ON c.user_id = o.to_id AND c.friend_id = o.from_id
@@ -170,7 +170,7 @@ pub async fn offers(app: &Movies, user: &CurrentUser, only: Option<(Kind, i64)>)
                     AND m.id > o.at_viewing AND (o.season IS NULL OR m.season IS NULL OR m.season >= o.season))
             ELSE v.id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM viewings m WHERE m.user_id = o.to_id AND m.title_id = o.title_id AND m.deleted_at IS NULL
-                    AND (m.season IS NULL OR m.season IS v.season) AND (m.id > v.id OR m.watched_on >= date(v.watched_on, '-1 day')))
+                    AND (m.season IS NULL OR m.season IS v.season) AND (m.id > v.id OR m.seen_by >= date(v.watched_on, '-1 day')))
             END
          ORDER BY o.created_at DESC, o.id DESC",
     )

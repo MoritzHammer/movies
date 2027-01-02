@@ -55,6 +55,21 @@ export const today = () => {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
 
+/** Der Tag einer Sichtung. Nachgetragenes hat nur ein Jahr oder gar keinen („2024“ oder leer). */
+export const isDay = (on) => on.length === 10;
+export const dayText = (on, options = { dateStyle: 'long' }) => (isDay(on) ? new Date(`${on}T12:00`).toLocaleDateString('de-DE', options) : on || 'Ohne Datum');
+export const seenText = (on) => (isDay(on) ? `Gesehen am ${dayText(on)}` : on ? `Gesehen ${on}` : 'Gesehen, ohne Datum');
+
+const FIRST_YEAR = 1950;
+/** Vom laufenden Jahr rückwärts. */
+export const yearOptions = (selected) => {
+  const now = new Date().getFullYear();
+  const first = Math.min(FIRST_YEAR, Number(selected) || now);
+  return Array.from({ length: now - first + 1 }, (_, i) => `${now - i}`).map((y) => html`<option value="${y}" ${y === selected ? 'selected' : ''}>${y}</option>`);
+};
+
+const WHEN = [['tag', 'Tag'], ['jahr', 'Nur Jahr'], ['offen', 'Weiß nicht']];
+
 export async function addToWatchlist(film) {
   await api.post('/api/watchlist', { kind: film.kind, tmdb_id: film.tmdb_id });
   toast(`„${film.title}“ steht auf der Watchlist.`, { kind: 'ok' });
@@ -104,6 +119,8 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
   const isNew = !film.id;
   const isShow = film.kind === 'serie';
   let rating = film.rating ?? null;
+  const seenOn = film.watched_on ?? today();
+  let when = isDay(seenOn) ? 'tag' : seenOn ? 'jahr' : 'offen';
   const modal = openModal({
     title: isNew ? `${isShow ? 'Serie' : 'Film'} eintragen` : 'Eintrag bearbeiten',
     size: 'small',
@@ -113,7 +130,9 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
         ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season, isNew)}</select></div>` : ''}
         <div class="stack" data-at hidden></div>
         <div class="stack" data-seen>
-          <div class="field"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${film.watched_on ?? today()}"></div>
+          <div class="field"><span class="meta-label" id="when">Wann?</span><div><div class="seg-group" role="group" aria-labelledby="when">${WHEN.map(([key, label]) => html`<button type="button" data-when="${key}">${label}</button>`)}</div></div></div>
+          <div class="field" data-for="tag"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${isDay(seenOn) ? seenOn : today()}"></div>
+          <div class="field" data-for="jahr"><label for="watched-year">Gesehen im Jahr</label><select class="select" id="watched-year">${yearOptions(seenOn.slice(0, 4))}</select></div>
           <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
           <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
         </div>
@@ -143,8 +162,15 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
     readPosition = partly ? mountPosition(box, at) : null;
     box.hidden = !partly;
     for (const el of modal.el.querySelectorAll('[data-seen], [data-later], [data-start]')) el.hidden = partly;
-    $('#watched-on', modal.el).disabled = partly; // Ausgeblendet darf es das Speichern nicht aufhalten.
+    showWhen();
   };
+  const showWhen = () => {
+    for (const btn of modal.el.querySelectorAll('[data-when]')) btn.setAttribute('aria-pressed', String(btn.dataset.when === when));
+    for (const el of modal.el.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== when;
+    $('#watched-on', modal.el).disabled = when !== 'tag' || season?.value === PARTLY; // Ausgeblendet darf es das Speichern nicht aufhalten.
+  };
+  for (const btn of modal.el.querySelectorAll('[data-when]')) btn.addEventListener('click', () => { when = btn.dataset.when; showWhen(); });
+  showWhen();
   season?.addEventListener('change', showFields);
 
   if (isShow && !film.seasons) {
@@ -182,7 +208,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
       });
       return;
     }
-    const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
+    const body = { watched_on: { tag: $('#watched-on', modal.el).value, jahr: $('#watched-year', modal.el).value, offen: '' }[when], rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
     run('saved', async () => {
       if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
       await logViewing(film, body, onChanged, people);
