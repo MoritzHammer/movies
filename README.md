@@ -16,6 +16,8 @@ In den Einstellungen unter „Werkzeuge“ lassen sich Bewertungen und Watchlist
 
 Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem öffentlichen Letterboxd-Tagebuch stündlich übernommen. Der Feed enthält nur die letzten rund zehn, ältere holt der Import. Eigene Einträge in Movies bleiben, wie sie sind. Der Server muss dafür `letterboxd.com` erreichen.
 
+Unter „Leute bei Letterboxd“ trägst du ein, wem du dort folgst. Ihre letzten Bewertungen stehen dann bei „Entdecken“, gelesen stündlich aus ihren öffentlichen Feeds. Die Liste der Gefolgten gibt Letterboxd nicht heraus, deshalb trägst du die Namen einmal selbst ein.
+
 Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
 
 Mit `JELLYFIN_URL` in der `.env` meldet sich jeder in den Einstellungen unter „Meine Dienste“ mit seinem eigenen Jellyfin-Konto an. Auf der Watchlist steht dann, was es dort gibt, und fertig Geschautes erscheint als Vorschlag über der Sammlung. Die App liest nur und fragt selten: den Bestand höchstens einmal am Tag, Geschautes höchstens einmal je Stunde. Das Passwort wird nicht gespeichert, nur die Anmeldung (Token) in der Datenbank, also auch in deren Sicherungen. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer. `JELLYFIN_API_KEY` und `JELLYFIN_USERS` gibt es seit 0.4.0 nicht mehr.

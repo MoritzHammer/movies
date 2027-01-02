@@ -5,6 +5,7 @@
 //! Bewertungen ohne Sehtag (IMDb) an anderen Tagen bleiben stehen, denn der Feed meldet neue Sichtungen.
 
 mod feed;
+mod people;
 
 use std::{
     collections::HashMap,
@@ -29,7 +30,7 @@ pub use feed::Letterboxd;
 const EVERY: Duration = Duration::from_secs(60 * 60);
 
 pub fn routes(app: Movies) -> Router {
-    Router::new().route("/letterboxd", get(show).put(connect).delete(disconnect)).with_state(app)
+    Router::new().route("/letterboxd", get(show).put(connect).delete(disconnect)).with_state(app.clone()).merge(people::routes(app))
 }
 
 #[derive(Default, Serialize, sqlx::FromRow)]
@@ -54,7 +55,7 @@ async fn connect(State(app): State<Movies>, user: CurrentUser, Json(input): Json
     let username = feed::username(&input.username).ok_or_else(|| AppError::bad("Das ist kein Name bei Letterboxd."))?;
     let items = match app.letterboxd.feed(&username).await {
         Err(AppError::NotFound) => return Err(AppError::bad(format!("„{username}“ gibt es bei Letterboxd nicht."))),
-        items => items?,
+        feed => feed?.items,
     };
     sqlx::query("INSERT INTO letterboxd_feeds (user_id, username) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET username = excluded.username")
         .bind(user.id)
@@ -79,6 +80,9 @@ pub async fn sync_hourly(app: Movies) {
         if let Err(err) = sync_all(&app).await {
             tracing::warn!(error = ?err, "letterboxd sync failed");
         }
+        if let Err(err) = people::sync_all(&app).await {
+            tracing::warn!(error = ?err, "letterboxd sync of other people failed");
+        }
     }
 }
 
@@ -88,7 +92,7 @@ async fn sync_all(app: &Movies) -> AppResult<()> {
     for (id, username, name) in feeds {
         let user = CurrentUser { id, username, display_name: None };
         let result = match app.letterboxd.feed(&name).await {
-            Ok(items) => take_over(app, &user, items).await,
+            Ok(feed) => take_over(app, &user, feed.items).await,
             Err(AppError::NotFound) => Err(AppError::Upstream(format!("„{name}“ gibt es bei Letterboxd nicht mehr."))),
             Err(err) => Err(err),
         };

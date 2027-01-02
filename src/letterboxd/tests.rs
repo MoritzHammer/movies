@@ -4,14 +4,14 @@ use axum::{extract::{Path, State}, http::StatusCode, routing::get, Router};
 use bauhaus_kit::testing::{call, config};
 use serde_json::{json, Value};
 
-use super::{sync_all, Letterboxd};
+use super::{people, sync_all, Letterboxd};
 use crate::{
     testing::{fake_tmdb, serve, UNREACHABLE},
     tmdb::Tmdb,
     Movies,
 };
 
-/// Nachgebautes Letterboxd. Es gibt nur „alice_lb“, leer heißt ausgefallen.
+/// Nachgebautes Letterboxd. Es gibt „alice_lb“ und mit demselben Inhalt „anna“, leer heißt ausgefallen.
 #[derive(Clone, Default)]
 struct Feed(Arc<Mutex<String>>);
 
@@ -43,8 +43,8 @@ async fn app_with(name: &'static str, tmdb: String) -> (Feed, Movies, Router) {
     let answer = |State(feed): State<Feed>, Path(name): Path<String>| async move {
         let body = feed.0.lock().unwrap().clone();
         match name.as_str() {
-            "alice_lb" if body.is_empty() => (StatusCode::FORBIDDEN, body),
-            "alice_lb" => (StatusCode::OK, body),
+            "alice_lb" | "anna" if body.is_empty() => (StatusCode::FORBIDDEN, body),
+            "alice_lb" | "anna" => (StatusCode::OK, body),
             _ => (StatusCode::NOT_FOUND, "<html></html>".into()),
         }
     };
@@ -239,4 +239,74 @@ async fn entferntes_und_berichtigtes_kommt_nicht_zurueck() {
     let (_, list) = call(&app, "bob", "GET", "/api/diary", None).await;
     let list: Vec<_> = list.as_array().unwrap().iter().map(|e| (e["title"].clone(), e["rating"].clone())).collect();
     assert_eq!(list, [(json!("Breaking Bad"), json!(6)), (json!("Breaking Bad"), json!(8))]);
+}
+
+async fn follow(app: &Router, user: &str, names: &str) -> Value {
+    let (status, body) = call(app, user, "POST", "/api/letterboxd/people", Some(json!({ "names": names }))).await;
+    assert_eq!(status, 200, "{body}");
+    body
+}
+
+/// Titel und die Sterne dazu.
+async fn rated(app: &Router, user: &str) -> Vec<(String, Vec<i64>)> {
+    let (status, shown) = call(app, user, "GET", "/api/discover/people", None).await;
+    assert_eq!(status, 200, "{shown}");
+    let stars = |f: &Value| f["by"].as_array().unwrap().iter().map(|b| b["rating"].as_i64().unwrap()).collect();
+    shown["films"].as_array().unwrap().iter().map(|f| (f["title"].as_str().unwrap().into(), stars(f))).collect()
+}
+
+/// Pflichttest: Wem jemand folgt, sieht nur er selbst.
+#[tokio::test]
+async fn zweiter_nutzer_sieht_nicht_wem_jemand_folgt() {
+    let (feed, movies, app) = app("leute-isolation").await;
+    feed.set(&[(1, "2026-01-02", "4.5")]);
+    assert_eq!(follow(&app, "alice", "https://letterboxd.com/Anna/, niemand\nDave Vis").await, json!({ "added": 1, "unknown": ["Dave Vis", "niemand"] }));
+    assert_eq!(rated(&app, "alice").await, [("Heat".into(), vec![9])]);
+    // Ins Tagebuch kommt davon nichts.
+    assert!(diary(&app, "alice").await.is_empty());
+
+    assert_eq!(call(&app, "bob", "GET", "/api/letterboxd/people", None).await.1, json!([]));
+    assert_eq!(call(&app, "bob", "GET", "/api/discover/people", None).await.1, json!({ "people": 0, "films": [], "problem": null }));
+    assert_eq!(call(&app, "bob", "DELETE", "/api/letterboxd/people/anna", None).await.0, 404);
+
+    // Folgen beide, bleibt beim Entfernen alles für den anderen. Erst danach ist es weg.
+    follow(&app, "bob", "anna").await;
+    assert_eq!(call(&app, "alice", "DELETE", "/api/letterboxd/people/anna", None).await.0, 204);
+    assert_eq!((rated(&app, "alice").await.len(), rated(&app, "bob").await.len()), (0, 1));
+    call(&app, "bob", "DELETE", "/api/letterboxd/people/anna", None).await;
+    let left: i64 = sqlx::query_scalar("SELECT (SELECT COUNT(*) FROM letterboxd_profiles) + (SELECT COUNT(*) FROM letterboxd_ratings)").fetch_one(&movies.kit.db).await.unwrap();
+    assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn bewertungen_der_leute_folgen_dem_feed() {
+    let (feed, movies, app) = app("leute-feed").await;
+    // Ohne Sterne ist es keine Bewertung, und bei zweien von derselben Person gilt die neuere.
+    feed.set(&[(1, "2026-01-02", "4.5"), (2, "2026-01-05", "3.0"), (3, "2026-01-06", "")]);
+    follow(&app, "alice", "anna\nalice_lb").await;
+    assert_eq!(rated(&app, "alice").await, [("Heat".into(), vec![6, 6])]);
+    // Fällt Letterboxd aus, bleibt das Alte stehen und der Grund steht dabei.
+    feed.fail();
+    people::sync_all(&movies).await.unwrap();
+    assert_eq!(rated(&app, "alice").await, [("Heat".into(), vec![6, 6])]);
+    let (_, list) = call(&app, "alice", "GET", "/api/letterboxd/people", None).await;
+    assert!(list[0]["problem"].as_str().unwrap().contains("öffentlich"));
+    // Dort gelöscht heißt auch hier weg.
+    feed.set_film(950, &[(4, "2026-01-07", "5.0")]);
+    people::sync_all(&movies).await.unwrap();
+    let films = rated(&app, "alice").await;
+    assert_eq!((films.len(), &films[0].1), (1, &vec![10, 10]));
+    assert_eq!(call(&app, "alice", "GET", "/api/letterboxd/people", None).await.1[0]["problem"], Value::Null);
+    let many: Vec<String> = (0..50).map(|i| format!("name{i}")).collect();
+    assert_eq!(call(&app, "alice", "POST", "/api/letterboxd/people", Some(json!({ "names": many.join(",") }))).await.0, 400);
+}
+
+#[tokio::test]
+async fn bewertungen_der_leute_gehen_ohne_tmdb() {
+    let (feed, _, app) = app_with("leute-tmdb", UNREACHABLE.into()).await;
+    feed.set(&[(1, "2026-01-02", "4.5")]);
+    follow(&app, "alice", "anna").await;
+    let (_, shown) = call(&app, "alice", "GET", "/api/discover/people", None).await;
+    assert_eq!((&shown["films"][0]["title"], &shown["films"][0]["by"][0]["rating"]), (&json!("Ohne Titel"), &json!(9)));
+    assert!(shown["problem"].as_str().unwrap().contains("TMDB"));
 }

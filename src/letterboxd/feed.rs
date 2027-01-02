@@ -21,6 +21,16 @@ pub struct Item {
     pub tmdb_id: i64,
     pub date: String,
     pub rating: Option<i64>,
+    /// Titel und Jahr, wie Letterboxd sie nennt.
+    pub title: String,
+    pub year: Option<i64>,
+}
+
+pub struct Feed {
+    /// Der Name, den die Person dort anzeigt.
+    pub name: Option<String>,
+    /// Die neuesten Einträge, älteste zuerst.
+    pub items: Vec<Item>,
 }
 
 pub struct Letterboxd {
@@ -49,8 +59,8 @@ impl Letterboxd {
         Ok(Self { http, base })
     }
 
-    /// Die neuesten Einträge, älteste zuerst. NotFound heißt: Diesen Namen gibt es nicht.
-    pub async fn feed(&self, username: &str) -> AppResult<Vec<Item>> {
+    /// NotFound heißt: Diesen Namen gibt es nicht.
+    pub async fn feed(&self, username: &str) -> AppResult<Feed> {
         let failed = |err: reqwest::Error| {
             tracing::warn!(error = ?err, "letterboxd request failed");
             AppError::Upstream("Letterboxd ist gerade nicht erreichbar.".into())
@@ -61,7 +71,7 @@ impl Letterboxd {
             StatusCode::NOT_FOUND => return Err(AppError::NotFound),
             status => {
                 tracing::warn!(%status, "letterboxd answered with an error");
-                return Err(AppError::Upstream("Letterboxd gibt das Tagebuch gerade nicht heraus. Ist dein Profil öffentlich?".into()));
+                return Err(AppError::Upstream("Letterboxd gibt das Tagebuch gerade nicht heraus. Ist das Profil öffentlich?".into()));
             }
         }
         let mut body = vec![];
@@ -80,14 +90,16 @@ fn unreadable(reason: &str) -> AppError {
     AppError::Upstream("Die Antwort von Letterboxd lässt sich nicht lesen.".into())
 }
 
-fn parse(xml: &str) -> AppResult<Vec<Item>> {
+fn parse(xml: &str) -> AppResult<Feed> {
     let doc = Document::parse(xml).map_err(|err| unreadable(&err.to_string()))?;
     if !doc.root_element().has_tag_name("rss") {
         return Err(unreadable("no rss element"));
     }
     let mut items: Vec<Item> = doc.descendants().filter(|n| n.has_tag_name("item")).filter_map(item).collect();
     items.sort_by(|a, b| (&a.date, a.entry).cmp(&(&b.date, b.entry)));
-    Ok(items)
+    let title = doc.descendants().find(|n| n.has_tag_name("channel")).and_then(|c| c.children().find(|n| n.has_tag_name("title"))).and_then(|n| n.text());
+    let name = title.and_then(|t| t.trim().strip_prefix("Letterboxd - ")).map(str::trim).filter(|n| !n.is_empty()).map(Into::into);
+    Ok(Feed { name, items })
 }
 
 /// Listen stehen im selben Feed, haben aber kein Sehdatum und fallen weg.
@@ -105,7 +117,8 @@ fn item(node: Node) -> Option<Item> {
         return None;
     };
     let rating = text("memberRating").and_then(|r| r.parse::<f64>().ok()).map(|r| (r * 2.0).round() as i64).filter(|r| (1..=10).contains(r));
-    Some(Item { entry, kind, tmdb_id, date, rating })
+    let title = text("filmTitle").unwrap_or("Ohne Titel").to_string();
+    Some(Item { entry, kind, tmdb_id, date, rating, title, year: number("filmYear") })
 }
 
 #[cfg(test)]
@@ -116,7 +129,7 @@ mod tests {
     const FEED: &str = r#"<?xml version='1.0' encoding='utf-8'?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:letterboxd="https://letterboxd.com" xmlns:tmdb="https://themoviedb.org">
 <channel><title>Letterboxd - Test</title><atom:link rel="self" href="https://letterboxd.com/test/rss/" type="application/rss+xml"/>
-<item> <title>Deadpool &amp; Wolverine, 2024 - ★★★½</title> <guid isPermaLink="false">letterboxd-watch-30</guid> <letterboxd:watchedDate>2026-12-19</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Deadpool &amp; Wolverine</letterboxd:filmTitle> <letterboxd:memberRating>3.5</letterboxd:memberRating> <tmdb:movieId>533535</tmdb:movieId> <description><![CDATA[ <p><img src="https://a.ltrbxd.com/x.jpg"/></p> ]]></description> </item>
+<item> <title>Deadpool &amp; Wolverine, 2024 - ★★★½</title> <guid isPermaLink="false">letterboxd-watch-30</guid> <letterboxd:watchedDate>2026-12-19</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Deadpool &amp; Wolverine</letterboxd:filmTitle> <letterboxd:filmYear>2024</letterboxd:filmYear> <letterboxd:memberRating>3.5</letterboxd:memberRating> <tmdb:movieId>533535</tmdb:movieId> <description><![CDATA[ <p><img src="https://a.ltrbxd.com/x.jpg"/></p> ]]></description> </item>
 <item> <title>Heat, 1995</title> <guid isPermaLink="false">letterboxd-review-20</guid> <letterboxd:watchedDate>2026-12-18</letterboxd:watchedDate> <tmdb:movieId>949</tmdb:movieId> </item>
 <item> <title>Chernobyl, 2019</title> <guid isPermaLink="false">letterboxd-watch-40</guid> <letterboxd:watchedDate>2026-12-18</letterboxd:watchedDate> <letterboxd:memberRating>5.0</letterboxd:memberRating> <tmdb:tvId>87108</tmdb:tvId> </item>
 <item> <title>Ohne Nummer</title> <guid isPermaLink="false">letterboxd-watch-41</guid> <letterboxd:watchedDate>2026-12-18</letterboxd:watchedDate> </item>
@@ -125,13 +138,15 @@ mod tests {
 
     #[test]
     fn feed_wird_gelesen_aelteste_zuerst() {
-        let item = |entry, kind, tmdb_id, date: &str, rating| Item { entry, kind, tmdb_id, date: date.into(), rating };
+        let item = |entry, kind, tmdb_id, date: &str, rating, title: &str, year| Item { entry, kind, tmdb_id, date: date.into(), rating, title: title.into(), year };
+        let feed = parse(FEED).unwrap();
+        assert_eq!(feed.name.as_deref(), Some("Test"));
         assert_eq!(
-            parse(FEED).unwrap(),
+            feed.items,
             [
-                item(20, Kind::Film, 949, "2026-12-18", None),
-                item(40, Kind::Serie, 87108, "2026-12-18", Some(10)),
-                item(30, Kind::Film, 533535, "2026-12-19", Some(7)),
+                item(20, Kind::Film, 949, "2026-12-18", None, "Ohne Titel", None),
+                item(40, Kind::Serie, 87108, "2026-12-18", Some(10), "Ohne Titel", None),
+                item(30, Kind::Film, 533535, "2026-12-19", Some(7), "Deadpool & Wolverine", Some(2024)),
             ]
         );
         for broken in ["", "<html></html>", "<rss><channel>"] {
