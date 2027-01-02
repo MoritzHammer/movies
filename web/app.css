@@ -422,6 +422,13 @@ a:has(.poster) { -webkit-user-drag: none; }
 
 /* Nachtragen: Plakate zum Antippen, darunter die Sterne für das zuletzt Angetippte, am Handy über der unteren Leiste. */
 .catchup-bar { display: grid; gap: var(--space-3); }
+.catchup-options { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-4); }
+.catchup-options .field { flex: 1 1 180px; }
+.catchup-fold { border-block: 1px solid var(--line); }
+.catchup-fold .fold-head { font-weight: 700; }
+.catchup-fold .fold-body { padding-bottom: var(--space-3); }
+.catchup-swipe .poster { width: min(50%, 16dvh); }
+.swipe-stars { grid-column: 1 / -1; display: grid; justify-items: center; }
 .catchup-film { display: block; position: relative; width: 100%; border-radius: var(--radius-md); -webkit-touch-callout: none; }
 .catchup-film .badge { position: absolute; left: 0; bottom: 0; border-radius: 0 var(--radius-md) 0 var(--radius-md); }
 .catchup-film[aria-pressed="true"] .poster { outline: 3px solid var(--green); outline-offset: -1px; }

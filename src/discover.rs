@@ -128,8 +128,8 @@ async fn overview(_: CurrentUser) -> Json<Overview> {
 /// Ein Film einer Liste, wie der Nutzer ihn sieht.
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Row {
-    kind: Kind,
-    tmdb_id: i64,
+    pub kind: Kind,
+    pub tmdb_id: i64,
     title: String,
     /// Bei Preisen das Jahr der Verleihung.
     year: Option<i64>,

@@ -3,9 +3,10 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { mountStars } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
-import { filmLink, poster, yearOptions } from './film.js';
+import { dayText, filmLink, poster, yearOptions } from './film.js';
 import { count } from './rated.js';
 import { saveEntry } from './status.js';
+import { catchupSwipe, catchupLink, MODES } from './catchup-swipe.js';
 
 const WAIT = 300; // Millisekunden nach dem letzten Buchstaben
 const ENOUGH = 12; // So viele neue Plakate kommen mindestens dazu, auch wenn man das meiste schon kennt.
@@ -13,8 +14,10 @@ const TRIES = 5;
 const KINDS = [['film', 'Filme'], ['serie', 'Serien']];
 const keyOf = (film) => `${film.kind}/${film.tmdb_id}`;
 
-export async function catchupView({ root, query, signal, onLeave }) {
-  let year = /^\d{4}$/.test(query.get('jahr') ?? '') ? query.get('jahr') : '';
+export async function catchupView(ctx) {
+  const { root, query, signal, onLeave } = ctx;
+  if (query.get('so') === 'wischen') { await catchupSwipe(ctx); return; }
+  let year = /^-?\d{4}$/.test(query.get('jahr') ?? '') ? query.get('jahr') : '';
   let kind = query.get('art') === 'serie' ? 'serie' : 'film';
   let films = [];
   let page = 0; // Zuletzt geladene Seite
@@ -29,9 +32,10 @@ export async function catchupView({ root, query, signal, onLeave }) {
   render(root, html`
     <div class="page-head"><h1 class="section-title">Nachtragen</h1><span class="meta-label" role="status" data-count></span></div>
     <div class="stack catchup">
+      <div class="seg-group" role="group" aria-label="Wie nachtragen?">${MODES.map(([key, label]) => html`<button type="button" data-mode="${key}" aria-pressed="${!key}">${label}</button>`)}</div>
       <p class="body-copy">Tippe an, was du schon gesehen hast. Es steht sofort im Tagebuch. Bei Letterboxd oder IMDb geht es schneller mit dem <a class="text-link" href="#/settings/werkzeuge?sec=sec-import">Import</a>.</p>
       <div class="catchup-bar">
-        <div class="field"><label for="catchup-year">Gesehen im Jahr</label><select class="select" id="catchup-year"><option value="">Weiß ich nicht mehr</option>${yearOptions(year)}</select></div>
+        <div class="field"><label for="catchup-year">Wann gesehen?</label><select class="select" id="catchup-year"><option value="">Weiß ich nicht mehr</option>${yearOptions(year)}</select></div>
         <form class="field" role="search"><label for="catchup-search">Titel suchen</label><input class="input" type="search" id="catchup-search" enterkeyhint="search" autocomplete="off" maxlength="200"></form>
         <div class="seg-group" role="group" aria-label="Filme oder Serien">${KINDS.map(([key, label]) => html`<button type="button" data-kind="${key}" aria-pressed="${key === kind}">${label}</button>`)}</div>
       </div>
@@ -47,7 +51,7 @@ export async function catchupView({ root, query, signal, onLeave }) {
     const label = film.kind === 'serie' ? `${film.title}, Serie` : film.title;
     // Schon vorher Gesehenes kommt nur bei der Suche vor. Ein zweiter Eintrag entsteht auf der Seite des Titels.
     if (film.seen && !entry) return html`<li><a href="${filmLink(film)}"><span class="visually-hidden">${label}, schon im Tagebuch</span>${poster(film, 'w342')}<span class="badge badge--season" aria-hidden="true">Im Tagebuch</span></a></li>`;
-    return html`<li><button type="button" class="catchup-film" data-film="${i}" aria-label="${label}" aria-pressed="${Boolean(entry)}">${poster(film, 'w342')}${entry ? html`<span class="badge badge--done">${entry.watched_on || 'Gesehen'}</span>` : ''}</button></li>`;
+    return html`<li><button type="button" class="catchup-film" data-film="${i}" aria-label="${label}" aria-pressed="${Boolean(entry)}">${poster(film, 'w342')}${entry ? html`<span class="badge badge--done">${entry.watched_on ? dayText(entry.watched_on) : 'Gesehen'}</span>` : ''}</button></li>`;
   };
   const draw = (message = '') => {
     const focused = grid.contains(document.activeElement) && document.activeElement.dataset.film;
@@ -138,7 +142,8 @@ export async function catchupView({ root, query, signal, onLeave }) {
     }
   };
 
-  const address = () => history.replaceState(null, '', `#/nachtragen${year || kind === 'serie' ? `?${new URLSearchParams({ ...(year && { jahr: year }), ...(kind === 'serie' && { art: kind }) })}` : ''}`);
+  const address = () => history.replaceState(null, '', catchupLink({ jahr: year, art: kind }));
+  $('[data-mode="wischen"]', root).addEventListener('click', () => { location.replace(catchupLink({ so: 'wischen', jahr: year, art: kind })); });
   $('#catchup-year', root).addEventListener('change', (e) => { year = e.target.value; address(); });
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, WAIT, true); });
   $('form', root).addEventListener('submit', (e) => { e.preventDefault(); input.blur(); load(true); });

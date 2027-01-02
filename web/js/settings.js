@@ -11,7 +11,7 @@ import { sources } from './more.js';
 import { servicesBlock } from './streaming.js';
 
 const catchupBlock = {
-  id: 'sec-nachtragen', title: 'Nachtragen', hint: 'Früher Gesehenes antippen, auch wenn du nur noch das Jahr weißt oder gar kein Datum. „Finde Film“ schlägt dann eher Neues vor.',
+  id: 'sec-nachtragen', title: 'Nachtragen', hint: 'Früher Gesehenes antippen oder wischen, auch wenn du nur noch das Jahr weißt oder gar kein Datum. „Finde Film“ schlägt dann eher Neues vor.',
   render: (host) => render(host, html`<a class="btn" href="#/nachtragen">Nachtragen öffnen</a>`),
 };
 

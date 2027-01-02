@@ -34,7 +34,7 @@ const offered = (o) => positionText({ kind: o.kind, runtime: o.runtime, at_seaso
 const mine = (o) => positionText({ kind: o.kind, runtime: o.runtime, at_season: o.my_season, at_episode: o.my_episode, at_minute: o.my_minute });
 
 /** „Staffel 5, Folge 14“ oder „Staffel 5 gesehen am 2. Januar 2027“ */
-export const offerText = (o) => (isSeen(o) ? `${o.season ? `Staffel ${o.season} gesehen` : o.kind === 'serie' ? 'Ganze Serie gesehen' : 'Gesehen'}${isDay(o.watched_on) ? ` am ${dayText(o.watched_on)}` : o.watched_on ? ` ${o.watched_on}` : ''}` : offered(o));
+export const offerText = (o) => (isSeen(o) ? `${o.season ? `Staffel ${o.season} gesehen` : o.kind === 'serie' ? 'Ganze Serie gesehen' : 'Gesehen'}${isDay(o.watched_on) ? ` am ${dayText(o.watched_on)}` : o.watched_on ? ` ${dayText(o.watched_on).replace('Vor', 'vor')}` : ''}` : offered(o));
 
 export const takeLabel = (o) => (isSeen(o) ? 'Eintragen' : 'Übernehmen');
 

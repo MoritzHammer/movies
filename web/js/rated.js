@@ -26,7 +26,7 @@ export const readPeriod = (query, years) => ({
   art: KINDS.some(([key]) => key === query.get('art')) ? query.get('art') : '',
 });
 /** Nachgetragenes ohne Jahr zählt nur über alle Jahre. */
-export const yearsOf = (entries) => [...new Set(entries.map((e) => e.watched_on.slice(0, 4)).filter(Boolean))];
+export const yearsOf = (entries) => [...new Set(entries.filter((e) => /^\d/.test(e.watched_on)).map((e) => e.watched_on.slice(0, 4)))];
 export const inPeriod = (entries, { jahr, art }) => entries.filter((e) => (!art || e.kind === art) && e.watched_on.startsWith(jahr));
 export const periodLink = (path, period) => {
   const active = Object.entries(period).filter(([, v]) => v);

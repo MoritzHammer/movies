@@ -55,20 +55,24 @@ export const today = () => {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
 
-/** Der Tag einer Sichtung. Nachgetragenes hat nur ein Jahr oder gar keinen („2024“ oder leer). */
+/** Der Tag einer Sichtung. Nachgetragenes hat nur ein Jahr („2024“), eine Grenze („-2024“ heißt vor 2024) oder nichts davon (leer). */
 export const isDay = (on) => on.length === 10;
-export const dayText = (on, options = { dateStyle: 'long' }) => (isDay(on) ? new Date(`${on}T12:00`).toLocaleDateString('de-DE', options) : on || 'Ohne Datum');
-export const seenText = (on) => (isDay(on) ? `Gesehen am ${dayText(on)}` : on ? `Gesehen ${on}` : 'Gesehen, ohne Datum');
+export const isBefore = (on) => on.startsWith('-');
+const rough = (on) => (isBefore(on) ? `vor ${on.slice(1)}` : on);
+export const dayText = (on, options = { dateStyle: 'long' }) => (isDay(on) ? new Date(`${on}T12:00`).toLocaleDateString('de-DE', options) : isBefore(on) ? `Vor ${on.slice(1)}` : on || 'Ohne Datum');
+export const seenText = (on) => (isDay(on) ? `Gesehen am ${dayText(on)}` : on ? `Gesehen ${rough(on)}` : 'Gesehen, ohne Datum');
 
 const FIRST_YEAR = 1950;
-/** Vom laufenden Jahr rückwärts. */
+/** Vom laufenden Jahr rückwärts, erst „2024“, dann „Vor 2024“. */
 export const yearOptions = (selected) => {
   const now = new Date().getFullYear();
-  const first = Math.min(FIRST_YEAR, Number(selected) || now);
-  return Array.from({ length: now - first + 1 }, (_, i) => `${now - i}`).map((y) => html`<option value="${y}" ${y === selected ? 'selected' : ''}>${y}</option>`);
+  const first = Math.min(FIRST_YEAR, Math.abs(Number(selected)) || now);
+  const years = Array.from({ length: now - first + 1 }, (_, i) => `${now - i}`);
+  const group = (label, values) => html`<optgroup label="${label}">${values.map((on) => html`<option value="${on}" ${on === selected ? 'selected' : ''}>${dayText(on)}</option>`)}</optgroup>`;
+  return [group('In diesem Jahr', years), group('Irgendwann davor', years.map((y) => `-${y}`))];
 };
 
-const WHEN = [['tag', 'Tag'], ['jahr', 'Nur Jahr'], ['offen', 'Weiß nicht']];
+const WHEN = [['tag', 'Tag'], ['jahr', 'Ungefähr'], ['offen', 'Weiß nicht']];
 
 export async function addToWatchlist(film) {
   await api.post('/api/watchlist', { kind: film.kind, tmdb_id: film.tmdb_id });
@@ -132,7 +136,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
         <div class="stack" data-seen>
           <div class="field"><span class="meta-label" id="when">Wann?</span><div><div class="seg-group" role="group" aria-labelledby="when">${WHEN.map(([key, label]) => html`<button type="button" data-when="${key}">${label}</button>`)}</div></div></div>
           <div class="field" data-for="tag"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${isDay(seenOn) ? seenOn : today()}"></div>
-          <div class="field" data-for="jahr"><label for="watched-year">Gesehen im Jahr</label><select class="select" id="watched-year">${yearOptions(seenOn.slice(0, 4))}</select></div>
+          <div class="field" data-for="jahr"><label for="watched-year">Ungefähr gesehen</label><select class="select" id="watched-year">${yearOptions(isDay(seenOn) ? seenOn.slice(0, 4) : seenOn)}</select></div>
           <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
           <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
         </div>

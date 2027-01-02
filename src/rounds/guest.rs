@@ -76,6 +76,7 @@ async fn file(Path(name): Path<String>) -> AppResult<Response> {
     let (path, mime) = match name.as_str() {
         "round-guest.js" => ("js/round-guest.js", "text/javascript; charset=utf-8"),
         "round-ui.js" => ("js/round-ui.js", "text/javascript; charset=utf-8"),
+        "swipe.js" => ("js/swipe.js", "text/javascript; charset=utf-8"),
         "app.css" => ("app.css", "text/css; charset=utf-8"),
         _ => return Err(AppError::NotFound),
     };
