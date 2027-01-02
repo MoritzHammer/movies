@@ -29,6 +29,7 @@ mod testing;
 mod tierlist;
 mod titles;
 mod tmdb;
+mod together;
 mod top_ten;
 mod upcoming;
 mod watchlist;
@@ -130,6 +131,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(streaming::routes(movies.clone()))
         .merge(tierlist::routes(movies.clone()))
         .merge(titles::routes(movies.clone()))
+        .merge(together::routes(movies.clone()))
         .merge(top_ten::routes(movies.clone()))
         .merge(upcoming::routes(movies.clone()))
         .merge(watchlist::routes(movies.clone()))

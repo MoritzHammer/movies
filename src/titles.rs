@@ -15,7 +15,7 @@ use crate::{
     tmdb::{Kind, Person, Providers, Title},
     iptv::{self, Wanted},
     jellyfin,
-    own, people, posters, sagas, streaming, watchlist, year_list, Movies,
+    own, people, posters, sagas, streaming, together, watchlist, year_list, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
@@ -58,6 +58,8 @@ struct Details {
     /// Regie, dann Besetzung.
     people: Vec<Person>,
     viewings: Vec<Entry>,
+    /// Was andere dem Nutzer zu diesem Titel anbieten.
+    together: Vec<together::Offer>,
 }
 
 async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Details>> {
@@ -84,6 +86,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
         jellyfin: jellyfin::has(&app, &user, kind, tmdb_id).await?,
         people,
         viewings,
+        together: together::offers(&app, &user, Some((kind, tmdb_id))).await?,
     }))
 }
 

@@ -5,7 +5,7 @@ use axum::{extract::State, http::StatusCode, routing::put, Json, Router};
 use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::Deserialize;
 
-use crate::{corrections, diary::found, titles, tmdb::Kind, Movies};
+use crate::{corrections, diary::found, titles, tmdb::Kind, together, Movies};
 
 pub fn routes(app: Movies) -> Router {
     Router::new().route("/watchlist/position", put(save).delete(clear)).with_state(app)
@@ -24,6 +24,8 @@ struct Position {
     season: Option<i64>,
     episode: Option<i64>,
     minute: Option<i64>,
+    /// Wer dabei war und den Stand angeboten bekommt, siehe `together`. Ohne Angabe bleibt die letzte Auswahl.
+    with: Option<Vec<i64>>,
 }
 
 impl Position {
@@ -64,12 +66,17 @@ async fn save(State(app): State<Movies>, user: CurrentUser, Json(input): Json<Po
     .bind(input.minute)
     .execute(&mut *tx)
     .await?;
+    together::answer_positions(&mut tx, &user, title_id).await?;
+    if let Some(with) = &input.with {
+        together::offer_position(&mut tx, &user, title_id, with, together::Position { season: input.season, episode: input.episode, minute: input.minute }).await?;
+    }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Vergisst nur den Stand, angefangen bleibt der Titel.
+/// Vergisst nur den Stand, angefangen bleibt der Titel. Auch anderen wird er nicht mehr angeboten.
 async fn clear(State(app): State<Movies>, user: CurrentUser, Json(title): Json<TitleKey>) -> AppResult<StatusCode> {
+    let mut tx = begin_write(&app.kit.db).await?;
     let done = sqlx::query(
         "UPDATE watchlist SET at_season = NULL, at_episode = NULL, at_minute = NULL, at_viewing = NULL
          WHERE user_id = ? AND deleted_at IS NULL AND title_id = (SELECT id FROM titles WHERE kind = ? AND tmdb_id = ?)",
@@ -77,8 +84,15 @@ async fn clear(State(app): State<Movies>, user: CurrentUser, Json(title): Json<T
     .bind(user.id)
     .bind(title.kind)
     .bind(title.tmdb_id)
-    .execute(&app.kit.db)
+    .execute(&mut *tx)
     .await?;
+    sqlx::query("DELETE FROM together WHERE from_id = ? AND viewing_id IS NULL AND title_id = (SELECT id FROM titles WHERE kind = ? AND tmdb_id = ?)")
+        .bind(user.id)
+        .bind(title.kind)
+        .bind(title.tmdb_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     found(done.rows_affected())
 }
 

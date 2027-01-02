@@ -2,6 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html } from '/kit/js/dom.js';
 import { openModal, toast } from '/kit/js/ui.js';
+import { mountCompanions, offeredTo, withIds } from './together.js';
 
 /** Ausgeschrieben, ohne Stand leer. Eine Minute jenseits der bekannten Laufzeit steht für sich, etwa bei längeren Fassungen. */
 export const positionText = (film) => [
@@ -51,10 +52,12 @@ export function openPosition({ film, season, onChanged }) {
         <p class="body-copy">${film.title}</p>
         ${positionFields(film, season)}
         ${isShow ? html`<p class="hint">Die Minute ist freiwillig.</p>` : ''}
+        <div data-with></div>
         <div class="form-actions">${known ? html`<button type="button" class="btn" data-forget>Stand löschen</button>` : ''}<button class="btn btn--primary">Speichern</button></div>
       </form>`,
   });
   const read = mountPosition(modal.el, film);
+  const readPeople = mountCompanions($('[data-with]', modal.el), film);
   const first = $(isShow ? '#at-episode' : '#at-minute', modal.el);
   first.focus();
   first.select();
@@ -74,9 +77,10 @@ export function openPosition({ film, season, onChanged }) {
   };
   $('form', modal.el).addEventListener('submit', (e) => {
     e.preventDefault();
+    const people = readPeople();
     run(async () => {
-      await savePosition(film, read());
-      toast('Stand gemerkt.', { kind: 'ok' });
+      await savePosition(film, { ...read(), ...withIds(people) });
+      toast(`Stand gemerkt.${offeredTo(people)}`, { kind: 'ok' });
     });
   });
   $('[data-forget]', modal.el)?.addEventListener('click', () => run(async () => {

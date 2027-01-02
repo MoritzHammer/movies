@@ -9,7 +9,7 @@ use axum::{
 use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser, Kit};
 use serde::{Deserialize, Serialize};
 
-use crate::{corrections, titles, tmdb::Kind, watchlist, Movies};
+use crate::{corrections, titles, tmdb::Kind, together, watchlist, Movies};
 
 /// Reicht auch für lange Kritiken aus Letterboxd.
 pub const MAX_NOTE: usize = 5000;
@@ -58,6 +58,8 @@ struct Viewing {
 struct NewViewing {
     kind: Kind,
     tmdb_id: i64,
+    /// Wer dabei war und die Sichtung angeboten bekommt, siehe `together`. Ohne Angabe bleibt die letzte Auswahl.
+    with: Option<Vec<i64>>,
     #[serde(flatten)]
     viewing: Viewing,
 }
@@ -137,6 +139,9 @@ async fn create(State(app): State<Movies>, user: CurrentUser, Json(mut input): J
         None => watchlist::take_off(&mut tx, &user, title_id).await?,
         Some(season) => watchlist::finish(&mut tx, &user, title_id, season).await?,
     };
+    if let Some(with) = &input.with {
+        together::offer_viewing(&mut tx, &user, title_id, with, id).await?;
+    }
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id, "watchlist_id": watchlist_id }))))
 }
