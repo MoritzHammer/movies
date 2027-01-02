@@ -50,7 +50,7 @@ test('Staffel eintragen: Serie bleibt vorgemerkt, Staffel lässt sich ändern', 
   await request.post('/api/watchlist', { data: { kind: 'serie', tmdb_id: 1396 } });
   await page.goto('/#/tagebuch');
   const dialog = await pick(page, 'breaking');
-  await expect(dialog.getByRole('option')).toHaveCount(6);
+  await expect(dialog.getByRole('option')).toHaveCount(7);
   await dialog.getByLabel('Was hast du gesehen?').selectOption('Staffel 2');
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(row(page)).toContainText('Staffel 2 · 2008 · 47 Min. je Folge · TMDB 8,9');

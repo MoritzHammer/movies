@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { designProblems } from '../../kit/design.mjs';
-import { card, clear, fakePosters } from './helpers.mjs';
+import { card, clear, fakePosters, pick } from './helpers.mjs';
 
 test.beforeEach(async ({ page, request }) => { await fakePosters(page); await clear(request); });
 
@@ -60,6 +60,50 @@ test('Serie: Ist die Staffel gesehen, ist der Stand weg', async ({ page, request
   await expect(page.locator('[data-rate="3"]')).toContainText('Läuft');
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(stand(page)).toHaveText('Stand: Staffel 2, Folge 13');
+});
+
+test('Serie eintragen: nur bis zu einer Folge, mit Minute', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  let dialog = await pick(page, 'breaking');
+  const what = dialog.getByLabel('Was hast du gesehen?');
+  await expect(what.getByRole('option', { name: 'Staffel 2' })).toBeAttached();
+  await what.selectOption('Staffel 2');
+  await expect(dialog.getByLabel('Folge')).toHaveCount(0);
+  // Ein leeres Datum darf das Speichern nicht aufhalten, sobald es nicht mehr zu sehen ist.
+  await dialog.getByLabel('Gesehen am').fill('');
+  await what.selectOption('Nur bis zu einer Folge');
+  await expect(dialog.getByLabel('Gesehen am')).toBeHidden();
+  await expect(dialog.getByRole('button', { name: 'Schaue ich gerade' })).toBeHidden();
+  await expect(dialog.getByLabel('Staffel', { exact: true })).toHaveValue('2');
+  expect(await designProblems(page)).toEqual([]);
+  // Ohne Folge geht es nicht.
+  await save(page);
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Folge', { exact: true }).fill('5');
+  await dialog.getByLabel('Minute').fill('23');
+  await save(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/#/?status=laeuft');
+  await expect(card(page, 'Breaking Bad')).toContainText('S2 F5');
+  expect(await (await request.get('/api/diary')).json()).toEqual([]);
+
+  // Beim nächsten Mal steht der alte Stand schon da. Zurück auf „Ganze Serie“ trägt wie gewohnt ein.
+  dialog = await pick(page, 'breaking');
+  await what.selectOption('Nur bis zu einer Folge');
+  await expect(dialog.getByLabel('Folge', { exact: true })).toHaveValue('5');
+  await expect(dialog.getByLabel('Minute')).toHaveValue('23');
+  await what.selectOption('Ganze Serie');
+  await expect(dialog.getByLabel('Folge', { exact: true })).toHaveCount(0);
+  await save(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await (await request.get('/api/diary')).json()).toMatchObject([{ tmdb_id: 1396, season: null }]);
+
+  // Ein vorhandener Eintrag bleibt ein Eintrag.
+  await page.goto('/#/titel/serie/1396');
+  await page.locator('[data-id]').click();
+  await expect(page.getByLabel('Was hast du gesehen?')).toBeVisible();
+  await expect(page.getByLabel('Was hast du gesehen?').getByRole('option', { name: 'Nur bis zu einer Folge' })).toHaveCount(0);
 });
 
 test('Film: Minute merken, er steht unter „Läuft“, bis er gesehen ist', async ({ page }) => {
