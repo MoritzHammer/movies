@@ -133,7 +133,7 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
     const shown = new Set([...first, ...picked]);
     const label = (id) => state.genres.find((g) => g.id === id).name;
     const own = state.starter && !state.drawn;
-    const mine = { size: state.size, buy: state.buy, until_match: state.until_match };
+    const mine = { size: state.size, buy: state.buy, until_match: state.until_match, unseen: state.unseen };
     const button = state.mine && state.drawn ? 'Weiter' : state.drawn ? 'Mitmachen' : 'Vorschläge holen';
     render(root, html`${head()}
       <div class="stack stack--loose narrow">
@@ -145,7 +145,8 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
         ${own ? html`<section class="round-options">
           <div class="field"><label for="round-size">Wie viele ${noun(2)}?</label><select class="select" id="round-size">${state.sizes.map((n) => html`<option value="${n}" ${n === state.size && !state.until_match ? 'selected' : ''}>${n}</option>`)}${state.alone ? '' : html`<option value="match" ${state.until_match ? 'selected' : ''}>Bis zum Match</option>`}</select></div>
           <div class="field"><span class="meta-label" id="round-where">Wo?</span><div><div class="seg-group" role="group" aria-labelledby="round-where">
-            <button type="button" data-buy="">Im Abo</button><button type="button" data-buy="1">Auch kaufen</button></div></div></div></section>` : ''}
+            <button type="button" data-buy="">Im Abo</button><button type="button" data-buy="1">Auch kaufen</button></div></div></div>
+          <label class="checkbox-row"><input type="checkbox" data-unseen ${mine.unseen ? html`checked` : ''}><span>Nur Ungesehenes</span></label></section>` : ''}
         <div><button type="button" class="btn btn--primary" data-go>${button}</button></div>
         <p class="hint" data-where></p>
       </div>`);
@@ -161,10 +162,12 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
       const until = mine.until_match ? 'Es kommen immer neue Vorschläge, bis ihr alle zu demselben Ja sagt. ' : '';
       const text = mine.buy ? 'Es zählt alles, was es in Deutschland zum Streamen, Leihen oder Kaufen gibt.' : state.alone ? 'Es zählt, was bei deinen Diensten läuft.'
         : state.group ? 'Es zählt, was bei mindestens einem von euch läuft.' : `Es zählt, was bei ${state.link ? 'deinen Diensten' : state.started_by} läuft.`;
-      render($('[data-where]', root), html`${until}${text} ${state.group || state.alone ? 'Zuerst kommt, was auf der Watchlist steht.' : ''} ${services && !mine.buy ? html`<a class="text-link" href="${services}">Meine Dienste</a>` : ''}`);
+      const seen = mine.unseen ? (state.alone ? 'Was du schon kennst, fehlt.' : 'Was einer von euch schon kennt, fehlt.') : '';
+      render($('[data-where]', root), html`${until}${text} ${own ? seen : ''} ${state.group || state.alone ? 'Zuerst kommt, was auf der Watchlist steht.' : ''} ${services && !mine.buy ? html`<a class="text-link" href="${services}">Meine Dienste</a>` : ''}`);
     };
     for (const btn of root.querySelectorAll('[data-buy]')) btn.addEventListener('click', () => { mine.buy = Boolean(btn.dataset.buy); drawWhere(); });
     drawWhere();
+    $('[data-unseen]', root)?.addEventListener('change', (e) => { mine.unseen = e.target.checked; drawWhere(); });
     $('#round-size', root)?.addEventListener('change', (e) => {
       mine.until_match = e.target.value === 'match';
       if (!mine.until_match) mine.size = Number(e.target.value);

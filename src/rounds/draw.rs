@@ -1,6 +1,6 @@
 //! Sucht die Filme einer Runde aus. Vorn steht, was auf der Watchlist eines Mitwirkenden ist und zu den Genres passt, dann
 //! einiges, wozu jemand früher Ja gesagt hat. Der Rest kommt von TMDB: bekannt, gut bewertet und bei den Diensten verfügbar.
-//! Was jemand gesehen oder kürzlich abgelehnt hat, fehlt, ohne dass die anderen erfahren, warum.
+//! Was jemand kürzlich abgelehnt oder, bei „Nur Ungesehenes“, schon gesehen hat, fehlt, ohne dass die anderen erfahren, warum.
 
 use std::collections::{HashMap, HashSet};
 
@@ -151,16 +151,17 @@ async fn details(app: &Movies, kind: Kind, tmdb_id: i64) -> AppResult<(Title, Op
     Ok((title, imdb, offers))
 }
 
-/// Was jemand gesehen oder vor Kurzem abgelehnt hat. Allein zählen frühere Entscheidungen nicht, auch kein Ja.
+/// Was jemand vor Kurzem abgelehnt hat und bei „Nur Ungesehenes“ auch, was jemand gesehen hat. Allein zählen frühere Entscheidungen nicht, auch kein Ja.
 async fn unwanted(app: &Movies, round: &Round, users: &str) -> AppResult<HashSet<i64>> {
     let ids: Vec<i64> = sqlx::query_scalar(
-        "SELECT t.tmdb_id FROM viewings v JOIN titles t ON t.id = v.title_id AND t.kind = ?3 WHERE v.deleted_at IS NULL AND v.user_id IN (SELECT value FROM json_each(?1))
+        "SELECT t.tmdb_id FROM viewings v JOIN titles t ON t.id = v.title_id AND t.kind = ?3 WHERE ?5 AND v.deleted_at IS NULL AND v.user_id IN (SELECT value FROM json_each(?1))
          UNION SELECT tmdb_id FROM decisions WHERE NOT yes AND kind = ?3 AND NOT ?4 AND decided_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2) AND user_id IN (SELECT value FROM json_each(?1))",
     )
     .bind(users)
     .bind(NO_AGE)
     .bind(round.kind)
     .bind(round.alone())
+    .bind(round.unseen)
     .fetch_all(&app.kit.db)
     .await?;
     Ok(ids.into_iter().collect())

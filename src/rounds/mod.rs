@@ -69,11 +69,13 @@ struct Round {
     buy: bool,
     size: i64,
     until_match: bool,
+    /// Was jemand schon gesehen hat, fehlt.
+    unseen: bool,
     drawn: bool,
     open: bool,
 }
 
-const ROUND: &str = "SELECT id, group_id, started_by, kind, hash IS NOT NULL AS guest, sealed, buy, size, until_match, drawn_at IS NOT NULL AS drawn, ended_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AS open FROM rounds";
+const ROUND: &str = "SELECT id, group_id, started_by, kind, hash IS NOT NULL AS guest, sealed, buy, size, until_match, unseen, drawn_at IS NOT NULL AS drawn, ended_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AS open FROM rounds";
 
 impl Round {
     fn alone(&self) -> bool {
@@ -130,6 +132,8 @@ struct Shown {
     sizes: [i64; 4],
     /// Gesucht wird, bis alle zu demselben Film Ja sagen.
     until_match: bool,
+    /// Nur Ungesehenes. Was davon wer kennt, erfährt niemand.
+    unseen: bool,
     /// Dieser Film ist es, und damit ist für alle Schluss.
     match_id: Option<i64>,
     genres: Vec<discover::Genre>,
@@ -221,6 +225,7 @@ struct Choice {
     buy: Option<bool>,
     size: Option<i64>,
     until_match: Option<bool>,
+    unseen: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -375,6 +380,7 @@ async fn load(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<Show
         size: round.size,
         sizes: SIZES,
         until_match: round.until_match,
+        unseen: round.unseen,
         match_id,
         genres: discover::genres(round.kind),
         drawn: round.drawn,
@@ -494,10 +500,11 @@ async fn take_part(app: &Movies, mut round: Round, viewer: Option<i64>, input: C
         .await?;
     if viewer == Some(round.started_by) && !round.drawn {
         round.buy = input.buy.unwrap_or(round.buy);
+        round.unseen = input.unseen.unwrap_or(round.unseen);
         // Allein gibt es kein Match.
         round.until_match = input.until_match.unwrap_or(round.until_match) && !round.alone();
         round.size = if round.until_match { BATCH } else { input.size.unwrap_or(round.size) };
-        sqlx::query("UPDATE rounds SET buy = ?, size = ?, until_match = ? WHERE id = ? AND drawn_at IS NULL").bind(round.buy).bind(round.size).bind(round.until_match).bind(round.id).execute(&app.kit.db).await?;
+        sqlx::query("UPDATE rounds SET buy = ?, size = ?, until_match = ?, unseen = ? WHERE id = ? AND drawn_at IS NULL").bind(round.buy).bind(round.size).bind(round.until_match).bind(round.unseen).bind(round.id).execute(&app.kit.db).await?;
     }
     if !round.drawn && members(app, &round).await?.iter().all(|m| m.seat.is_some()) {
         draw::draw(app, &round).await?;

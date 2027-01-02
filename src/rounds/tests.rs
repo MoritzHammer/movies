@@ -176,6 +176,29 @@ async fn ohne_die_anderen_beginnen_und_spaeter_dazukommen() {
     assert_ne!(start(&app, body).await, id);
 }
 
+/// Mit dem Haken fehlt, was einer kennt, ohne ihn kommt es, und niemand erfährt, wer es kennt.
+#[tokio::test]
+async fn nur_ungesehenes_laesst_sich_abschalten() {
+    let (_, app) = app("rounds-ungesehen").await;
+    let group = group(&app, &["bob"], &[]).await;
+    call(&app, "bob", "POST", "/api/diary", Some(json!({ "kind": "film", "tmdb_id": 950, "watched_on": "2026-01-02" }))).await;
+    let mut old = None;
+    for (unseen, found) in [(true, 1), (false, 2)] {
+        let id = start(&app, json!({ "kind": "film", "group_id": group, "replaces": old })).await;
+        old = Some(id);
+        assert_eq!(round(&app, "alice", id).await["unseen"], true, "anfangs gesetzt");
+        assert_eq!(put(&app, "alice", id, "genres", json!({ "genres": [], "unseen": unseen })).await, 204);
+        assert_eq!(put(&app, "bob", id, "genres", json!({ "genres": [], "unseen": !unseen })).await, 204, "das bestimmt Alice");
+        let alice = round(&app, "alice", id).await;
+        assert_eq!((&alice["unseen"], films(&alice).len()), (&json!(unseen), found));
+        if !unseen {
+            assert!(films(&alice).contains(&950));
+            let keys = |film: &Value| film.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+            assert_eq!(keys(&alice["films"][0]), keys(&alice["films"][1]), "kein Hinweis am gesehenen Film");
+        }
+    }
+}
+
 #[tokio::test]
 async fn laeuft_nichts_bleibt_die_auswahl_offen_und_kaufen_hilft() {
     let (_, app) = app("rounds-leer").await;

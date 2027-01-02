@@ -356,6 +356,7 @@ a:has(.poster) { -webkit-user-drag: none; }
 .round-genres .select { width: auto; max-width: 100%; }
 .round-options { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
 .round-options .field { flex: 0 1 auto; }
+.round-options .checkbox-row { align-self: end; }
 .round-guest .wrap { max-width: var(--measure); padding-block: var(--space-5); }
 .swipe { display: grid; gap: var(--space-3); max-width: 400px; margin-inline: auto; overflow-wrap: anywhere; }
 .swipe-card { display: grid; gap: var(--space-3); transform: translateX(var(--x, 0)) rotate(var(--turn, 0deg)); transition: transform 0.18s, opacity 0.18s; touch-action: pan-y; -webkit-user-select: none; user-select: none; cursor: grab; }
