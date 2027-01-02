@@ -250,6 +250,46 @@ test('Gesehen: trägt ohne Datum ins eigene Tagebuch ein, „Einen zurück“ ni
   await expect.poll(diary).toEqual([]);
 });
 
+test('Ja und Nein bleiben beim Wischen und unter der Maus lesbar', async ({ page }) => {
+  const { id } = await (await users.Moritz.post('/api/rounds', { data: { kind: 'film', group_id: group } })).json();
+  for (const name of ['Moritz', 'Anna']) await users[name].put(`/api/rounds/${id}/genres`, { data: { genres: [] } });
+  const look = (name) => button(page, name).evaluate(async (btn) => {
+    await Promise.allSettled(btn.getAnimations().map((a) => a.finished)); // Erst nach dem Farbwechsel messen.
+    const { color, backgroundColor } = getComputedStyle(btn);
+    return { color, background: backgroundColor };
+  });
+  /** Helligkeitsunterschied nach WCAG, 1 heißt unsichtbar. */
+  const contrast = ({ color, background }) => {
+    const light = (c) => c.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const [a, b] = [light(color), light(background)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  };
+  for (const mode of ['Tag', 'Nacht', 'Bunt']) {
+    await page.goto('/#/settings/darstellung');
+    await button(page, mode).click();
+    await page.goto(`/#/finden/${id}`);
+    await expect(position(page)).toHaveText('1 von 10');
+    for (const [name, by] of [['Nein', -120], ['Ja', 120]]) {
+      const calm = (await look(name)).background;
+      const box = await card(page).boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + 60];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + by, y, { steps: 4 });
+      await expect(button(page, name)).toHaveClass(/is-near/);
+      expect(contrast(await look(name)), `${mode}: ${name} beim Wischen`).toBeGreaterThan(4.5);
+      expect((await look(name)).background, `${mode}: ${name} färbt sich`).not.toBe(calm);
+      if (process.env.BILDER) await page.screenshot({ path: `${process.env.BILDER}/${mode}-zieht-${name}.png` });
+      await page.mouse.move(x, y, { steps: 2 });
+      await page.mouse.up();
+      await button(page, name).hover();
+      expect(contrast(await look(name)), `${mode}: ${name} unter der Maus`).toBeGreaterThan(4.5);
+    }
+    await button(page, 'Gesehen').hover();
+    expect(contrast(await look('Gesehen')), `${mode}: Gesehen unter der Maus`).toBeGreaterThan(4.5);
+  }
+});
+
 test('Alle Schritte halten die Designregeln ein, Tag, Nacht und Bunt', async ({ page }) => {
   test.setTimeout(120_000);
   const settled = () => expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);

@@ -373,7 +373,8 @@ a:has(.poster) { -webkit-user-drag: none; }
 /* Bleibt bei langem Text in Reichweite, am Handy über der unteren Leiste. */
 .swipe-actions { position: sticky; bottom: var(--space-3); z-index: var(--z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-2); background: var(--paper); }
 .swipe-actions .btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; font-size: var(--text-md); }
-.swipe-actions .btn:not(.btn--primary) { background: var(--paper); }
+/* Mit :where schwach genug, dass Wischen und Maus die Farbe ändern können. */
+.swipe-actions :where(.btn:not(.btn--primary)) { background: var(--paper); }
 /* Vier Knöpfe passen ab 320 px nebeneinander, wenn das Zeichen über dem Wort steht. */
 .swipe-actions--seen { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr); }
 .swipe-actions--seen .btn { flex-direction: column; gap: 2px; padding-inline: var(--space-1); font-size: var(--text-sm); }
