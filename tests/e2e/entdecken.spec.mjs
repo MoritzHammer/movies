@@ -93,6 +93,66 @@ test('Bestenlisten mit Platz, Gesehenem und allen Titeln', async ({ page, reques
   await expect(lists.locator('.wall')).toBeHidden();
 });
 
+test('Bestenlisten nach Jahren filtern, mit der Leiste und getippt', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/entdecken');
+  const lists = panel(page, 'Bestenlisten');
+  const [from, to] = [lists.getByRole('spinbutton', { name: 'Von' }), lists.getByRole('spinbutton', { name: 'Bis' })];
+  await lists.locator('summary', { hasText: 'Jahre' }).click();
+  const thisYear = String(new Date().getFullYear());
+  await expect(from).toHaveValue('1916');
+  await expect(to).toHaveValue(thisYear);
+  await expect(lists.getByRole('button', { name: 'Alle Jahre' })).toBeHidden();
+
+  await from.fill('2015');
+  await from.press('Enter');
+  await expect(lists).toContainText('gesehen, ab 2015');
+  await expect(lists.locator('.wall a').first()).toContainText('Blade Runner 2049, 2017');
+  // Nach dem Zurückgehen stehen die Jahre noch da, und man sieht sie.
+  await page.goto('/#/tagebuch');
+  await expect(page.getByRole('heading', { name: 'Tagebuch', level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(from).toHaveValue('2015');
+  await expect(lists).toContainText('gesehen, ab 2015');
+
+  // Die Jahre gelten auch für die nächste Liste. Der Platz ist der aus der ganzen Liste.
+  await lists.getByRole('button', { name: 'Seit 2000' }).click();
+  await expect(lists).toContainText('ab 2015');
+  await expect(lists.locator('.wall a').first()).not.toContainText('Platz 1:');
+  await lists.getByRole('button', { name: 'Oscar' }).click();
+  await expect(lists).toContainText('ab 2015 (Jahr der Verleihung)');
+
+  // Den linken Griff bis über den rechten ziehen: nur noch dieses Jahr.
+  await lists.getByRole('button', { name: 'Regie', exact: true }).click();
+  // In die Mitte, sonst kann die untere Leiste darüberliegen.
+  await lists.locator('.years-track').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = await lists.locator('.years-track').boundingBox();
+  const inner = box.width - 44;
+  const at = (year) => box.x + 22 + (inner * (year - 1916)) / (thisYear - 1916);
+  await page.mouse.move(at(2015), box.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 20, box.y + 22, { steps: 4 });
+  await expect(from).toHaveValue(thisYear);
+  await page.mouse.up();
+  await expect(lists).toContainText(`Kein Film, aus ${thisYear}`);
+  await expect(lists).toContainText('Unter „TMDB“ stehen auch neue Filme');
+
+  // Liegen beide Griffe aufeinander, geht es auch wieder zurück.
+  await page.mouse.move(at(thisYear), box.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(at(1990), box.y + 22, { steps: 4 });
+  await page.mouse.up();
+  await expect(lists).toContainText('gesehen, ab 19');
+  await expect(to).toHaveValue(thisYear);
+
+  await lists.getByRole('button', { name: 'Alle Jahre' }).click();
+  await expect(from).toHaveValue('1916');
+  await expect(lists).toContainText('0 von 104 gesehen');
+  // Auch mit den Pfeiltasten.
+  await lists.getByRole('slider', { name: 'Bis Jahr' }).press('ArrowLeft');
+  await expect(lists).toContainText(`gesehen, bis ${thisYear - 1}`);
+});
+
 test('Mit gezogenem Film und ganzer Liste gelten die Designregeln', async ({ page }) => {
   // Knöpfe blenden um, erst danach stimmt ihr Kontrast.
   const settled = () => expect.poll(() => page.evaluate(() => !document.querySelector('button[data-draw]:disabled') && document.getAnimations().length === 0)).toBe(true);
@@ -106,6 +166,7 @@ test('Mit gezogenem Film und ganzer Liste gelten die Designregeln', async ({ pag
     await settled();
     expect(await designProblems(page)).toEqual([]);
     await page.locator('[data-list="palme"]').click();
+    await page.locator('summary', { hasText: 'Jahre' }).click();
     await expect(panel(page, 'Bestenlisten').getByRole('heading', { level: 3 })).toHaveText('Goldene Palme von Cannes');
     await page.evaluate(() => scrollTo(0, 0));
     await settled();
