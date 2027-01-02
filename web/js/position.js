@@ -15,7 +15,30 @@ export const positionShort = (film) => (film.at_episode ? `S${film.at_season} F$
 const field = (key, label, max, value, required) => html`<div class="field"><label for="at-${key}">${label}</label>
   <input class="input" type="number" inputmode="numeric" id="at-${key}" min="1" max="${max}" step="1" autocomplete="off" value="${value ?? ''}" ${required ? 'required' : ''}></div>`;
 
-/** season ist der Vorschlag, solange noch nichts gemerkt ist. onChanged() kommt nach jeder Änderung. */
+/** Felder für den Stand. season ist der Vorschlag, solange noch nichts gemerkt ist. */
+export const positionFields = (film, season) => {
+  const isShow = film.kind === 'serie';
+  return html`
+    <div class="position-fields">
+      ${isShow ? [field('season', 'Staffel', 999, film.at_season ?? season ?? 1, true), field('episode', 'Folge', 9999, film.at_episode, true)] : ''}
+      ${field('minute', isShow ? 'Minute' : film.runtime ? `Minute, von ${film.runtime}` : 'Minute', 999, film.at_minute, !isShow)}
+    </div>`;
+};
+
+/** Belebt die Felder in el und gibt zurück, wie man sie ausliest. */
+export function mountPosition(el, film) {
+  const input = (key) => $(`#at-${key}`, el);
+  const number = (key) => Number(input(key)?.value) || null;
+  // Bei einer anderen Folge gilt die alte Minute nicht mehr.
+  for (const key of film.kind === 'serie' ? ['season', 'episode'] : []) {
+    input(key).addEventListener('input', () => { if (number('minute') === film.at_minute) input('minute').value = ''; });
+  }
+  return () => ({ season: number('season'), episode: number('episode'), minute: number('minute') });
+}
+
+export const savePosition = ({ kind, tmdb_id }, at) => api.put('/api/watchlist/position', { kind, tmdb_id, ...at });
+
+/** onChanged() kommt nach jeder Änderung. */
 export function openPosition({ film, season, onChanged }) {
   const { kind, tmdb_id } = film;
   const isShow = kind === 'serie';
@@ -26,23 +49,13 @@ export function openPosition({ film, season, onChanged }) {
     body: html`
       <form class="stack">
         <p class="body-copy">${film.title}</p>
-        <div class="position-fields">
-          ${isShow ? [field('season', 'Staffel', 999, film.at_season ?? season ?? 1, true), field('episode', 'Folge', 9999, film.at_episode, true)] : ''}
-          ${field('minute', isShow ? 'Minute' : film.runtime ? `Minute, von ${film.runtime}` : 'Minute', 999, film.at_minute, !isShow)}
-        </div>
+        ${positionFields(film, season)}
         ${isShow ? html`<p class="hint">Die Minute ist freiwillig.</p>` : ''}
         <div class="form-actions">${known ? html`<button type="button" class="btn" data-forget>Stand löschen</button>` : ''}<button class="btn btn--primary">Speichern</button></div>
       </form>`,
   });
-  const input = (key) => $(`#at-${key}`, modal.el);
-  const number = (key) => Number(input(key)?.value) || null;
-  const put = (at) => api.put('/api/watchlist/position', { kind, tmdb_id, ...at });
-
-  // Bei einer anderen Folge gilt die alte Minute nicht mehr.
-  for (const key of isShow ? ['season', 'episode'] : []) {
-    input(key).addEventListener('input', () => { if (number('minute') === film.at_minute) input('minute').value = ''; });
-  }
-  const first = input(isShow ? 'episode' : 'minute');
+  const read = mountPosition(modal.el, film);
+  const first = $(isShow ? '#at-episode' : '#at-minute', modal.el);
   first.focus();
   first.select();
 
@@ -62,12 +75,12 @@ export function openPosition({ film, season, onChanged }) {
   $('form', modal.el).addEventListener('submit', (e) => {
     e.preventDefault();
     run(async () => {
-      await put({ season: number('season'), episode: number('episode'), minute: number('minute') });
+      await savePosition(film, read());
       toast('Stand gemerkt.', { kind: 'ok' });
     });
   });
   $('[data-forget]', modal.el)?.addEventListener('click', () => run(async () => {
     await api.del('/api/watchlist/position', { body: { kind, tmdb_id } });
-    toast('Stand gelöscht.', { actionLabel: 'Rückgängig', onAction: async () => { await put({ season: film.at_season, episode: film.at_episode, minute: film.at_minute }); await onChanged(); } });
+    toast('Stand gelöscht.', { actionLabel: 'Rückgängig', onAction: async () => { await savePosition(film, { season: film.at_season, episode: film.at_episode, minute: film.at_minute }); await onChanged(); } });
   }));
 }

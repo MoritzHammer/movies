@@ -5,6 +5,7 @@ import { posterShapes } from '/kit/js/shapes.js';
 import { mountStars } from '/kit/js/stars.js';
 import { openModal, toast } from '/kit/js/ui.js';
 import { openLetterboxd } from './log-letterboxd.js';
+import { mountPosition, positionFields, positionText, savePosition } from './position.js';
 import { openShare } from './share.js';
 
 const image = (path, size) => html`<img src="https://image.tmdb.org/t/p/${size}${path}" alt="" loading="lazy" decoding="async">`;
@@ -68,7 +69,11 @@ export async function setState(film, state) {
   toast(`„${film.title}“ ist ${state}.`, { kind: 'ok' });
 }
 
-const seasonOptions = (count, selected) => html`<option value="">Ganze Serie</option>${Array.from({ length: Math.max(count ?? 0, selected ?? 0) }, (_, i) => html`
+const PARTLY = 'folge';
+
+/** partly bietet auch „Nur bis zu einer Folge“ an. selected ist eine Staffel oder PARTLY. */
+const seasonOptions = (count, selected, partly) => html`<option value="">Ganze Serie</option>
+  ${partly ? html`<option value="${PARTLY}" ${selected === PARTLY ? 'selected' : ''}>Nur bis zu einer Folge</option>` : ''}${Array.from({ length: Math.max(count ?? 0, Number(selected) || 0) }, (_, i) => html`
   <option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>Staffel ${i + 1}</option>`)}`;
 
 /** Trägt eine Sichtung ein. „Rückgängig“ stellt auch die Watchlist wieder her. */
@@ -88,6 +93,7 @@ export async function logViewing(film, body, onChanged) {
 
 /**
  * Neue Sichtung oder vorhandener Eintrag (film mit id). offerWatchlist zeigt zusätzlich „Auf die Watchlist“.
+ * Wer bei einer Serie nur bis zu einer Folge kam, merkt damit den Stand (siehe position.js), ins Tagebuch kommt nichts.
  * onChanged(was) kommt nach jeder Änderung, was ist 'saved', 'watchlist', 'deleted' oder 'undone'.
  */
 export function openViewing({ film, offerWatchlist = false, onChanged }) {
@@ -100,10 +106,13 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
     body: html`
       <form class="stack">
         <div class="film-head">${poster(film, 'w342')}<div class="grow"><p class="serif-heading">${film.title}</p><p class="meta-label">${filmInfo({ ...film, season: null })}</p></div></div>
-        ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season)}</select></div>` : ''}
-        <div class="field"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${film.watched_on ?? today()}"></div>
-        <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
-        <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
+        ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season, isNew)}</select></div>` : ''}
+        <div class="stack" data-at hidden></div>
+        <div class="stack" data-seen>
+          <div class="field"><label for="watched-on">Gesehen am</label><input class="input" type="date" id="watched-on" required min="1900-01-01" max="${today()}" value="${film.watched_on ?? today()}"></div>
+          <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
+          <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
+        </div>
         <div class="form-actions">
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
@@ -115,10 +124,32 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
   });
   const season = $('#season', modal.el);
   mountStars($('[data-stars]', modal.el), { value: rating, onChange: (v) => { rating = v; } });
+
+  // „Nur bis zu einer Folge“ tauscht Datum, Sterne und Notiz gegen Staffel, Folge und Minute.
+  let at = film;
+  let suggested = film.season;
+  let readPosition = null;
+  const showFields = () => {
+    const partly = season.value === PARTLY;
+    if (!partly) suggested = Number(season.value) || suggested;
+    const box = $('[data-at]', modal.el);
+    render(box, partly ? html`${positionFields(at, suggested)}<p class="hint">Die Serie steht dann unter „Schaue ich gerade“, nicht im Tagebuch. Die Minute ist freiwillig.</p>` : html``);
+    readPosition = partly ? mountPosition(box, at) : null;
+    box.hidden = !partly;
+    for (const el of modal.el.querySelectorAll('[data-seen], [data-later], [data-start]')) el.hidden = partly;
+    $('#watched-on', modal.el).disabled = partly; // Ausgeblendet darf es das Speichern nicht aufhalten.
+  };
+  season?.addEventListener('change', showFields);
+
   if (isShow && !film.seasons) {
-    // Treffer der Suche nennen die Staffeln nicht. Ohne Antwort bleibt „Ganze Serie“.
+    // Treffer der Suche nennen weder Staffeln noch Stand. Ohne Antwort bleiben „Ganze Serie“ und die Folge.
     api.get(`/api/titles/serie/${film.tmdb_id}`)
-      .then((full) => render(season, seasonOptions(full.seasons, Number(season.value) || film.season)))
+      .then((full) => {
+        render(season, seasonOptions(full.seasons, season.value === PARTLY ? PARTLY : Number(season.value) || film.season, isNew));
+        at = { ...film, at_season: full.at_season, at_episode: full.at_episode, at_minute: full.at_minute };
+        // Schon Getipptes bleibt stehen.
+        if (positionText(at) && readPosition && !readPosition().episode) showFields();
+      })
       .catch(() => toast('Die Staffeln lassen sich gerade nicht laden.', { kind: 'error' }));
   }
 
@@ -136,6 +167,14 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
     await onChanged(what);
   };
   const save = (letterboxd) => {
+    if (readPosition) {
+      const position = readPosition();
+      run('watchlist', async () => {
+        await savePosition(film, position);
+        toast(`„${film.title}“: Staffel ${position.season}, Folge ${position.episode} gemerkt.`, { kind: 'ok' });
+      });
+      return;
+    }
     const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
     run('saved', async () => {
       if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
