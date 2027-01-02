@@ -133,3 +133,21 @@ test('„Was schauen wir heute?“ beginnt gleich mit der gewählten Zeit', asyn
   await page.getByRole('link', { name: '90 Min.' }).click();
   await expect(page.getByRole('button', { name: '90 Min.' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('Bestenlisten rutschen nicht weg, wenn „Aus deinem Regal“ fertig lädt', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ viewport: { width: 820, height: 1180 }, baseURL, ...NO_WORKER });
+  await fakePosters(page);
+  let go;
+  const held = new Promise((resolve) => { go = resolve; });
+  await page.route('**/api/streaming', async (r) => { await held; await r.continue(); });
+  await page.goto('/#/entdecken');
+  await expect(page.getByText('Ich sehe nach, was wo läuft')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Platz 1:/ })).toBeVisible();
+  const top = async () => (await page.getByRole('button', { name: 'TMDB' }).boundingBox()).y;
+  const before = await top();
+  expect(await designProblems(page)).toEqual([]);
+  go();
+  await expect(page.getByRole('link', { name: 'Meine Dienste wählen' })).toBeVisible();
+  expect(Math.abs(await top() - before)).toBeLessThan(2);
+  await page.close();
+});

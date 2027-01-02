@@ -282,6 +282,8 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .discover-bar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .discover-bar .select { flex: 1 1 160px; width: auto; max-width: 320px; }
 [data-drawn]:empty { display: none; }
+/* So hoch wie Text und Knopf danach, sonst rutschen die Bestenlisten beim Laden unter dem Finger weg. */
+.discover-wait { min-height: 84px; }
 .discover-film { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); max-width: 640px; overflow-wrap: anywhere; }
 .discover-film .poster { display: block; }
 .discover-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
