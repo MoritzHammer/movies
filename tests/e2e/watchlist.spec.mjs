@@ -124,7 +124,7 @@ test('„Wo läuft es?“ zeigt Anbieter mit Kosten und Quelle, auch bei Fehlern
   await request.put('/api/streaming/services', { data: { ids: [30] } });
   const box = page.locator('[data-providers]');
   await page.goto('/#/titel/film/949');
-  const costs = { 'ARD Mediathek': 'Kostenlos', 'RTL+': 'Kostenlos mit Werbung', WOW: 'In deinem Abo', Netflix: 'Abo nötig', 'Apple TV': 'Leihen oder kaufen', MagentaTV: 'Leihen' };
+  const costs = { 'ARD Mediathek': 'Gratis', 'RTL+': 'Gratis mit Werbung', WOW: 'In deinem Abo', Netflix: 'Abo nötig', 'Apple TV': 'Leihen oder kaufen', MagentaTV: 'Leihen' };
   for (const [name, cost] of Object.entries(costs)) await expect(box.getByRole('listitem').filter({ hasText: name })).toHaveText(`${name}${cost}`);
   for (const [width, height] of [[320, 640], [1440, 900]]) {
     await page.setViewportSize({ width, height });
@@ -132,6 +132,11 @@ test('„Wo läuft es?“ zeigt Anbieter mit Kosten und Quelle, auch bei Fehlern
   }
   await expect(box.getByRole('link', { name: 'JustWatch' })).toBeVisible();
   await expect(box.getByRole('link', { name: 'TMDB' })).toHaveAttribute('href', /themoviedb\.org\/movie\/949\/watch/);
+  // Gibt es nichts gratis, steht das da.
+  await page.goto('/#/titel/film/78');
+  await expect(box).toContainText('Zurzeit nirgends gratis.');
+  await expect(box).toContainText('Netflix');
+  expect(await designProblems(page)).toEqual([]);
   await page.goto('/#/titel/film/603');
   await expect(box).toContainText('Zurzeit bei keinem Anbieter in Deutschland.');
   await page.goto('/#/titel/film/19');
