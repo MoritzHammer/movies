@@ -372,7 +372,8 @@ a:has(.poster) { -webkit-user-drag: none; }
 /* Bleibt bei langem Text in Reichweite, am Handy über der unteren Leiste. */
 .swipe-actions { position: sticky; bottom: var(--space-3); z-index: var(--z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-2); background: var(--paper); }
 .swipe-actions .btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; font-size: var(--text-md); }
-.swipe-actions .btn:not(.btn--primary) { background: var(--paper); }
+/* Mit :where schwach genug, dass Wischen und Maus die Farbe ändern können. */
+.swipe-actions :where(.btn:not(.btn--primary)) { background: var(--paper); }
 .swipe-actions svg { flex: none; width: 20px; height: 20px; }
 .swipe-actions .is-near { background: var(--red); border-color: var(--red); color: var(--on-color); }
 .swipe-actions .btn--primary.is-near { background: var(--green); border-color: var(--green); }
