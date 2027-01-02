@@ -76,6 +76,8 @@ pub struct ShelfItem {
     pub month: Option<u32>,
     /// Farbe des Covers aus `tone::of_bytes`. Ohne Angabe wählt das Regal selbst eine.
     pub tone: Option<&'static str>,
+    /// Kurzer Aufdruck der DVD-Hülle, z. B. „Serie“. Ohne Angabe steht dort „DVD“.
+    pub imprint: Option<&'static str>,
 }
 
 type Load = Arc<dyn Fn(Kit, i64, String) -> Pin<Box<dyn Future<Output = AppResult<Shelf>> + Send>> + Send + Sync>;
