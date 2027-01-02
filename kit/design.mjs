@@ -69,7 +69,8 @@ function measure({ maxControls, maxScreens, maxIcon }) {
     return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
   };
   const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const paper = over(getComputedStyle(document.body).backgroundColor, [255, 255, 255]);
+  // Ist body durchsichtig, zählt der Grund von html, etwa unter einem eigenen Hintergrundbild.
+  const paper = [document.documentElement, document.body].reduce((base, el) => over(getComputedStyle(el).backgroundColor, base), [255, 255, 255]);
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const el = walker.currentNode.parentElement;

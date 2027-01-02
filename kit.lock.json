@@ -1,14 +1,14 @@
 {
-  "version": "0.20.1",
+  "version": "0.20.2",
   "files": {
     "kit/ARCHITEKTUR.md": "ca5588dfc4e23471",
     "kit/RULES.md": "9610b09a019596b9",
-    "kit/VERSION": "356c9c9f099da7f9",
+    "kit/VERSION": "5e497f028c02ff45",
     "kit/check.mjs": "85e3df663b960d3d",
     "kit/deny.toml": "ff79bbd2d9a76e9c",
-    "kit/design.mjs": "4a73087fbd4429c0",
+    "kit/design.mjs": "559aaab8230bdc83",
     "kit/legal.mjs": "b59d30f879c81c19",
-    "kit/rust/Cargo.toml": "f1b31af337c4ed9a",
+    "kit/rust/Cargo.toml": "ad1e6a66ddf35375",
     "kit/rust/src/account.rs": "d206e74fa8b280fa",
     "kit/rust/src/assets.rs": "021152d67018853b",
     "kit/rust/src/auth.rs": "20c3e258c03d417b",
