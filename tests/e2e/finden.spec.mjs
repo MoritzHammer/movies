@@ -212,8 +212,12 @@ test('Allein: von Entdecken aus, mit Anzahl, ohne Treffer bleibt die Auswahl, ni
   await expect(button(page, 'Horror')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Horror').click();
   await page.getByLabel('Wie viele Filme?').selectOption('20');
+  await expect(page.locator('#main')).toContainText('Was du schon kennst, fehlt.');
+  await page.getByLabel('Nur Ungesehenes').uncheck();
+  await expect(page.locator('#main')).not.toContainText('Was du schon kennst');
   await button(page, 'Vorschläge holen').click();
   await expect(position(page)).toHaveText('1 von 20');
+  expect((await (await users.Moritz.get(`/api/rounds/${page.url().split('/').at(-1)}`)).json()).unseen).toBe(false);
   // Mit der Tastatur geht es auch.
   await button(page, 'Ja').focus();
   await page.keyboard.press('ArrowRight');
