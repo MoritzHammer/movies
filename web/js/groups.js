@@ -7,7 +7,7 @@ import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
 import { mountFind } from './start-round.js';
 import { ICONS } from './status.js';
 
-const arrow = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+export const arrow = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
 const findButtons = html`<button type="button" class="btn" data-find="film">Finde Film</button><button type="button" class="btn" data-find="serie">Finde Serie</button>`;
 const count = (n) => (n === 1 ? 'Bisher nur du' : `${n} machen mit`);
 const groupLink = (group) => `#/gruppe/${group.id}`;
@@ -15,7 +15,7 @@ const groupLink = (group) => `#/gruppe/${group.id}`;
 const SHARED = 'Die Gruppe sieht, was du vorgemerkt hast, und du siehst, was die anderen vorgemerkt haben. Sucht ihr zusammen einen Film, steht dort auch, wer welchen Dienst hat. Tagebuch, Sterne, Notizen und angefangene Serien bleiben privat.';
 
 /** Führt etwas aus und meldet Fehler. Gibt zurück, ob es geklappt hat. */
-async function attempt(work) {
+export async function attempt(work) {
   try {
     await work();
     return true;
@@ -29,7 +29,8 @@ async function attempt(work) {
 export const invitationRow = (group) => html`
   <li><a class="list-row group-row" href="${groupLink(group)}"><span class="grow film-main"><span class="list-row-title">${group.name}</span><span class="meta-label">${group.owner} lädt dich ein</span></span>${arrow}</a></li>`;
 
-const groupRow = (group) => html`
+/** Auch auf der Seite „Freunde“. */
+export const groupRow = (group) => html`
   <li><a class="list-row group-row" href="${groupLink(group)}"><span class="grow film-main"><span class="list-row-title">${group.name}</span><span class="meta-label">${count(group.members)}</span></span>${arrow}</a></li>`;
 
 const nobody = html`<p class="body-copy">Einladen kannst du alle, die Movies schon einmal geöffnet haben. Außer dir war noch niemand hier.</p>`;

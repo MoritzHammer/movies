@@ -3,6 +3,7 @@ mod diary;
 mod discover;
 mod export;
 mod favorites;
+mod friends;
 mod groups;
 mod import;
 mod iptv;
@@ -110,6 +111,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(discover::routes(movies.clone()))
         .merge(export::routes(movies.clone()))
         .merge(favorites::routes(movies.clone()))
+        .merge(friends::routes(movies.clone()))
         .merge(groups::routes(movies.clone()))
         .merge(import::routes(movies.clone()))
         .merge(iptv::routes(movies.clone()))

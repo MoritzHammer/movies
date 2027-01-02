@@ -51,7 +51,7 @@ test('Zurück führt dorthin, wo man herkam, samt Auswahl', async ({ page, reque
   // Direkt geöffnet gibt es keine Vorgeschichte.
   await page.goto('/#/gruppen');
   await page.reload();
-  await expect(back(page)).toHaveText('← Mehr');
+  await expect(back(page)).toHaveText('← Freunde');
 });
 
 test('Alte Adressen führen in die Einstellungen, am Rechner geht es über den Namen dorthin', async ({ page }) => {
