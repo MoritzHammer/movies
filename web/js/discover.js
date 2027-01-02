@@ -7,6 +7,7 @@ import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
 import { freshPart, freshTitles } from './news.js';
 import { justWatch, loadShelf } from './streaming.js';
 import { TIMES } from './tonight.js';
+import { mountYears, yearsText } from './years.js';
 
 const FIRST = 12; // So viele Plakate stehen ohne „Alle“ da.
 const FIRST_NEW = 6; // Bei „Neu für dich“ weniger, darunter steht noch Text.
@@ -14,7 +15,7 @@ const CLOSED_KEY = 'movies.entdecken.zu';
 const SOURCES = [['', 'Zufall'], ['liste', 'Bestenlisten'], ['preis', 'Filmpreise'], ['tmdb', 'TMDB']];
 
 // Bleibt beim Zurückgehen und nach dem Schnellmenü stehen, bis die App neu lädt.
-const kept = { source: '', list: '', all: new Set(), drawn: null };
+const kept = { source: '', list: '', all: new Set(), drawn: null, years: { von: null, bis: null } };
 
 function readClosed() {
   try { return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]')); } catch { return new Set(); }
@@ -131,22 +132,27 @@ async function mountShelf(el, signal) {
 
 const listBadge = (f) => (f.seen || f.watchlist ? tag({ ...f, viewings: f.seen ? [f] : [], watchlist_id: f.watchlist && !f.seen ? 1 : null }) : '');
 
-function mountLists(root, lists, signal) {
+function mountLists(root, { lists, oldest }, signal) {
   const el = $('[data-list-body]', root);
   let latest = 0;
   const open = async (id) => {
     const mine = ++latest;
+    // Beim Filtern bleibt die alte Auswahl stehen, bis die neue da ist, sonst springt die Seite.
+    const same = kept.list === id && $('.panel-title', el);
     kept.list = id;
     for (const btn of root.querySelectorAll('[data-list]')) btn.setAttribute('aria-pressed', String(btn.dataset.list === id));
-    render(el, html`<p class="meta-label" role="status">Lade Liste …</p>`);
+    if (!same) render(el, html`<p class="meta-label" role="status">Lade Liste …</p>`);
     try {
-      const list = await api.get(`/api/discover/lists/${id}`, { signal });
+      const limits = new URLSearchParams(Object.entries(kept.years).filter(([, year]) => year)).toString();
+      const list = await api.get(`/api/discover/lists/${id}${limits && `?${limits}`}`, { signal });
       if (signal.aborted || mine !== latest) return;
+      const years = yearsText(kept.years);
       const seen = list.entries.filter((f) => f.seen).length;
       mountWall(el, id, list.entries, listBadge, html`
-        <div class="film-main"><h3 class="panel-title">${list.title}</h3><p class="meta-label">${seen} von ${list.entries.length} gesehen</p>
+        <div class="film-main"><h3 class="panel-title">${list.title}</h3><p class="meta-label" role="status">${list.entries.length ? `${seen} von ${list.entries.length} gesehen` : 'Kein Film'}${years && `, ${years}`}${years && list.award ? ' (Jahr der Verleihung)' : ''}</p>
           <p class="meta-label">Quelle: <a class="text-link" href="${list.url}" target="_blank" rel="noopener">${list.source}</a></p></div>
-        ${list.problem ? html`<div class="alert-box" role="alert">${list.problem} Bis dahin fehlen einige Plakate.</div>` : ''}`);
+        ${list.problem ? html`<div class="alert-box" role="alert">${list.problem} Bis dahin fehlen einige Plakate.</div>` : ''}
+        ${list.entries.length ? '' : html`<p class="body-copy">${id === 'tmdb' ? 'Bei TMDB hat aus dieser Zeit noch kein Film genug Stimmen.' : 'Diese Liste ist fest und hat aus dieser Zeit keinen Film. Unter „TMDB“ stehen auch neue Filme.'}</p>`}`);
     } catch (err) {
       if (signal.aborted || mine !== latest) return;
       render(el, html`<div class="alert-box" role="alert"><span>${err.message}</span><button type="button" class="btn" data-retry>Erneut versuchen</button></div>`);
@@ -154,11 +160,12 @@ function mountLists(root, lists, signal) {
     }
   };
   for (const btn of root.querySelectorAll('[data-list]')) btn.addEventListener('click', () => open(btn.dataset.list));
+  mountYears($('[data-years]', root), { oldest, picked: kept.years, onChange: (years) => { kept.years = years; open(kept.list); } });
   return open(lists.some((l) => l.id === kept.list) ? kept.list : lists[0].id);
 }
 
 export async function discoverView({ root, signal }) {
-  const { lists, genres } = await api.get('/api/discover', { signal });
+  const { lists, oldest, genres } = await api.get('/api/discover', { signal });
   const closed = readClosed();
   const option = ([key, label]) => html`<option value="${key}" ${key === kept.source ? 'selected' : ''}>${label}</option>`;
   render(root, html`
@@ -174,6 +181,7 @@ export async function discoverView({ root, signal }) {
       ${section('regal', 'Aus deinem Regal', 'Von deiner Watchlist, gerade verfügbar', html`<div class="stack" data-shelf></div>`, closed)}
       ${section('listen', 'Bestenlisten', 'Die besten Filme und was du davon kennst', html`
         <div class="discover-bar" role="group" aria-label="Bestenliste">${lists.map((l) => html`<button type="button" class="btn" data-list="${l.id}" aria-pressed="false">${l.label}</button>`)}</div>
+        <div class="years" role="group" aria-label="Jahre" data-years></div>
         <div class="stack" data-list-body></div>`, closed)}
     </div>`);
 
@@ -189,5 +197,5 @@ export async function discoverView({ root, signal }) {
     const [, genre] = source.value.split(':');
     return genre ? [`/api/discover/genres/${genre}`, {}] : ['/api/discover/surprise', { quelle: source.value }];
   }, signal);
-  await Promise.all([mountNew($('[data-new]', root), signal), mountShelf($('[data-shelf]', root), signal), mountLists(root, lists, signal)]);
+  await Promise.all([mountNew($('[data-new]', root), signal), mountShelf($('[data-shelf]', root), signal), mountLists(root, { lists, oldest }, signal)]);
 }

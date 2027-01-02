@@ -287,6 +287,22 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 [data-drawn]:empty { display: none; }
 /* So hoch wie Text und Knopf danach, sonst rutschen die Bestenlisten beim Laden unter dem Finger weg. */
 .discover-wait { min-height: 84px; }
+/* Zwei Regler übereinander, greifbar sind nur die Griffe. Der Rand des Griffs ist durchsichtig und zählt zur Tippfläche. */
+.years { max-width: 480px; }
+.years .fold-head { font-weight: 700; }
+.years-track { position: relative; height: var(--tap); }
+.years-track::before, .years-track::after { content: ""; position: absolute; top: calc(50% - 2px); left: calc(var(--tap) / 2); right: calc(var(--tap) / 2); height: var(--space-1); background: var(--line-strong); }
+.years-track::after { left: calc(var(--tap) / 2 + (100% - var(--tap)) * var(--from)); right: calc(var(--tap) / 2 + (100% - var(--tap)) * (1 - var(--to))); background: var(--red); }
+.years-track input { -webkit-appearance: none; appearance: none; position: absolute; z-index: 1; inset: 0; width: 100%; height: var(--tap); margin: 0; background: none; pointer-events: none; }
+.years-track input:focus-visible { outline: none; }
+.years-track ::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: var(--tap); height: var(--tap); border: 10px solid transparent; border-radius: 50%; background: var(--red) padding-box; cursor: grab; pointer-events: auto; }
+.years-track ::-moz-range-thumb { box-sizing: border-box; width: var(--tap); height: var(--tap); border: 10px solid transparent; border-radius: 50%; background: var(--red) padding-box; cursor: grab; pointer-events: auto; }
+.years-track input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); outline-offset: -8px; }
+.years-track input:focus-visible::-moz-range-thumb { outline: 2px solid var(--ink); outline-offset: -8px; }
+.years-fields { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.years-fields label { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
+.years-fields .input { width: 72px; color: var(--ink); text-align: center; -webkit-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
+.years-fields ::-webkit-inner-spin-button { display: none; }
 .fresh-text { display: grid; gap: var(--space-1); padding-top: var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .fresh-text strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .discover-film { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); max-width: 640px; overflow-wrap: anywhere; }

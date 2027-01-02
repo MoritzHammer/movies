@@ -44,7 +44,7 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Was schauen wir heute?“ unter „Entdecken“ und im Zufallstipp der Watchlist schlägt drei vorgemerkte Titel vor, die zu eurer Zeit und Lust passen und bei deinen Diensten laufen.
 
-„Entdecken“ zeigt unter „Neu für dich“ neue Staffeln deiner Serien und neue Teile deiner Filmreihen, zieht Überraschungsfilme, auch nach Genre, zeigt Verfügbares von der Watchlist und acht Bestenlisten: Sight and Sound (Kritik und Regie), American Film Institute, BBC Culture (seit 2000 und Weltkino), Oscar, Goldene Palme und die bestbewerteten Filme bei TMDB.
+„Entdecken“ zeigt unter „Neu für dich“ neue Staffeln deiner Serien und neue Teile deiner Filmreihen, zieht Überraschungsfilme, auch nach Genre, zeigt Verfügbares von der Watchlist und acht Bestenlisten: Sight and Sound (Kritik und Regie), American Film Institute, BBC Culture (seit 2000 und Weltkino), Oscar, Goldene Palme und die bestbewerteten Filme bei TMDB. Alle lassen sich nach Jahren eingrenzen.
 
 Mit `ADMIN_USER` in der `.env`, deinem Namen bei Authelia, siehst nur du in den Einstellungen „Verwaltung“. Dort lädst du Sicherungen der Datenbank herunter oder legst eine an.
 
