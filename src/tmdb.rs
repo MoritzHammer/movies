@@ -4,6 +4,7 @@ mod credits;
 mod dates;
 mod discover;
 mod offers;
+mod sagas;
 
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use credits::{people, Credits, RawPerson};
 pub use credits::Person;
 use dates::{dates, Releases};
 pub use offers::{plain_name, Provider, Providers};
+pub use sagas::Saga;
 
 /// Plakate lädt der Browser direkt von dort.
 pub const IMAGE_HOST: &str = "https://image.tmdb.org";
@@ -92,6 +94,10 @@ pub struct Title {
     #[serde(skip)]
     #[sqlx(default)]
     pub countries: Option<String>,
+    /// Nummer der Filmreihe, auch nur in der Einzelabfrage.
+    #[serde(skip)]
+    #[sqlx(skip)]
+    pub saga: Option<i64>,
 }
 
 /// Für die Seite eines Titels. In Listen fehlen diese Angaben, nur die Watchlist nennt die Genres.
@@ -186,6 +192,7 @@ struct Raw {
     origin_country: Vec<String>,
     #[serde(default)]
     production_countries: Vec<Country>,
+    belongs_to_collection: Option<Id>,
 }
 
 #[derive(Deserialize)]
@@ -308,6 +315,7 @@ impl Raw {
             season_list: self.seasons.into_iter().filter(|s| s.season_number > 0).map(season).collect(),
             people: people(self.credits, self.created_by),
             countries: countries(self.origin_country, self.production_countries),
+            saga: self.belongs_to_collection.map(|c| c.id),
             kind,
             tmdb_id: self.id,
             imdb_id: self.external_ids.and_then(|e| e.imdb_id).filter(|id| !id.is_empty()),

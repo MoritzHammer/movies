@@ -284,6 +284,8 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 [data-drawn]:empty { display: none; }
 /* So hoch wie Text und Knopf danach, sonst rutschen die Bestenlisten beim Laden unter dem Finger weg. */
 .discover-wait { min-height: 84px; }
+.fresh-text { display: grid; gap: var(--space-1); padding-top: var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.fresh-text strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .discover-film { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); max-width: 640px; overflow-wrap: anywhere; }
 .discover-film .poster { display: block; }
 .discover-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
