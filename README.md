@@ -16,6 +16,8 @@ In den Einstellungen unter „Werkzeuge“ lassen sich Bewertungen und Watchlist
 
 Wer dort seinen Letterboxd-Namen einträgt, bekommt neue Einträge aus seinem öffentlichen Letterboxd-Tagebuch stündlich übernommen. Der Feed enthält nur die letzten rund zehn, ältere holt der Import. Eigene Einträge in Movies bleiben, wie sie sind. Der Server muss dafür `letterboxd.com` erreichen.
 
+Unter „Leute bei Letterboxd“ trägst du ein, wem du dort folgst. Ihre letzten Bewertungen stehen dann bei „Entdecken“, gelesen stündlich aus ihren öffentlichen Feeds. Die Liste der Gefolgten gibt Letterboxd nicht heraus, deshalb trägst du die Namen einmal selbst ein.
+
 Steht `JELLYSEERR_URL` in der `.env`, führt auf jeder Film- und Serienseite ein Knopf zum selben Titel in Jellyseerr. Die Anfrage schickst du dort ab, ein Schlüssel ist nicht nötig.
 
 Mit `JELLYFIN_URL` in der `.env` meldet sich jeder in den Einstellungen unter „Meine Dienste“ mit seinem eigenen Jellyfin-Konto an. Auf der Watchlist steht dann, was es dort gibt, und fertig Geschautes erscheint als Vorschlag über der Sammlung. Die App liest nur und fragt selten: den Bestand höchstens einmal am Tag, Geschautes höchstens einmal je Stunde. Das Passwort wird nicht gespeichert, nur die Anmeldung (Token) in der Datenbank, also auch in deren Sicherungen. Filme und Serien brauchen in Jellyfin eine TMDB-Nummer. `JELLYFIN_API_KEY` und `JELLYFIN_USERS` gibt es seit 0.4.0 nicht mehr.
@@ -50,7 +52,9 @@ Mit `ADMIN_USER` in der `.env`, deinem Namen bei Authelia, siehst nur du in den 
 
 „Regale teilen“ unter „Mehr“ und im Tagebuch macht aus einem Jahr, den Lieblingen, der Watchlist, einer Top 10, einem Genre oder einer Person eine öffentliche Seite voller DVD-Hüllen: Punkte für Sterne, gelber Aufkleber bei fünf Sternen, Staffeln als breite Box, unten „DVD“ oder „SERIE“, jeder Titel anklickbar. Wer den Link hat, sieht deinen Namen, Titel, Regie, Minuten, Sterne und Plakate, nie Notizen oder Tage. Die Seite bleibt aktuell und lässt sich jederzeit zurückziehen. Dasselbe Regal gibt es als Poster zum Drucken: PDF oder Bild, DIN A4 bis A1, Rahmengrößen oder eigene Maße. Dazu kommen ein Bild für Storys (9:16) und ein Zeitraffer als Video. Besucher können Titel empfehlen, das lässt sich pro Link abschalten. Ein zweites Regal, zum Beispiel aus der Bibliothek oder von einem Freund, erscheint auf Wunsch mit auf der Seite, gemischt oder im Vergleich. Den Code für die eigene Webseite gibt es unter „Einbetten“. Dafür braucht der Proxy Ausnahmen für `/ext/` und `/kit/`, siehe `deploy/nginx-authelia.conf`.
 
-„Gruppen“ unter „Mehr“ und am Rechner über der Watchlist legt die Watchlists mehrerer Nutzer zusammen und zeigt, was alle sehen wollen. Geteilt wird erst nach der Zusage und nur Vorgemerktes. Tagebuch, Sterne und Notizen bleiben privat.
+„Freunde“ steht am Rechner in der Kopfzeile und am Handy unter „Mehr“. Du fragst jemanden, der Movies auch nutzt, und sobald er zusagt, seht ihr gegenseitig, was ihr gesehen habt, mit Tag und Sternen, auch alles von früher. Daneben stehen deine eigenen Sterne, und was du noch nicht kennst, merkst du mit einem Tipp vor. Notizen, Watchlist und selbst eingetragene Titel bleiben privat. „Nicht mehr teilen“ wirkt sofort und für beide.
+
+„Gruppen“ unter „Freunde“ und am Rechner über der Watchlist legt die Watchlists mehrerer Nutzer zusammen und zeigt, was alle sehen wollen. Geteilt wird erst nach der Zusage und nur Vorgemerktes. Tagebuch, Sterne und Notizen bleiben privat.
 
 Impressum und Datenschutz liegen ohne Anmeldung unter `/ext/impressum` und `/ext/datenschutz` und sind auf jeder geteilten Seite verlinkt. Dafür `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` und `LEGAL_LOG_DAYS` in der `.env` ausfüllen. Solange etwas fehlt, sagt dir das die App in den Einstellungen unter „Hilfe“.
 

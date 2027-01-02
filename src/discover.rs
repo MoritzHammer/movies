@@ -127,7 +127,7 @@ async fn overview(_: CurrentUser) -> Json<Overview> {
 
 /// Ein Film einer Liste, wie der Nutzer ihn sieht.
 #[derive(Serialize, sqlx::FromRow)]
-struct Row {
+pub struct Row {
     kind: Kind,
     tmdb_id: i64,
     title: String,
@@ -190,7 +190,7 @@ async fn list(State(app): State<Movies>, user: CurrentUser, Path(id): Path<Strin
 }
 
 /// Ergänzt Plakat, deutschen Namen und was der Nutzer davon kennt. Die Reihenfolge der Liste bleibt.
-async fn mine(app: &Movies, user: &CurrentUser, entries: &[Entry]) -> AppResult<Vec<Row>> {
+pub async fn mine(app: &Movies, user: &CurrentUser, entries: &[Entry]) -> AppResult<Vec<Row>> {
     Ok(sqlx::query_as(
         "WITH list AS (SELECT key AS position, value ->> 'kind' AS kind, value ->> 'id' AS tmdb_id, value ->> 'title' AS title, value ->> 'year' AS year,
                 value ->> 'rank' AS rank, value ->> 'poster' AS poster FROM json_each(?2))

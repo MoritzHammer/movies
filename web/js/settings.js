@@ -6,6 +6,7 @@ import { appearanceBlocks, backupsBlock, sessionBlock, settingsRoutes, versionBl
 import { exportBlock, importBlock } from './import.js';
 import { jellyfinBlock } from './jellyfin.js';
 import { letterboxdBlock } from './letterboxd.js';
+import { peopleBlock } from './letterboxd-people.js';
 import { sources } from './more.js';
 import { servicesBlock } from './streaming.js';
 
@@ -29,7 +30,7 @@ const sourcesBlock = { id: 'sec-quellen', title: 'Datenquellen', render: (host) 
 export const settings = settingsRoutes({
   konto: { value: nameOf, blocks: [sessionBlock()] },
   darstellung: { blocks: appearanceBlocks() },
-  tools: { value: () => 'Import, Export', blocks: [importBlock, letterboxdBlock, exportBlock, tidyBlock] },
+  tools: { value: () => 'Import, Export', blocks: [importBlock, letterboxdBlock, peopleBlock, exportBlock, tidyBlock] },
   more: [{ key: 'dienste', name: 'Meine Dienste', blocks: [servicesBlock, jellyfinBlock] }],
   hilfe: { value: versionValue, blocks: [firstSteps, sourcesBlock, legalBlock(), versionBlock({ releaseUrl: (v) => `https://github.com/MoritzHammer/movies/releases/tag/v${v}` })] },
   verwaltung: { blocks: [{ ...backupsBlock(), hint: 'Entstehen vor jedem Update der Datenbank und wenn du hier tippst. Jede wird nach dem Schreiben geprüft. Bewahre ab und zu eine an einem anderen Ort auf.' }] },
