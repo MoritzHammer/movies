@@ -204,9 +204,9 @@ test('Bestenlisten rutschen nicht weg, wenn die Kacheln darüber fertig laden', 
   await fakePosters(page);
   let go;
   const held = new Promise((resolve) => { go = resolve; });
-  for (const path of ['streaming', 'discover/new']) await page.route(`**/api/${path}`, async (r) => { await held; await r.continue(); });
+  for (const path of ['streaming', 'discover/new', 'discover/people']) await page.route(`**/api/${path}`, async (r) => { await held; await r.continue(); });
   await page.goto('/#/entdecken');
-  await expect(page.getByText(/^Ich sehe nach/)).toHaveCount(2);
+  await expect(page.getByText(/^Ich sehe nach/)).toHaveCount(3);
   await expect(page.getByRole('link', { name: /^Platz 1:/ })).toBeVisible();
   const top = async () => (await page.getByRole('button', { name: 'TMDB' }).boundingBox()).y;
   const before = await top();

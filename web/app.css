@@ -312,6 +312,7 @@ a:has(.poster) { -webkit-user-drag: none; }
 .years-fields ::-webkit-inner-spin-button { display: none; }
 .fresh-text { display: grid; gap: var(--space-1); padding-top: var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .fresh-text strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.by-stars { white-space: nowrap; }
 .discover-film { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); max-width: 640px; overflow-wrap: anywhere; }
 .discover-film .poster { display: block; }
 .discover-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
