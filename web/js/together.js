@@ -2,7 +2,7 @@
 import { api } from '/kit/js/api.js';
 import { html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
-import { filmLink, isOwn, openViewing, poster } from './film.js';
+import { dayText, filmLink, isDay, isOwn, openViewing, poster } from './film.js';
 import { positionText, savePosition } from './position.js';
 
 /** Eine Sichtung, kein Stand. Ohne Datum nachgetragen ist watched_on leer, aber da. */
