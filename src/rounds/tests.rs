@@ -321,7 +321,7 @@ async fn gast_mit_link() {
     assert_eq!(call_ext(&app, None, "GET", "/ext/film/falsch/stand", None).await.0, 404);
     assert_eq!(call_ext(&app, None, "GET", "/ext/film/falsch", None).await.0, 404);
     assert_eq!(call_ext(&app, None, "GET", "/ext/film-dateien/app.js", None).await.0, 404);
-    for name in ["round-ui.js", "round-guest.js", "app.css"] {
+    for name in ["round-ui.js", "round-guest.js", "swipe.js", "app.css"] {
         assert_eq!(call_ext(&app, None, "GET", &format!("/ext/film-dateien/{name}"), None).await.0, 200);
     }
     let (_, first) = guest("GET", "/stand", None).await;

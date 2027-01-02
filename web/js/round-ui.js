@@ -3,15 +3,12 @@
 import { $, html, render } from '/kit/js/dom.js';
 import { emptyState, posterShapes } from '/kit/js/shapes.js';
 import { toast } from '/kit/js/ui.js';
+import { bindSwipe, check, cross, undo } from './swipe.js';
 
 const EVERY = 4000; // So oft wird beim Warten nachgesehen.
 const FEW = 5; // Bei „Bis zum Match“ kommen neue Titel nach, sobald nur noch so viele übrig sind.
-const FAR = 80; // So viele Pixel zählt ein Wischen.
 /** Die beliebtesten stehen als Knöpfe da, der Rest in der Auswahl daneben. */
 const FIRST = { film: [35, 28, 53, 18, 27, 878, 10749, 80, 12], serie: [35, 18, 80, 10759, 10765, 9648, 99, 16, 10751] };
-
-const cross = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>`;
-const check = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`;
 
 const eye = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
@@ -228,7 +225,7 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
             <p class="meta-label">${facts(film)}</p>${film.genres ? html`<p class="meta-label">${film.genres}</p>` : ''}
             ${where(film) ? html`<p class="swipe-where">${where(film)}</p>` : ''}${film.listed ? html`<p class="meta-label">Auf deiner Watchlist</p>` : ''}
             ${film.overview ? html`<p class="body-copy swipe-overview">${film.overview}</p>` : ''}</div></article>
-        <div class="swipe-actions ${canLog ? 'swipe-actions--seen' : ''}"><button type="button" class="btn" data-vote="no">${cross}Nein</button><button type="button" class="btn swipe-back" data-back ${at ? '' : 'disabled'} aria-label="Einen zurück" title="Einen zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg></button>${canLog ? html`<button type="button" class="btn" data-seen title="Schon gesehen, ohne Datum ins Tagebuch">${eye}Gesehen</button>` : ''}<button type="button" class="btn btn--primary" data-vote="yes">${check}Ja</button></div>
+        <div class="swipe-actions ${canLog ? 'swipe-actions--seen' : ''}"><button type="button" class="btn" data-vote="no">${cross}Nein</button><button type="button" class="btn swipe-back" data-back ${at ? '' : 'disabled'} aria-label="Einen zurück" title="Einen zurück">${undo}</button>${canLog ? html`<button type="button" class="btn" data-seen title="Schon gesehen, ohne Datum ins Tagebuch">${eye}Gesehen</button>` : ''}<button type="button" class="btn btn--primary" data-vote="yes">${check}Ja</button></div>
       </div>`);
     if (next?.poster) new Image().src = `https://image.tmdb.org/t/p/w500${next.poster}`;
     const card = $('.swipe-card', root);
@@ -276,43 +273,9 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
     on('[data-seen]', () => decide(false, true));
     on('[data-back]', back);
     on('[data-stop]', async (btn) => { await queue; if (await run(btn, () => client.stop(true))) { await load(); focusHead(); } });
-    $('[data-swipe]', root).addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') decide(true);
-      else if (e.key === 'ArrowLeft') decide(false);
-      else return;
-      e.preventDefault();
-    });
-
     if (state.until_match) wait(merge);
 
-    // Wischen ist die Abkürzung zu den Knöpfen. Senkrecht bleibt Scrollen (touch-action im CSS).
-    let from = null;
-    let moved = 0;
-    const lean = (x) => {
-      moved = x;
-      card.style.setProperty('--x', `${x}px`);
-      card.style.setProperty('--turn', `${x / 24}deg`);
-      for (const btn of root.querySelectorAll('[data-vote]')) btn.classList.toggle('is-near', Math.abs(x) >= FAR && (x > 0) === (btn.dataset.vote === 'yes'));
-    };
-    card.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) { from = e.clientX; moved = 0; } });
-    card.addEventListener('pointermove', (e) => {
-      if (from === null || decided) return;
-      const x = e.clientX - from;
-      if (!moved && Math.abs(x) < 10) return;
-      if (!moved) { card.setPointerCapture(e.pointerId); card.classList.add('is-moving'); }
-      lean(x);
-    });
-    const release = (done) => {
-      if (from === null) return;
-      from = null;
-      card.classList.remove('is-moving');
-      if (done && Math.abs(moved) >= FAR) decide(moved > 0);
-      else lean(0);
-    };
-    card.addEventListener('pointerup', () => release(true));
-    card.addEventListener('pointercancel', () => release(false));
-    // Nach dem Wischen soll der Titel darunter nicht aufgehen.
-    card.addEventListener('click', (e) => { if (decided) e.preventDefault(); }, true);
+    bindSwipe($('[data-swipe]', root), { card, decide, busy: () => decided });
   }
 
   const row = (film, badge) => {

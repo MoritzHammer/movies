@@ -39,7 +39,7 @@ pub struct Entry {
     /// Folgen dieser Staffel oder aller Staffeln, die am Tag des Schauens schon erschienen waren.
     episodes: Option<i64>,
     season: Option<i64>,
-    /// „2024-05-01“, nur „2024“ oder leer, wenn der Tag nicht bekannt ist.
+    /// „2024-05-01“, nur „2024“, „-2024“ für „vor 2024“ oder leer, wenn der Tag nicht bekannt ist.
     watched_on: String,
     rating: Option<i64>,
     note: Option<String>,
@@ -47,13 +47,13 @@ pub struct Entry {
     pub priority: Option<i64>,
 }
 
-#[derive(Default, Deserialize)]
-struct Viewing {
-    /// Ein Tag, nur ein Jahr oder leer für „weiß nicht mehr“.
+#[derive(Clone, Default, Deserialize)]
+pub struct Viewing {
+    /// Ein Tag, nur ein Jahr, „-2024“ für „vor 2024“ oder leer für „weiß nicht mehr“.
     watched_on: String,
-    rating: Option<i64>,
+    pub rating: Option<i64>,
     /// Nur bei Serien. Ohne Angabe gilt der Eintrag für die ganze Serie.
-    season: Option<i64>,
+    pub season: Option<i64>,
     note: Option<String>,
 }
 
@@ -71,25 +71,34 @@ struct NewViewing {
 pub struct When {
     day: String,
     vague: Option<&'static str>,
+    before: Option<i64>,
 }
 
 impl When {
     pub fn unknown() -> Self {
-        Self { day: "0001-01-01".into(), vague: Some("offen") }
+        Self { day: "0001-01-01".into(), vague: Some("offen"), before: None }
     }
 
     /// Ob der Tag gültig ist, prüft der Aufrufer.
     fn parse(text: &str) -> Self {
         match text.len() {
             0 => Self::unknown(),
-            4 => Self { day: format!("{text}-01-01"), vague: Some("jahr") },
-            _ => Self { day: text.into(), vague: None },
+            4 => Self { day: format!("{text}-01-01"), vague: Some("jahr"), before: None },
+            _ => match text.strip_prefix('-').and_then(|year| year.parse().ok()) {
+                Some(year) if (1900..=9999).contains(&year) => Self { before: Some(year), ..Self::unknown() },
+                _ => Self { day: text.into(), vague: None, before: None },
+            },
         }
+    }
+
+    /// Der Tag, der gültig und vergangen sein muss.
+    fn limit(&self) -> String {
+        self.before.map_or_else(|| self.day.clone(), |year| format!("{year}-01-01"))
     }
 }
 
 impl Viewing {
-    async fn check(&mut self, kit: &Kit) -> AppResult<When> {
+    pub async fn check(&mut self, kit: &Kit) -> AppResult<When> {
         self.note = self.note.take().map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
         if self.note.as_ref().is_some_and(|n| n.chars().count() > MAX_NOTE) {
             return Err(AppError::bad("Die Notiz hat höchstens 5000 Zeichen."));
@@ -103,7 +112,7 @@ impl Viewing {
         let when = When::parse(&self.watched_on);
         // Ein Tag Spielraum, weil es anderswo schon morgen sein kann.
         let (valid, past): (bool, bool) = sqlx::query_as("SELECT date(?1) IS ?1, ?1 <= date('now', '+1 day')")
-            .bind(&when.day)
+            .bind(when.limit())
             .fetch_one(&kit.db)
             .await?;
         if !valid {
@@ -163,12 +172,13 @@ pub async fn enter_seen(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUse
 }
 
 /// Gibt den Eintrag zurück und die Zeile, die dafür von der Watchlist ging.
-async fn enter(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64, when: &When, viewing: &Viewing) -> AppResult<(i64, Option<i64>)> {
-    let id: i64 = sqlx::query_scalar("INSERT INTO viewings (user_id, title_id, watched_on, vague, rating, season, note) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+pub async fn enter(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64, when: &When, viewing: &Viewing) -> AppResult<(i64, Option<i64>)> {
+    let id: i64 = sqlx::query_scalar("INSERT INTO viewings (user_id, title_id, watched_on, vague, before_year, rating, season, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
         .bind(user.id)
         .bind(title_id)
         .bind(&when.day)
         .bind(when.vague)
+        .bind(when.before)
         .bind(viewing.rating)
         .bind(viewing.season)
         .bind(&viewing.note)
@@ -187,12 +197,13 @@ async fn update(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64
     // Geändertes gilt als von Hand eingetragen, damit kein Import es überschreibt.
     // Bei Filmen bleibt die Staffel leer, egal was ankommt.
     let done = sqlx::query(
-        "UPDATE viewings SET watched_on = ?, vague = ?, rating = ?, note = ?, source = NULL,
+        "UPDATE viewings SET watched_on = ?, vague = ?, before_year = ?, rating = ?, note = ?, source = NULL,
             season = CASE WHEN (SELECT kind FROM titles WHERE id = title_id) = 'serie' THEN ? END
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
     )
     .bind(when.day)
     .bind(when.vague)
+    .bind(when.before)
     .bind(input.rating)
     .bind(input.note)
     .bind(input.season)
@@ -338,7 +349,7 @@ mod tests {
         for date in ["", "2024", "2024-01-01", "2025-05-01"] {
             assert_eq!(call(&app, "alice", "POST", "/api/diary", heat(date, None)).await.0, 201, "{date}");
         }
-        for date in ["2999", "24", "20x4", "0000-00-00"] {
+        for date in ["2999", "24", "20x4", "0000-00-00", "-2999", "-20x4", "-0024"] {
             assert_eq!(call(&app, "alice", "POST", "/api/diary", heat(date, None)).await.0, 400, "{date}");
         }
         let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
@@ -347,7 +358,7 @@ mod tests {
 
         // Sterne lassen sich nachreichen, und der genaue Tag auch.
         let path = format!("/api/diary/{}", list[2]["id"]);
-        for date in ["2024", "2024-07-03", ""] {
+        for date in ["2024", "-2026", "2024-07-03", "-2025", ""] {
             assert_eq!(call(&app, "alice", "PUT", &path, Some(json!({ "watched_on": date, "rating": 8 }))).await.0, 204);
             let (_, list) = call(&app, "alice", "GET", "/api/diary", None).await;
             assert!(list.as_array().unwrap().iter().any(|e| e["watched_on"] == date && e["rating"] == 8), "{date}");
@@ -360,5 +371,8 @@ mod tests {
         sqlx::query("UPDATE viewings SET watched_on = '2024-01-01'").execute(&movies.kit.db).await.unwrap();
         let day: String = sqlx::query_scalar("SELECT seen_by FROM viewings").fetch_one(&movies.kit.db).await.unwrap();
         assert_eq!(day, "2024-12-31");
+        sqlx::query("UPDATE viewings SET watched_on = '0001-01-01', vague = 'offen', before_year = 2024").execute(&movies.kit.db).await.unwrap();
+        let day: (String, String) = sqlx::query_as("SELECT watched, seen_by FROM viewings").fetch_one(&movies.kit.db).await.unwrap();
+        assert_eq!(day, ("-2024".into(), "2023-12-31".into()));
     }
 }

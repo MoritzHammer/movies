@@ -163,7 +163,7 @@ async fn take_over(app: &Movies, user: &CurrentUser, items: Vec<Item>) -> AppRes
 /// Eine Bewertung geht dabei nie verloren.
 async fn follow(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, viewing_id: i64, item: &Item) -> AppResult<()> {
     sqlx::query(
-        "UPDATE viewings SET watched_on = ?1, vague = NULL, rating = COALESCE(?2, rating), source = 'letterboxd'
+        "UPDATE viewings SET watched_on = ?1, vague = NULL, before_year = NULL, rating = COALESCE(?2, rating), source = 'letterboxd'
          WHERE id = ?3 AND user_id = ?4 AND deleted_at IS NULL AND source IS NOT NULL",
     )
     .bind(&item.date)

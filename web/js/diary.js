@@ -2,13 +2,13 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
 import { starsText } from '/kit/js/stars.js';
-import { dayText, filmInfo, filmLink, isDay, poster, today } from './film.js';
+import { dayText, filmInfo, filmLink, isBefore, isDay, poster, today } from './film.js';
 import { applyFilters, askFilters, KIND, readFilters, STARS } from './filters.js';
 import { yearsOf } from './rated.js';
 
 const VIEW_KEY = 'movies.ansicht';
 const format = (iso, options) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', options);
-const month = (on) => (isDay(on) ? format(on, { month: 'long', year: 'numeric' }) : on ? `${on}, ohne Tag` : 'Ohne Datum');
+const month = (on) => (isDay(on) ? format(on, { month: 'long', year: 'numeric' }) : on && !isBefore(on) ? `${on}, ohne Tag` : dayText(on));
 
 /** Die Einträge kommen nach Datum sortiert, neueste zuerst. */
 function byMonth(entries) {
@@ -50,7 +50,8 @@ const card = (e) => html`
   </a></li>`;
 
 const UNKNOWN = 'ohne';
-const YEAR = { key: 'jahr', label: 'Gesehen im Jahr', options: (all) => [...yearsOf(all).map((y) => [y, y]), ...(all.some((e) => !e.watched_on) ? [[UNKNOWN, 'Ohne Datum']] : [])], test: (e, v) => (v === UNKNOWN ? !e.watched_on : e.watched_on.startsWith(v)) };
+const noYear = (e) => !e.watched_on || isBefore(e.watched_on);
+const YEAR = { key: 'jahr', label: 'Gesehen im Jahr', options: (all) => [...yearsOf(all).map((y) => [y, y]), ...(all.some(noYear) ? [[UNKNOWN, 'Ohne Datum']] : [])], test: (e, v) => (v === UNKNOWN ? noYear(e) : e.watched_on.startsWith(v)) };
 const FILTERS = [YEAR, STARS, KIND];
 
 export async function diaryView({ root, query, signal }) {

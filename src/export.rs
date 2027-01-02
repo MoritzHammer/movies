@@ -58,7 +58,7 @@ struct Row {
 
 async fn everything(State(app): State<Movies>, user: CurrentUser) -> AppResult<Response> {
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, v.watched AS date, v.rating, v.note, t.tmdb_id, t.imdb_id, NULL AS episode, NULL AS minute, r.priority
+        "SELECT 'Tagebuch' AS list, t.kind, t.title, t.original_title, t.year, v.season, CASE WHEN v.before_year IS NULL THEN v.watched ELSE 'vor ' || v.before_year END AS date, v.rating, v.note, t.tmdb_id, t.imdb_id, NULL AS episode, NULL AS minute, r.priority
          FROM viewings v JOIN titles t ON t.id = v.title_id LEFT JOIN rewatches r ON r.title_id = t.id AND r.user_id = v.user_id WHERE v.user_id = ?1 AND v.deleted_at IS NULL
          UNION ALL
          SELECT CASE WHEN w.started_at IS NULL THEN 'Watchlist' WHEN w.state = 'pausiert' THEN 'Pausiert' WHEN w.state = 'abgebrochen' THEN 'Abgebrochen' ELSE 'Schaue ich gerade' END, t.kind, t.title, t.original_title, t.year, at.at_season, substr(w.created_at, 1, 10), NULL, NULL, t.tmdb_id, t.imdb_id, at.at_episode, at.at_minute, CASE WHEN w.started_at IS NULL THEN w.priority END

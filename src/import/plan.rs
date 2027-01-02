@@ -286,7 +286,7 @@ impl Plan {
             sqlx::query(
                 "INSERT INTO viewings (user_id, title_id, watched_on, rating, note, source, import_key) VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (user_id, import_key) WHERE import_key IS NOT NULL DO UPDATE SET deleted_at = NULL, title_id = excluded.title_id,
-                    watched_on = excluded.watched_on, vague = NULL, rating = excluded.rating, note = excluded.note, source = excluded.source",
+                    watched_on = excluded.watched_on, vague = NULL, before_year = NULL, rating = excluded.rating, note = excluded.note, source = excluded.source",
             )
             .bind(user_id)
             .bind(new.title_id)
