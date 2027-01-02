@@ -18,6 +18,7 @@ mod position;
 mod poster_tones;
 mod posters;
 mod priority;
+mod rounds;
 mod sagas;
 mod search;
 mod shares;
@@ -118,6 +119,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(omdb::routes(movies.clone()))
         .merge(people::routes(movies.clone()))
         .merge(posters::routes(movies.clone()))
+        .merge(rounds::routes(movies.clone()))
         .merge(search::routes(movies.clone()))
         .merge(shares::routes(movies.clone()))
         .merge(shares.routes())
@@ -131,8 +133,8 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(priority::routes(movies.clone()))
         .merge(year_list::routes(movies.clone()))
         .merge(account_routes(movies.kit.clone(), env!("CARGO_PKG_VERSION")));
-    // Ohne Anmeldung erreichbar sind nur die geteilten Regale.
-    let router = app_with_ext::<Web>(&movies.kit, api, Ext::new(movies.kit.clone()).open(shares.links()));
+    // Ohne Anmeldung erreichbar sind nur die geteilten Regale und „Film finden“ für einen Gast, beides nur mit Link.
+    let router = app_with_ext::<Web>(&movies.kit, api, Ext::new(movies.kit.clone()).open(shares.links()).open(rounds::links(movies.clone())));
     Ok((movies, router))
 }
 

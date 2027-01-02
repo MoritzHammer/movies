@@ -188,10 +188,14 @@ test.describe(() => {
   });
 });
 
-test('„Was schauen wir heute?“ beginnt gleich mit der gewählten Zeit', async ({ page, request }) => {
+test('Drei Tipps nach Zeit und die Suche mit anderen stehen neben „Finde Film“', async ({ page, request }) => {
   await later(request, 603);
   await page.goto('/#/entdecken');
-  await page.getByRole('link', { name: '90 Min.' }).click();
+  const stage = page.getByRole('region', { name: 'Was schauen wir heute?' });
+  await expect(stage.getByRole('button')).toHaveText(['Finde Film', 'Finde Serie']);
+  await expect(stage.getByRole('link', { name: 'Mit anderen suchen' })).toHaveAttribute('href', '#/gruppen');
+  await stage.getByRole('link', { name: 'Drei Tipps nach Zeit' }).click();
+  await page.getByRole('button', { name: '90 Min.' }).click();
   await expect(page.getByRole('button', { name: '90 Min.' })).toHaveAttribute('aria-pressed', 'true');
 });
 

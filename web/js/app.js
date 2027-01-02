@@ -46,6 +46,8 @@ const router = startRouter({
     { path: '/person/:id', tab: originTab, view: personView },
     { path: '/gruppen', tab: 'mehr', view: groupsView },
     { path: '/gruppe/:id', tab: 'mehr', view: groupView },
+    { path: '/finden/:id', tab: originTab, view: async (ctx) => (await import('./round.js')).roundView(ctx) },
+    { path: '/entscheidungen', tab: 'mehr', view: async (ctx) => (await import('./decisions.js')).decisionsView(ctx) },
     { path: '/neu', tab: 'mehr', view: newsView },
     { path: '/jahr', tab: 'mehr', view: yearListView },
     { path: '/teilen', tab: 'mehr', view: async (ctx) => (await import('./shelves.js')).shelvesView(ctx) },

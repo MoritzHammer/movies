@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use crate::{
-    groups, jellyfin, sagas, titles,
+    groups, jellyfin, rounds, sagas, titles,
     tmdb::{Kind, Title},
     Movies,
 };
@@ -64,6 +64,8 @@ struct Seen {
 struct News {
     /// Einladungen in Gruppen, auf die der Nutzer noch nicht geantwortet hat.
     invitations: Vec<groups::Group>,
+    /// Gruppen, die gerade einen Film suchen und auf den Nutzer warten.
+    rounds: Vec<rounds::Waiting>,
     seasons: Vec<NewSeason>,
     films: Vec<sagas::NewFilm>,
     seen: Vec<Seen>,
@@ -81,7 +83,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ne
         Err(problem) => (vec![], Some(problem)),
     };
     let (seen, more) = finished(&app, &user, open).await?;
-    Ok(Json(News { invitations: groups::invitations(&app, &user).await?, seasons, films: sagas::new_films(&app, &user).await?, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
+    Ok(Json(News { invitations: groups::invitations(&app, &user).await?, rounds: rounds::waiting(&app, &user).await?, seasons, films: sagas::new_films(&app, &user).await?, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
 }
 
 /// Die Kachel bei „Entdecken“: nur, was es Neues zu schauen gibt, ohne Jellyfin zu fragen.
@@ -334,7 +336,7 @@ mod tests {
         log(&app, "alice", show(Some(1), "2020-01-01")).await;
         let own = news(&app, "alice").await;
         assert_eq!((own["seasons"].as_array().unwrap().len(), own["seen"].as_array().unwrap().len()), (1, 2));
-        assert_eq!(news(&app, "bob").await, json!({ "invitations": [], "seasons": [], "films": [], "seen": [], "more": false, "jellyfin": true, "problem": null }));
+        assert_eq!(news(&app, "bob").await, json!({ "invitations": [], "rounds": [], "seasons": [], "films": [], "seen": [], "more": false, "jellyfin": true, "problem": null }));
 
         let (status, gone) = call(&app, "alice", "POST", "/api/news/dismiss-seen", None).await;
         assert_eq!(status, 201);

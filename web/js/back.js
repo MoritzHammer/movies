@@ -7,7 +7,9 @@ const PAGES = {
   statistik: ['Statistik', 1, 'mehr'], gruppen: ['Gruppen', 1, 'mehr'], jahr: ['Jahres-Watchlist', 1, 'mehr'], neu: ['Neu für dich', 1, 'mehr'], starts: ['Kommende Starts', 1, 'mehr'], teilen: ['Regale teilen', 1, 'mehr'], settings: ['Einstellungen', 1, 'mehr'],
   heute: ['Was schauen wir heute?', 1, 'entdecken'],
   rueckblick: ['Jahresrückblick', 2, 'statistik'], top: ['Top 10', 2, 'statistik'], bewertungen: ['Deine Bewertungen', 2, 'statistik'], tierlist: ['Tierlist', 2, 'statistik'],
-  gruppe: ['Gruppe', 2, 'gruppen'],
+  gruppe: ['Gruppe', 2, 'gruppen'], entscheidungen: ['Ja und Nein', 2, 'gruppen'],
+  // Von einer Gruppe aus eine Ebene tiefer, aber noch über der Seite eines Titels.
+  finden: ['Suche', 2.5, 'entdecken'],
   aufraeumen: ['Aufräumen', 2, 'settings/werkzeuge'],
   titel: ['Titel', 3, ''], person: ['Person', 3, ''],
 };

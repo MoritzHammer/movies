@@ -5,8 +5,8 @@ import { toast } from '/kit/js/ui.js';
 import { tag } from './collection.js';
 import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
 import { freshPart, freshTitles } from './news.js';
+import { mountFind } from './start-round.js';
 import { justWatch, loadShelf } from './streaming.js';
-import { TIMES } from './tonight.js';
 import { mountYears, yearsText } from './years.js';
 
 const FIRST = 12; // So viele Plakate stehen ohne „Alle“ da.
@@ -172,8 +172,9 @@ export async function discoverView({ root, signal }) {
     <div class="page-head"><h1 class="section-title" tabindex="-1">Entdecken</h1></div>
     <div class="stack">
       <section class="tonight-stage" aria-labelledby="tonight-stage-title"><h2 class="section-title" id="tonight-stage-title">Was schauen wir heute?</h2>
-        <p class="body-copy">Sag, wie viel Zeit ihr habt. Du bekommst drei Vorschläge von deiner Watchlist.</p>
-        <div class="row">${TIMES.map(([key, label]) => html`<a class="btn" href="#/heute${key && `?zeit=${key}`}">${label}</a>`)}</div></section>
+        <p class="body-copy">Wähle Genres und wische durch Vorschläge, zuerst von deiner Watchlist.</p>
+        <div class="row"><button type="button" class="btn" data-find="film">Finde Film</button><button type="button" class="btn" data-find="serie">Finde Serie</button></div>
+        <div class="row"><a class="btn btn--quiet" href="#/heute">Drei Tipps nach Zeit</a><a class="btn btn--quiet" href="#/gruppen">Mit anderen suchen</a></div></section>
       ${section('neu', 'Neu für dich', 'Neue Staffeln und Filme zu dem, was du kennst', html`<div class="stack" data-new></div>`, closed)}
       ${section('ueberraschung', 'Überraschungsfilm', 'Ein guter Film, der dir noch fehlt', html`
         <div class="discover-bar"><select class="select" data-source aria-label="Woher">${SOURCES.map(option)}<optgroup label="Nach Genre">${genres.map((g) => option([`genre:${g.id}`, g.name]))}</optgroup></select>
@@ -191,6 +192,7 @@ export async function discoverView({ root, signal }) {
       localStorage.setItem(CLOSED_KEY, JSON.stringify([...closed]));
     });
   }
+  mountFind(root, {});
   const source = $('[data-source]', root);
   mountDraw(root, () => {
     kept.source = source.value;

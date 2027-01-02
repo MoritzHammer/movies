@@ -12,7 +12,7 @@ use bauhaus_kit::{db::begin_write, AppError, AppResult, CurrentUser};
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
-use crate::{diary::found, tmdb::Title, Movies};
+use crate::{diary::found, rounds, tmdb::Title, Movies};
 
 const MAX_NAME: usize = 60;
 
@@ -32,14 +32,14 @@ pub fn routes(app: Movies) -> Router {
 /// Eine Gruppe, wie der Nutzer sie sieht: seine eigene, eine mit Zusage oder eine Einladung.
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Group {
-    id: i64,
-    name: String,
+    pub id: i64,
+    pub name: String,
     /// Wer sie angelegt hat.
     owner: String,
     is_owner: bool,
-    joined: bool,
+    pub joined: bool,
     /// So viele machen mit, Eingeladene zählen nicht.
-    members: i64,
+    pub members: i64,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -88,6 +88,8 @@ struct Detail {
     group: Group,
     people: Vec<Member>,
     titles: Vec<Wanted>,
+    /// Nummer der laufenden Runde „Film finden“.
+    round: Option<i64>,
     /// Wen man noch einladen kann, nur für den, der die Gruppe angelegt hat.
     candidates: Vec<Person>,
 }
@@ -138,7 +140,7 @@ pub async fn invitations(app: &Movies, user: &CurrentUser) -> AppResult<Vec<Grou
 }
 
 /// Fremde Gruppen gibt es nicht, auch nicht als Fehlermeldung.
-async fn group_of(app: &Movies, user: &CurrentUser, id: i64) -> AppResult<Group> {
+pub async fn group_of(app: &Movies, user: &CurrentUser, id: i64) -> AppResult<Group> {
     groups_of(app, user).await?.into_iter().find(|g| g.id == id).ok_or(AppError::NotFound)
 }
 
@@ -158,7 +160,7 @@ async fn list(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ov
 
 async fn show(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<Json<Detail>> {
     let group = group_of(&app, &user, id).await?;
-    let mut detail = Detail { group, people: vec![], titles: vec![], candidates: vec![] };
+    let mut detail = Detail { group, people: vec![], titles: vec![], round: None, candidates: vec![] };
     // Vor der Zusage sieht man nur, wer einlädt.
     if !detail.group.joined {
         return Ok(Json(detail));
@@ -173,6 +175,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>)
     .fetch_all(&app.kit.db)
     .await?;
     detail.titles = titles(&app, &user, id).await?;
+    detail.round = rounds::open_in(&app, id).await?;
     if detail.group.is_owner {
         detail.candidates = sqlx::query_as(
             "SELECT id, COALESCE(NULLIF(TRIM(display_name), ''), username) AS name FROM users u

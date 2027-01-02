@@ -335,6 +335,31 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
   .tonight-film .poster { width: 100%; }
 }
 
+/* „Finde Film“: Genres wählen, dann Karten zum Wischen. Auch auf der Seite für den Gast. */
+.round-genres { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.round-genres .select { width: auto; max-width: 100%; }
+.round-options { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
+.round-options .field { flex: 0 1 auto; }
+.round-guest .wrap { max-width: var(--measure); padding-block: var(--space-5); }
+.swipe { display: grid; gap: var(--space-3); max-width: 400px; margin-inline: auto; overflow-wrap: anywhere; }
+.swipe-card { display: grid; gap: var(--space-3); transform: translateX(var(--x, 0)) rotate(var(--turn, 0deg)); transition: transform 0.18s, opacity 0.18s; touch-action: pan-y; -webkit-user-select: none; user-select: none; cursor: grab; }
+.swipe-card.is-moving { transition: none; cursor: grabbing; }
+.swipe-card.is-yes { transform: translateX(110%) rotate(8deg); opacity: 0; }
+.swipe-card.is-no { transform: translateX(-110%) rotate(-8deg); opacity: 0; }
+.swipe-card .poster { display: block; justify-self: center; width: min(60%, 22dvh); border-radius: var(--radius-md); pointer-events: none; }
+.swipe-text { display: grid; gap: var(--space-1); text-align: center; }
+.swipe-where { font-size: var(--text-sm); font-weight: 700; }
+.swipe-overview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Bleibt bei langem Text in Reichweite, am Handy über der unteren Leiste. */
+.swipe-actions { position: sticky; bottom: var(--space-3); z-index: var(--z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-2); background: var(--paper); }
+.swipe-actions .btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; font-size: var(--text-md); }
+.swipe-actions .btn:not(.btn--primary) { background: var(--paper); }
+.swipe-actions svg { flex: none; width: 20px; height: 20px; }
+.swipe-actions .is-near { background: var(--red); border-color: var(--red); color: var(--on-color); }
+.swipe-actions .btn--primary.is-near { background: var(--green); border-color: var(--green); }
+@media (max-width: 960px) { body:not(.round-guest) .swipe-actions { bottom: calc(82px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .swipe-card { transition: none; } }
+
 /* Film-Tierlist: links der Rang, rechts die Plakate. */
 .tier-board { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
 .tier-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); }

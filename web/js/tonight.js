@@ -6,7 +6,7 @@ import { justWatch, loadShelf } from './streaming.js';
 
 const SHOWN = 3;
 /** Minuten, bei Serien je Folge. */
-export const TIMES = [['', 'Egal'], ['45', '45 Min.'], ['90', '90 Min.'], ['120', '2 Std.'], ['150', '2,5 Std.']];
+const TIMES = [['', 'Egal'], ['45', '45 Min.'], ['90', '90 Min.'], ['120', '2 Std.'], ['150', '2,5 Std.']];
 /** Worauf man Lust hat und die Genres dazu, wie TMDB sie bei Filmen und Serien nennt. */
 const MOODS = {
   lachen: ['Lachen', ['Komödie']],

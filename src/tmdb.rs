@@ -16,6 +16,7 @@ use serde_json::Value;
 use credits::{people, Credits, RawPerson};
 pub use credits::Person;
 use dates::{dates, Releases};
+pub use discover::Bar;
 pub use offers::{plain_name, Provider, Providers};
 pub use sagas::Saga;
 
@@ -182,6 +183,9 @@ struct Raw {
     overview: Option<String>,
     #[serde(default)]
     genres: Vec<Genre>,
+    /// Nur in Listen, dort statt der Namen.
+    #[serde(default)]
+    genre_ids: Vec<i64>,
     videos: Option<Videos>,
     release_dates: Option<Releases>,
     #[serde(alias = "aggregate_credits")]

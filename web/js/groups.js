@@ -4,13 +4,15 @@ import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
 import { confirmDialog, openModal, toast } from '/kit/js/ui.js';
 import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
+import { mountFind } from './start-round.js';
 import { ICONS } from './status.js';
 
 const arrow = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+const findButtons = html`<button type="button" class="btn" data-find="film">Finde Film</button><button type="button" class="btn" data-find="serie">Finde Serie</button>`;
 const count = (n) => (n === 1 ? 'Bisher nur du' : `${n} machen mit`);
 const groupLink = (group) => `#/gruppe/${group.id}`;
 
-const SHARED = 'Die Gruppe sieht, was du vorgemerkt hast, und du siehst, was die anderen vorgemerkt haben. Tagebuch, Sterne, Notizen und angefangene Serien bleiben privat.';
+const SHARED = 'Die Gruppe sieht, was du vorgemerkt hast, und du siehst, was die anderen vorgemerkt haben. Sucht ihr zusammen einen Film, steht dort auch, wer welchen Dienst hat. Tagebuch, Sterne, Notizen und angefangene Serien bleiben privat.';
 
 /** Führt etwas aus und meldet Fehler. Gibt zurück, ob es geklappt hat. */
 async function attempt(work) {
@@ -56,7 +58,7 @@ function openNew(people) {
 }
 
 export async function groupsView({ root, signal }) {
-  const { groups, people } = await api.get('/api/groups', { signal });
+  const [{ groups, people }, guest] = await Promise.all([api.get('/api/groups', { signal }), api.get('/api/rounds/guest', { signal })]);
   const invitations = groups.filter((g) => !g.joined);
   const joined = groups.filter((g) => g.joined);
   render(root, html`
@@ -65,7 +67,12 @@ export async function groupsView({ root, signal }) {
       ${invitations.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Einladungen</h2><ul class="list">${invitations.map(invitationRow)}</ul></section>` : ''}
       ${joined.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Gruppen</h2><ul class="list">${joined.map(groupRow)}</ul></section>` : ''}
       ${groups.length ? '' : emptyState({ title: 'Noch keine Gruppe', text: 'Legt eure Watchlists zusammen und seht, was ihr alle sehen wollt.' })}
+      <section class="stack stack--tight"><h2 class="shelf-title">Mit einem Gast</h2>
+        <p class="body-copy">Sucht zu zweit etwas aus. Dein Gast braucht kein Konto, nur den Link, und es zählen deine Dienste.</p>
+        <div class="row">${guest ? html`<a class="btn" href="#/finden/${guest}">Weiter suchen</a>` : findButtons}</div></section>
+      <div><a class="btn btn--quiet" href="#/entscheidungen">Deine Ja und Nein</a></div>
     </div>`);
+  mountFind(root, { guest: true });
   $('[data-new]', root).addEventListener('click', () => openNew(people));
 }
 
@@ -172,6 +179,9 @@ export async function groupView({ root, params, signal }) {
         <button type="button" class="btn" data-manage>Mitglieder</button></div>
       <div class="stack stack--loose">
         ${alone ? emptyState({ title: 'Noch macht niemand mit', text: group.people.length > 1 ? 'Sobald jemand zusagt, steht hier, was ihr sehen wollt.' : 'Lade unter „Mitglieder“ jemanden ein.' }) : html`
+          <section class="tonight-stage" aria-labelledby="find-title"><h2 class="section-title" id="find-title">Was schauen wir?</h2>
+            <p class="body-copy">${group.round ? 'Eure Suche läuft.' : 'Jeder wählt Genres und wischt für sich. Danach seht ihr, was ihr beide oder alle wollt.'}</p>
+            <div class="row">${group.round ? html`<a class="btn" href="#/finden/${group.round}">Zur Suche</a>` : findButtons}</div></section>
           ${all.length ? section(joined.length === 2 ? 'Wollt ihr beide' : 'Wollt ihr alle', all, html`<ul class="wall">${all.map((f) => card(f, ''))}</ul>`)
             : emptyState({ title: 'Noch kein gemeinsamer Titel', text: others.length ? 'Merke unten etwas vor, dann steht es hier.' : 'Was ihr alle auf der Watchlist habt, steht dann hier.' })}
           ${section('Wollen andere', others, html`<ul class="list">${others.map((f, i) => html`<li class="list-row">
@@ -180,6 +190,7 @@ export async function groupView({ root, params, signal }) {
             <button type="button" class="icon-btn group-add" data-add="${i}" aria-label="„${f.title}“ auch vormerken" title="Auch vormerken">${ICONS.watchlist}</button></li>`)}</ul>`)}
           ${section('Hast du vorgemerkt', mine, html`<ul class="wall">${mine.map((f) => card(f, share(f)))}</ul>`)}`}
       </div>`);
+    mountFind(root, { group_id: group.id });
     $('[data-manage]', root).addEventListener('click', () => openMembers(group, load));
     for (const btn of root.querySelectorAll('[data-add]')) {
       btn.addEventListener('click', async () => {
