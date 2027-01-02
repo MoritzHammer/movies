@@ -107,34 +107,40 @@ pub fn routes(app: Movies) -> Router {
     Router::new().route("/titles/{kind}/{tmdb_id}/ratings", get(show)).with_state(app)
 }
 
+async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Answer>> {
+    let Some(imdb_id) = titles::current(&app, &user, kind, tmdb_id).await?.imdb_id else { return Ok(Json(Answer::default())) };
+    let (ratings, hint) = ratings_of(&app, &imdb_id).await?;
+    Ok(Json(Answer { ratings, hint }))
+}
+
 /// Fragt je Titel höchstens einmal am Tag, denn kostenlos sind 1.000 Anfragen täglich.
 /// Bei einem Ausfall gelten die gespeicherten Werte.
-async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Answer>> {
-    let Some(omdb) = &app.omdb else { return Ok(Json(Answer::default())) };
-    let Some(imdb_id) = titles::current(&app, &user, kind, tmdb_id).await?.imdb_id else { return Ok(Json(Answer::default())) };
+/// Der Hinweis kommt nur, wenn auf dem Server etwas zu tun ist.
+pub async fn ratings_of(app: &Movies, imdb_id: &str) -> AppResult<(Ratings, Option<&'static str>)> {
+    let Some(omdb) = &app.omdb else { return Ok((Ratings::default(), None)) };
     let fresh = sqlx::query_as("SELECT imdb, rotten_tomatoes FROM outside_ratings WHERE imdb_id = ? AND fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')")
-        .bind(&imdb_id)
+        .bind(imdb_id)
         .fetch_optional(&app.kit.db)
         .await?;
     if let Some(ratings) = fresh {
-        return Ok(Json(Answer { ratings, hint: None }));
+        return Ok((ratings, None));
     }
-    match omdb.ratings(&imdb_id).await {
+    match omdb.ratings(imdb_id).await {
         Ok(ratings) => {
             sqlx::query(
                 "INSERT INTO outside_ratings (imdb_id, imdb, rotten_tomatoes) VALUES (?, ?, ?)
                  ON CONFLICT (imdb_id) DO UPDATE SET imdb = excluded.imdb, rotten_tomatoes = excluded.rotten_tomatoes, fetched_at = excluded.fetched_at",
             )
-            .bind(&imdb_id)
+            .bind(imdb_id)
             .bind(ratings.imdb)
             .bind(ratings.rotten_tomatoes)
             .execute(&app.kit.db)
             .await?;
-            Ok(Json(Answer { ratings, hint: None }))
+            Ok((ratings, None))
         }
         Err(failure) => {
-            let stored: Option<Ratings> = sqlx::query_as("SELECT imdb, rotten_tomatoes FROM outside_ratings WHERE imdb_id = ?").bind(&imdb_id).fetch_optional(&app.kit.db).await?;
-            Ok(Json(Answer { ratings: stored.unwrap_or_default(), hint: (failure == Failure::KeyRejected).then_some(KEY_REJECTED) }))
+            let stored: Option<Ratings> = sqlx::query_as("SELECT imdb, rotten_tomatoes FROM outside_ratings WHERE imdb_id = ?").bind(imdb_id).fetch_optional(&app.kit.db).await?;
+            Ok((stored.unwrap_or_default(), (failure == Failure::KeyRejected).then_some(KEY_REJECTED)))
         }
     }
 }

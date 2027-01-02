@@ -8,12 +8,23 @@ import { filmInfo, filmLink, openViewing, poster } from './film.js';
 
 const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
-/** Zeile über der Sammlung: eine Einladung, sonst der neueste Vorschlag zum Bewerten, sonst die neueste Staffel oder der neueste Film. Ohne Neues bleibt der Platz leer. */
+const roundText = ({ kind }) => `${kind === 'film' ? 'Film' : 'Serie'} finden`;
+
+const roundRow = (round) => html`
+  <li><a class="list-row" href="#/finden/${round.id}"><span class="grow film-main"><span class="list-row-title">${round.group}: ${roundText(round)}</span><span class="meta-label">${round.started_by} wartet auf deine Auswahl</span></span></a></li>`;
+
+/** Zeile über der Sammlung: eine Einladung, sonst eine Gruppe, die gerade sucht, sonst der neueste Vorschlag zum Bewerten, sonst die neueste Staffel oder der neueste Film. Ohne Neues bleibt der Platz leer. */
 export function mountNewsHint(el, news, onChanged) {
   const invitation = news?.invitations[0];
   if (invitation) {
     render(el, html`<div class="news-hint"><span class="grow film-main"><strong>Einladung: ${invitation.name}</strong><span class="meta-label">${invitation.owner} möchte eure Watchlists zusammenlegen</span></span>
       <a class="btn" href="#/gruppe/${invitation.id}">Ansehen</a></div>`);
+    return;
+  }
+  const round = news?.rounds?.[0];
+  if (round) {
+    render(el, html`<div class="news-hint"><span class="grow film-main"><strong>${round.group}: ${roundText(round)}</strong><span class="meta-label">${round.started_by} wartet auf deine Auswahl</span></span>
+      <a class="btn" href="#/finden/${round.id}">Mitmachen</a></div>`);
     return;
   }
   const film = news?.seen[0];
@@ -52,19 +63,20 @@ export async function newsView({ root, signal }) {
   const load = async () => {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
     const news = await api.get('/api/news', { signal });
-    const { invitations, seen, more, jellyfin, problem } = news;
+    const { invitations, rounds = [], seen, more, jellyfin, problem } = news;
     const fresh = freshTitles(news);
     render(root, html`
       <div class="page-head"><h1 class="section-title" tabindex="-1">Neu für dich</h1></div>
       <div class="stack stack--loose narrow">
         ${problem ? html`<div class="alert-box" role="alert">${problem} <a class="text-link" href="#/settings/dienste">Meine Dienste</a></div>` : ''}
         ${invitations.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Einladungen</h2><ul class="list">${invitations.map(invitationRow)}</ul></section>` : ''}
+        ${rounds.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Gruppen suchen</h2><ul class="list">${rounds.map(roundRow)}</ul></section>` : ''}
         ${seen.length ? html`<section class="stack stack--tight">
           <div class="row row--between"><h2 class="shelf-title">Aus Jellyfin</h2><button type="button" class="btn" data-hide-all>Alle ausblenden</button></div>
           <p class="body-copy">Tippe auf einen Titel und gib Sterne.${more ? ' Danach rücken weitere nach.' : ''}</p>
           <ul class="list">${seen.map(seenRow)}</ul></section>` : ''}
         ${fresh.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Neue Staffeln und Filme</h2><ul class="list">${fresh.map(freshRow)}</ul></section>` : ''}
-        ${!invitations.length && !seen.length && !fresh.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln und Filme und was du in Jellyfin fertig geschaut hast' : ', neue Staffeln deiner Serien und neue Teile deiner Filmreihen'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
+        ${!invitations.length && !rounds.length && !seen.length && !fresh.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln und Filme und was du in Jellyfin fertig geschaut hast' : ', neue Staffeln deiner Serien und neue Teile deiner Filmreihen'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
       </div>`);
 
     const reload = async () => { await load(); $('h1', root)?.focus({ preventScroll: true }); };

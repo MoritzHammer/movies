@@ -18,7 +18,8 @@ use crate::{
     tmdb::{Kind, Title},
     Movies,
 };
-use lists::{Entry, List, LISTS};
+use lists::{List, LISTS};
+pub use lists::Entry;
 
 const PARALLEL: usize = 8;
 /// So lange gelten Name und Plakat eines Listenfilms.
@@ -50,6 +51,24 @@ const GENRES: [(i64, &str); 18] = [
     (37, "Western"),
 ];
 
+/// Genres von Serien. Horror und Thriller führt TMDB dort nicht, Nachrichten und Talkshows fehlen mit Absicht.
+const SHOW_GENRES: [(i64, &str); 14] = [
+    (10759, "Action & Adventure"),
+    (16, "Animation"),
+    (99, "Dokumentarfilm"),
+    (18, "Drama"),
+    (10751, "Familie"),
+    (10762, "Kids"),
+    (35, "Komödie"),
+    (80, "Krimi"),
+    (9648, "Mystery"),
+    (10764, "Reality"),
+    (10765, "Sci-Fi & Fantasy"),
+    (10766, "Soap"),
+    (10768, "War & Politics"),
+    (37, "Western"),
+];
+
 pub fn routes(app: Movies) -> Router {
     Router::new()
         .route("/discover", get(overview))
@@ -66,9 +85,29 @@ struct Choice {
 }
 
 #[derive(Serialize)]
-struct Genre {
+pub struct Genre {
     id: i64,
     name: &'static str,
+}
+
+/// Genres mit Nummer und Namen, wie TMDB sie nennt.
+pub fn genre_names(kind: Kind) -> &'static [(i64, &'static str)] {
+    match kind {
+        Kind::Film => &GENRES,
+        Kind::Serie => &SHOW_GENRES,
+    }
+}
+
+/// Zur Auswahl, auch dort auf Deutsch, wo TMDB es nicht ist.
+pub fn genres(kind: Kind) -> Vec<Genre> {
+    let german = |name| match name {
+        "Action & Adventure" => "Action und Abenteuer",
+        "Sci-Fi & Fantasy" => "Science-Fiction und Fantasy",
+        "War & Politics" => "Krieg und Politik",
+        "Kids" => "Kinder",
+        other => other,
+    };
+    genre_names(kind).iter().map(|&(id, name)| Genre { id, name: german(name) }).collect()
 }
 
 #[derive(Serialize)]
@@ -83,7 +122,7 @@ struct Overview {
 async fn overview(_: CurrentUser) -> Json<Overview> {
     let lists = [Choice { id: TMDB, label: "TMDB" }].into_iter().chain(LISTS.iter().map(|l| Choice { id: &l.id, label: &l.label })).collect();
     let oldest = LISTS.iter().flat_map(|l| &l.entries).filter_map(|e| e.year).min().unwrap_or(1900);
-    Json(Overview { lists, oldest, genres: GENRES.map(|(id, name)| Genre { id, name }).into() })
+    Json(Overview { lists, oldest, genres: genres(Kind::Film) })
 }
 
 /// Ein Film einer Liste, wie der Nutzer ihn sieht.
@@ -171,7 +210,7 @@ async fn mine(app: &Movies, user: &CurrentUser, entries: &[Entry]) -> AppResult<
 }
 
 /// Holt Namen und Plakate, die fehlen oder zu alt sind. Fällt TMDB aus, bleibt die Liste mit dem lesbar, was da ist.
-async fn refresh(app: &Movies, entries: &[Entry]) -> AppResult<Option<String>> {
+pub async fn refresh(app: &Movies, entries: &[Entry]) -> AppResult<Option<String>> {
     let old: Vec<(Kind, i64)> = sqlx::query_as(
         "SELECT value ->> 'kind' AS kind, value ->> 'id' AS tmdb_id FROM json_each(?1) WHERE NOT EXISTS (SELECT 1 FROM list_titles l
             WHERE l.kind = value ->> 'kind' AND l.tmdb_id = value ->> 'id' AND l.fetched_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2))",
@@ -314,7 +353,7 @@ async fn known(app: &Movies, user: &CurrentUser, not: Option<i64>) -> AppResult<
 }
 
 /// Zufallszahl von 0 bis unter `below`. SQLite würfelt, das spart eine Abhängigkeit.
-async fn random(app: &Movies, below: usize) -> AppResult<usize> {
+pub async fn random(app: &Movies, below: usize) -> AppResult<usize> {
     let number: i64 = sqlx::query_scalar("SELECT (random() & 0x7fffffffffffffff) % ?").bind(below as i64).fetch_one(&app.kit.db).await?;
     Ok(number as usize)
 }

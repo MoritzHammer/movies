@@ -79,10 +79,10 @@ createServer((req, res) => {
     const hit = FILMS.find((f) => pathname === `/find/${IMDB[f.id]}`);
     return send(200, { movie_results: hit?.kind === 'movie' ? [hit] : [], tv_results: hit?.kind === 'tv' ? [hit] : [] });
   }
-  // „Heat“ und Serien laufen irgendwo, alles andere nirgends. „Metropolis“ meldet einen Fehler.
+  // „Heat“, „Serienfilm“ und Serien laufen irgendwo, alles andere nirgends. „Metropolis“ meldet einen Fehler.
   if (pathname.endsWith('/watch/providers')) {
     if (pathname === '/movie/19/watch/providers') return send(503, { status_code: 9, success: false });
-    return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') ? { DE: OFFERS } : {} });
+    return send(200, { results: pathname.startsWith('/tv/') || pathname.startsWith('/movie/949/') || /^\/movie\/10\d\d\//.test(pathname) ? { DE: OFFERS } : {} });
   }
   if (pathname.startsWith('/watch/providers/')) return send(200, { results: Object.keys(SERVICES).map((name, i) => ({ ...offer(name), display_priority: 0, display_priorities: { DE: i } })) });
   // Al Pacino spielt auch in allen Serienfilmen, Michael Mann führt nur bei zwei Filmen Regie. Bei Bryan Cranston fällt TMDB aus.
@@ -90,6 +90,13 @@ createServer((req, res) => {
   if (pathname.endsWith('/movie_credits')) {
     const films = FILMS.filter((f) => f.id === 949 || f.id === 78 || (pathname === '/person/1158/movie_credits' && (f.id >= 1000 && f.id < 1025 || f.id === 1)));
     return send(200, pathname === '/person/638/movie_credits' ? { cast: [], crew: films.map((f) => ({ ...f, job: 'Director' })) } : { cast: films, crew: [] });
+  }
+  // „Finde Film“ und „Finde Serie“, erkennbar an den Genres, die nicht kommen sollen. Horror findet nichts.
+  if (pathname.startsWith('/discover/') && searchParams.get('without_genres')?.split(',').includes('10763')) {
+    const wanted = searchParams.get('with_genres')?.split('|').map(Number);
+    const results = FILMS.filter((f) => pathname.endsWith(f.kind) && ![1, 19, 990].includes(f.id)).map((f) => ({ ...f, genre_ids: f.id === 949 ? [80, 18] : f.id % 2 ? [35] : [28, 10759, 18] }))
+      .filter((f) => !wanted || f.genre_ids.some((id) => wanted.includes(id)));
+    return send(200, { page: 1, results, total_pages: 1 });
   }
   // Zum Entdecken: Bestbewertete ohne den Film ohne Plakat, je Genre nur „Blade Runner 2049“. Den importiert kein anderer Test: Was hier vorgemerkt und gelöscht wird, käme dort nicht zurück.
   if (pathname === '/movie/top_rated' || pathname === '/discover/movie') {

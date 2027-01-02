@@ -227,6 +227,8 @@ async fn forget_unused(app: &Movies) -> AppResult<()> {
     .await?;
     // Angaben zu Bestenlisten werden beim Ansehen erneuert. Sieht die lange niemand an, müssen sie weg.
     sqlx::query("DELETE FROM list_titles WHERE fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-5 months')").execute(&app.kit.db).await?;
+    sqlx::query("DELETE FROM rounds WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days')").execute(&app.kit.db).await?;
+    sqlx::query("UPDATE decisions SET genres = NULL WHERE genres IS NOT NULL AND decided_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-5 months')").execute(&app.kit.db).await?;
     sqlx::query("DELETE FROM people WHERE NOT EXISTS (SELECT 1 FROM title_people WHERE person_id = people.id)").execute(&app.kit.db).await?;
     sqlx::query("DELETE FROM outside_ratings WHERE fetched_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1) AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.imdb_id = outside_ratings.imdb_id)")
         .bind(MAX_AGE)

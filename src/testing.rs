@@ -21,7 +21,7 @@ const BLUE: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x
 
 fn heat() -> Value {
     json!({ "adult": false, "id": 949, "title": "Heat", "original_title": "Heat", "original_language": "en",
-        "overview": "", "release_date": "1995-12-15", "poster_path": "/heat.jpg", "vote_average": 7.9, "vote_count": 7000 })
+        "overview": "", "release_date": "1995-12-15", "poster_path": "/heat.jpg", "vote_average": 7.9, "vote_count": 7000, "genre_ids": [80, 18] })
 }
 
 fn breaking_bad() -> Value {
@@ -84,15 +84,21 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
 
 /// Zum Entdecken gibt es nur zwei Filme, auf jeder Seite dieselben.
 async fn two_films() -> Json<Value> {
-    Json(json!({ "page": 1, "total_pages": 3, "results": [heat(), { "id": 950, "title": "Bald", "release_date": "2998-01-01" }] }))
+    Json(json!({ "page": 1, "total_pages": 3, "results": [heat(), { "id": 950, "title": "Bald", "release_date": "2998-01-01", "genre_ids": [18] }] }))
 }
 
-/// Nach Jahren gefiltert nur das, was hineinpasst.
+/// Nach Jahren und Genres gefiltert nur das, was hineinpasst. Bei Diensten läuft nur etwas auf Netflix.
 async fn discover(Query(query): Query<HashMap<String, String>>) -> Json<Value> {
     let Json(mut found) = two_films().await;
     let limit = |key: &str, open: &str| query.get(key).cloned().unwrap_or(open.into());
     let (from, to) = (limit("primary_release_date.gte", "0"), limit("primary_release_date.lte", "9"));
     found["results"].as_array_mut().unwrap().retain(|f| (from.as_str()..=to.as_str()).contains(&f["release_date"].as_str().unwrap()));
+    if let Some(genres) = query.get("with_genres").filter(|_| query.contains_key("without_genres")) {
+        found["results"].as_array_mut().unwrap().retain(|f| f["genre_ids"].as_array().unwrap().iter().any(|id| genres.split('|').any(|g| g == id.to_string())));
+    }
+    if query.get("with_watch_providers").is_some_and(|ids| ids.split('|').all(|id| id != "8")) {
+        found["results"] = json!([]);
+    }
     Json(found)
 }
 
@@ -244,6 +250,7 @@ pub async fn serve(router: Router) -> String {
 pub async fn fake_tmdb() -> String {
     let router = Router::new().route("/{kind}/{id}", get(title)).route("/person/{id}", get(person)).route("/person/{id}/movie_credits", get(movie_credits)).route("/search/movie", get(search_films))
         .route("/search/tv", get(search_shows)).route("/movie/top_rated", get(two_films)).route("/discover/movie", get(discover))
+        .route("/discover/tv", get(|| async { Json(json!({ "page": 1, "total_pages": 1, "results": [with(breaking_bad(), json!({ "genre_ids": [18, 80] }))] })) }))
         .route("/find/{id}", get(find))
         .route("/{kind}/{id}/watch/providers", get(providers))
         .route("/watch/providers/{kind}", get(services))
