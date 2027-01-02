@@ -1,4 +1,4 @@
-// Entdecken, nach dem Vorbild der Bibliothek: Neues zu Gesehenem, Überraschungsfilm, auf Wunsch nach Genre, Verfügbares von der Watchlist und Bestenlisten.
+// Entdecken, nach dem Vorbild der Bibliothek: Neues zu Gesehenem, Bewertungen von Letterboxd, Überraschungsfilm, auf Wunsch nach Genre, Verfügbares von der Watchlist und Bestenlisten.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
@@ -7,6 +7,7 @@ import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
 import { freshPart, freshTitles } from './news.js';
 import { mountFind } from './start-round.js';
 import { justWatch, loadShelf } from './streaming.js';
+import { stars } from './rated.js';
 import { mountYears, yearsText } from './years.js';
 
 const FIRST = 12; // So viele Plakate stehen ohne „Alle“ da.
@@ -108,6 +109,37 @@ async function mountNew(el, signal) {
   draw();
 }
 
+const myPart = (f) => (f.rating ? `Du ${stars(f.rating)} ★` : f.seen ? 'Schon gesehen' : f.watchlist ? 'Auf der Watchlist' : '');
+
+const ratedCard = (f) => html`
+  <li><a href="${filmLink(f)}">${poster(f, 'w342')}<span class="fresh-text"><strong>${f.title}</strong>
+    ${f.by.map((by) => html`<span><span class="visually-hidden">Bewertung von </span>${by.name} <b class="by-stars">${stars(by.rating)} ★</b></span>`)}
+    ${myPart(f) && html`<span class="meta-label">${myPart(f)}</span>`}
+    <span class="meta-label">${new Date(`${f.by[0].day}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span></a></li>`;
+
+/** Was die Leute, denen man bei Letterboxd folgt, zuletzt bewertet haben. */
+async function mountPeople(el, signal) {
+  render(el, html`<p class="meta-label discover-wait" role="status">Ich sehe nach, was sie bewertet haben …</p>`);
+  let found;
+  try {
+    found = await api.get('/api/discover/people', { signal });
+  } catch (err) {
+    if (!signal.aborted) render(el, html`<div class="alert-box" role="alert">${err.message}</div>`);
+    return;
+  }
+  if (signal.aborted) return;
+  const { people, films, problem } = found;
+  const manage = (label) => html`<a class="btn btn--quiet" href="#/settings/werkzeuge?sec=sec-letterboxd-leute">${label}</a>`;
+  const draw = () => {
+    const shown = kept.all.has('leute') ? films : films.slice(0, FIRST_NEW);
+    render(el, films.length ? html`${problem ? html`<div class="alert-box" role="alert">${problem} Bis dahin fehlen einige Plakate.</div>` : ''}<ul class="wall">${shown.map(ratedCard)}</ul>
+      <div class="row">${shown.length < films.length ? html`<button type="button" class="btn" data-all>Alle ${films.length} anzeigen</button>` : ''}${manage('Leute verwalten')}</div>`
+      : html`<p class="body-copy">${people ? 'Von deinen Leuten gibt es dort gerade keine Bewertungen.' : 'Trag einmal ein, wem du bei Letterboxd folgst, dann stehen ihre Bewertungen hier.'}</p><div>${manage(people ? 'Leute verwalten' : 'Leute eintragen')}</div>`);
+    $('[data-all]', el)?.addEventListener('click', () => { kept.all.add('leute'); draw(); el.querySelectorAll('.wall a')[FIRST_NEW].focus(); });
+  };
+  draw();
+}
+
 /** Nur Vorgemerktes, das noch nicht angefangen ist und bei den eigenen Diensten, IPTV oder Jellyfin läuft. */
 async function mountShelf(el, signal) {
   render(el, html`<p class="meta-label discover-wait" role="status">Ich sehe nach, was wo läuft …</p>`);
@@ -176,6 +208,7 @@ export async function discoverView({ root, signal }) {
         <div class="row"><button type="button" class="btn" data-find="film">Finde Film</button><button type="button" class="btn" data-find="serie">Finde Serie</button></div>
         <div class="row"><a class="btn btn--quiet" href="#/heute">Drei Tipps nach Zeit</a><a class="btn btn--quiet" href="#/gruppen">Mit anderen suchen</a></div></section>
       ${section('neu', 'Neu für dich', 'Neue Staffeln und Filme zu dem, was du kennst', html`<div class="stack" data-new></div>`, closed)}
+      ${section('leute', 'Von Letterboxd', 'Was die Leute bewerten, denen du folgst', html`<div class="stack" data-people></div>`, closed)}
       ${section('ueberraschung', 'Überraschungsfilm', 'Ein guter Film, der dir noch fehlt', html`
         <div class="discover-bar"><select class="select" data-source aria-label="Woher">${SOURCES.map(option)}<optgroup label="Nach Genre">${genres.map((g) => option([`genre:${g.id}`, g.name]))}</optgroup></select>
           <button type="button" class="btn btn--primary" data-draw>Film ziehen</button></div><div data-drawn aria-live="polite"></div>`, closed)}
@@ -199,5 +232,5 @@ export async function discoverView({ root, signal }) {
     const [, genre] = source.value.split(':');
     return genre ? [`/api/discover/genres/${genre}`, {}] : ['/api/discover/surprise', { quelle: source.value }];
   }, signal);
-  await Promise.all([mountNew($('[data-new]', root), signal), mountShelf($('[data-shelf]', root), signal), mountLists(root, { lists, oldest }, signal)]);
+  await Promise.all([mountNew($('[data-new]', root), signal), mountPeople($('[data-people]', root), signal), mountShelf($('[data-shelf]', root), signal), mountLists(root, { lists, oldest }, signal)]);
 }
