@@ -310,3 +310,12 @@ async fn bewertungen_der_leute_gehen_ohne_tmdb() {
     assert_eq!((&shown["films"][0]["title"], &shown["films"][0]["by"][0]["rating"]), (&json!("Ohne Titel"), &json!(9)));
     assert!(shown["problem"].as_str().unwrap().contains("TMDB"));
 }
+
+#[tokio::test]
+async fn nachgetragenes_kommt_aus_dem_feed_nicht_doppelt() {
+    let (feed, _, app) = app("feed-nachgetragen").await;
+    log(&app, "2025", 8).await;
+    feed.set(&[(1, "2025-03-02", "3.0"), (2, "2026-01-02", "4.0")]);
+    assert_eq!(connect(&app, "alice").await.1["new"], 1);
+    assert_eq!(diary(&app, "alice").await, [day("2026-01-02", 8), day("2025", 8)]);
+}

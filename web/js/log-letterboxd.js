@@ -3,13 +3,15 @@
 // denn dort wäre sie öffentlich. Nur für Filme: Letterboxd führt zwar einige Miniserien,
 // aber welche, lässt sich ohne Zugang zu Letterboxd nicht erkennen.
 import { toast } from '/kit/js/ui.js';
+import { isDay } from './film.js';
 
 // Ein iPad meldet sich als Mac, hat aber einen Bildschirm zum Tippen.
 const hasApp = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /** entry ist eine Sichtung. Der Tag bleibt genau der aus Movies, daran erkennt der Feed sie wieder. */
 export function letterboxdUrl(film, entry) {
-  if (!hasApp()) return `https://letterboxd.com/tmdb/${film.tmdb_id}/`;
+  // Ohne genauen Tag nur die Filmseite: Das Formular setzte sonst einen ein.
+  if (!hasApp() || !isDay(entry.watched_on)) return `https://letterboxd.com/tmdb/${film.tmdb_id}/`;
   const again = film.viewings?.some((v) => v.watched_on < entry.watched_on) ?? film.seen;
   // Der Originaltitel, weil Letterboxd Filme nicht unter ihrem deutschen Namen führt.
   const values = { name: film.original_title, date: entry.watched_on, ...(entry.rating && { rating: entry.rating / 2 }), ...(again && { rewatch: true }) };

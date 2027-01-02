@@ -191,7 +191,7 @@ async fn tidy(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
             remember(&mut tx, &user, title_id, None, &before).await?;
             // Wer den Titel heute noch sieht, soll ihn auch über Letterboxd wieder eintragen können.
             sqlx::query(
-                "UPDATE corrections SET day = MAX(date('now', 'localtime', '-1 day'), (SELECT MAX(watched_on) FROM viewings WHERE id IN (SELECT value FROM json_each(?))))
+                "UPDATE corrections SET day = MAX(date('now', 'localtime', '-1 day'), (SELECT MAX(seen_by) FROM viewings WHERE id IN (SELECT value FROM json_each(?))))
                  WHERE user_id = ? AND title_id = ?",
             )
             .bind(serde_json::to_string(&viewings)?)

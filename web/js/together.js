@@ -5,7 +5,8 @@ import { toast } from '/kit/js/ui.js';
 import { filmLink, isOwn, openViewing, poster } from './film.js';
 import { positionText, savePosition } from './position.js';
 
-const day = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+/** Eine Sichtung, kein Stand. Ohne Datum nachgetragen ist watched_on leer, aber da. */
+const isSeen = (o) => o.watched_on !== null;
 
 /** Auswahl, wer dabei war. Ohne Freunde und Gruppen bleibt der Platz leer. read() gibt die Gewählten zurück, oder nichts, wenn es keine Auswahl gab. */
 export function mountCompanions(el, film) {
@@ -33,15 +34,15 @@ const offered = (o) => positionText({ kind: o.kind, runtime: o.runtime, at_seaso
 const mine = (o) => positionText({ kind: o.kind, runtime: o.runtime, at_season: o.my_season, at_episode: o.my_episode, at_minute: o.my_minute });
 
 /** „Staffel 5, Folge 14“ oder „Staffel 5 gesehen am 2. Januar 2027“ */
-export const offerText = (o) => (o.watched_on ? `${o.season ? `Staffel ${o.season} gesehen` : o.kind === 'serie' ? 'Ganze Serie gesehen' : 'Gesehen'} am ${day(o.watched_on)}` : offered(o));
+export const offerText = (o) => (isSeen(o) ? `${o.season ? `Staffel ${o.season} gesehen` : o.kind === 'serie' ? 'Ganze Serie gesehen' : 'Gesehen'}${isDay(o.watched_on) ? ` am ${dayText(o.watched_on)}` : o.watched_on ? ` ${o.watched_on}` : ''}` : offered(o));
 
-export const takeLabel = (o) => (o.watched_on ? 'Eintragen' : 'Übernehmen');
+export const takeLabel = (o) => (isSeen(o) ? 'Eintragen' : 'Übernehmen');
 
 /** Zeile eines Angebots. Auf der Seite des Titels (alone) ohne Plakat und Namen. Die Knöpfe verbindet bindOffers. */
 export const offerRow = (o, i, alone = false) => {
   const text = html`<span class="grow film-main"><span class="list-row-title">${alone ? `Mit ${o.friend} geschaut?` : o.title}</span>
     <span class="meta-label">${alone ? '' : `Mit ${o.friend}: `}${offerText(o)}</span>
-    ${mine(o) && !o.watched_on ? html`<span class="meta-label">Dein Stand: ${mine(o)}</span>` : ''}</span>`;
+    ${mine(o) && !isSeen(o) ? html`<span class="meta-label">Dein Stand: ${mine(o)}</span>` : ''}</span>`;
   return html`<li class="list-row together-row">${alone ? text : html`<a class="grow film-link" href="${filmLink(o)}">${poster(o)}${text}</a>`}
     <span class="row"><button type="button" class="btn" data-take="${i}" aria-label="„${o.title}“ mit ${o.friend} ${takeLabel(o).toLowerCase()}">${takeLabel(o)}</button><button type="button" class="btn btn--quiet" data-refuse="${i}" aria-label="„${o.title}“ mit ${o.friend} ablehnen">Ablehnen</button></span></li>`;
 };
@@ -76,7 +77,7 @@ export function bindOffers(root, offers, onChanged) {
     const o = offers[btn.dataset.take];
     btn.addEventListener('click', () => {
       // Gesehenes geht durch das gewohnte Fenster, damit man gleich eigene Sterne geben kann.
-      if (o.watched_on) openViewing({ film: { ...o, id: null }, onChanged });
+      if (isSeen(o)) openViewing({ film: { ...o, id: null }, onChanged });
       else run(btn, async () => { await savePosition(o, standOf(o)); toast(`„${o.title}“: ${offerText(o)} übernommen.`, { kind: 'ok', ...undo(() => undoTake(o)) }); });
     });
   }

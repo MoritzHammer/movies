@@ -362,6 +362,7 @@ a:has(.poster) { -webkit-user-drag: none; }
 .swipe-card.is-moving { transition: none; cursor: grabbing; }
 .swipe-card.is-yes { transform: translateX(110%) rotate(8deg); opacity: 0; }
 .swipe-card.is-no { transform: translateX(-110%) rotate(-8deg); opacity: 0; }
+.swipe-card.is-seen { transform: translateY(-40%); opacity: 0; }
 .swipe-card .poster { display: block; justify-self: center; width: min(60%, 22dvh); border-radius: var(--radius-md); pointer-events: none; }
 .swipe-text { display: grid; gap: var(--space-1); text-align: center; }
 .swipe-where { font-size: var(--text-sm); font-weight: 700; }
@@ -373,6 +374,10 @@ a:has(.poster) { -webkit-user-drag: none; }
 .swipe-actions { position: sticky; bottom: var(--space-3); z-index: var(--z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-2); background: var(--paper); }
 .swipe-actions .btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; font-size: var(--text-md); }
 .swipe-actions .btn:not(.btn--primary) { background: var(--paper); }
+/* Vier Knöpfe passen ab 320 px nebeneinander, wenn das Zeichen über dem Wort steht. */
+.swipe-actions--seen { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr); }
+.swipe-actions--seen .btn { flex-direction: column; gap: 2px; padding-inline: var(--space-1); font-size: var(--text-sm); }
+.swipe-actions--seen .swipe-back { padding-inline: var(--space-3); }
 .swipe-actions svg { flex: none; width: 20px; height: 20px; }
 .swipe-actions .is-near { background: var(--red); border-color: var(--red); color: var(--on-color); }
 .swipe-actions .btn--primary.is-near { background: var(--green); border-color: var(--green); }
@@ -412,6 +417,17 @@ a:has(.poster) { -webkit-user-drag: none; }
   .tier-films:not(:empty) { min-height: 120px; }
   .tier-targets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/* Nachtragen: Plakate zum Antippen, darunter die Sterne für das zuletzt Angetippte, am Handy über der unteren Leiste. */
+.catchup-bar { display: grid; gap: var(--space-3); }
+.catchup-film { display: block; position: relative; width: 100%; border-radius: var(--radius-md); -webkit-touch-callout: none; }
+.catchup-film .badge { position: absolute; left: 0; bottom: 0; border-radius: 0 var(--radius-md) 0 var(--radius-md); }
+.catchup-film[aria-pressed="true"] .poster { outline: 3px solid var(--green); outline-offset: -1px; }
+.catchup-last { position: sticky; bottom: var(--space-4); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); background: var(--paper); border: 1px solid var(--ink); border-radius: var(--radius-md); }
+.catchup-last[hidden] { display: none; }
+.catchup-last .list-row-title { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 960px) { .catchup-last { bottom: calc(82px + env(safe-area-inset-bottom)); } }
+@media (min-width: 641px) { .catchup-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; } }
 
 /* Bunt: eigene Flächen gehen mit den Tönen des Kits mit. */
 .is-bunt .kpi, .is-bunt .news-hint, .is-bunt .memory { background: var(--bunt-surface-blue); }

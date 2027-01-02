@@ -17,6 +17,8 @@ struct Existing {
     id: i64,
     title_id: i64,
     watched_on: String,
+    /// Der späteste Tag, an dem es gewesen sein kann. Bei einem genauen Tag derselbe.
+    seen_by: String,
     rating: Option<i64>,
     note: Option<String>,
     source: Option<String>,
@@ -26,6 +28,11 @@ struct Existing {
 impl Existing {
     fn from_letterboxd(&self) -> bool {
         self.source.as_deref().is_some_and(|s| s.starts_with("letterboxd"))
+    }
+
+    /// Derselbe Tag, oder nachgetragen ohne genauen Tag und der Tag passt dazu.
+    fn covers(&self, date: &String) -> bool {
+        self.watched_on <= *date && *date <= self.seen_by
     }
 
     /// Was Letterboxd ersetzen darf: IMDb immer, die eigene Bewertung ohne Tag nur durch einen Tagebucheintrag.
@@ -112,7 +119,7 @@ pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)])
     let mut plan = Plan::default();
     let total = rows.len();
     let rows: Vec<(i64, &Row)> = rows.iter().filter_map(|&(title_id, row)| Some((rules.apply(title_id, &row.date)?, row))).collect();
-    let existing: Vec<Existing> = sqlx::query_as("SELECT id, title_id, watched_on, rating, note, source, import_key FROM viewings WHERE user_id = ? AND deleted_at IS NULL")
+    let existing: Vec<Existing> = sqlx::query_as("SELECT id, title_id, watched_on, seen_by, rating, note, source, import_key FROM viewings WHERE user_id = ? AND deleted_at IS NULL")
         .bind(user_id)
         .fetch_all(&mut *db)
         .await?;
@@ -138,7 +145,7 @@ pub async fn plan(db: &mut SqliteConnection, user_id: i64, rows: &[(i64, &Row)])
             imdb(&mut plan, title_id, &from_imdb, have);
         } else if let (true, Some(row)) = (have.is_empty(), from_imdb.first()) {
             // Beide Dateien auf einmal wirken wie erst IMDb, dann Letterboxd.
-            let first = Existing { id: 0, title_id, watched_on: row.date.clone(), rating: row.rating, note: None, source: Some("imdb".into()), import_key: None };
+            let first = Existing { id: 0, title_id, watched_on: row.date.clone(), seen_by: row.date.clone(), rating: row.rating, note: None, source: Some("imdb".into()), import_key: None };
             letterboxd(&mut plan, title_id, &from_letterboxd, &[first]);
             plan.remove.retain(|&id| id != 0);
         } else {
@@ -181,8 +188,11 @@ fn letterboxd(plan: &mut Plan, title_id: i64, rows: &[&Row], have: &[Existing]) 
 
     if by_viewing {
         let mut keys = HashSet::new();
+        // Ein Eintrag ohne genauen Tag steht nur für eine Sichtung aus der Datei.
+        let mut used = HashSet::new();
         for row in viewings {
-            let same = have.iter().find(|e| e.import_key.as_deref() == Some(&row.key)).or_else(|| kept.iter().copied().find(|e| e.watched_on == row.date));
+            let same_day = || kept.iter().copied().find(|e| e.watched_on == row.date && e.seen_by == row.date);
+            let same = have.iter().find(|e| e.import_key.as_deref() == Some(&row.key)).or_else(same_day).or_else(|| kept.iter().copied().find(|e| e.covers(&row.date) && used.insert(e.id)));
             if let Some(entry) = same {
                 plan.fill(entry, row.rating, row.note.as_ref());
             } else if !keys.insert(&row.key) {
@@ -276,7 +286,7 @@ impl Plan {
             sqlx::query(
                 "INSERT INTO viewings (user_id, title_id, watched_on, rating, note, source, import_key) VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (user_id, import_key) WHERE import_key IS NOT NULL DO UPDATE SET deleted_at = NULL, title_id = excluded.title_id,
-                    watched_on = excluded.watched_on, rating = excluded.rating, note = excluded.note, source = excluded.source",
+                    watched_on = excluded.watched_on, vague = NULL, rating = excluded.rating, note = excluded.note, source = excluded.source",
             )
             .bind(user_id)
             .bind(new.title_id)

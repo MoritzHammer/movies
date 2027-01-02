@@ -112,9 +112,9 @@ async fn new_seasons(app: &Movies, user: &CurrentUser) -> AppResult<Vec<NewSeaso
          FROM title_seasons s JOIN titles t ON t.id = s.title_id
          LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = ?1
          WHERE s.air_date <= date('now', 'localtime')
-            AND s.air_date > (SELECT MIN(v.watched_on) FROM viewings v WHERE v.title_id = t.id AND v.user_id = ?1 AND v.deleted_at IS NULL)
+            AND s.air_date > (SELECT MIN(v.seen_by) FROM viewings v WHERE v.title_id = t.id AND v.user_id = ?1 AND v.deleted_at IS NULL)
             AND NOT EXISTS (SELECT 1 FROM viewings v WHERE v.title_id = t.id AND v.user_id = ?1 AND v.deleted_at IS NULL
-                AND (v.season >= s.season OR (v.season IS NULL AND v.watched_on >= s.air_date)))
+                AND (v.season >= s.season OR (v.season IS NULL AND v.seen_by >= s.air_date)))
             AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.user_id = ?1 AND d.source = 'staffel' AND d.kind = t.kind
                 AND d.tmdb_id = t.tmdb_id AND d.season >= s.season)
             AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = t.id AND w.user_id = ?1 AND w.deleted_at IS NULL AND w.state = 'abgebrochen')
@@ -142,7 +142,7 @@ async fn open(app: &Movies, user: &CurrentUser) -> AppResult<Result<Vec<Open>, S
          SELECT * FROM plays p WHERE p.day IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM viewings v JOIN titles t ON t.id = v.title_id
                 WHERE v.user_id = ?1 AND v.deleted_at IS NULL AND t.kind = p.kind AND t.tmdb_id = p.tmdb_id
-                    AND (v.season IS NULL OR v.season = p.season) AND v.watched_on >= date(p.day, '-1 day'))
+                    AND (v.season IS NULL OR v.season = p.season) AND v.seen_by >= date(p.day, '-1 day'))
             AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.user_id = ?1 AND d.source = 'jellyfin' AND d.kind = p.kind
                 AND d.tmdb_id = p.tmdb_id AND d.season = COALESCE(p.season, 0) AND d.day >= p.day)
             AND NOT EXISTS (SELECT 1 FROM corrections c JOIN titles t ON t.id = c.title_id WHERE c.user_id = ?1 AND t.kind = p.kind AND t.tmdb_id = p.tmdb_id AND c.day >= p.day)
@@ -411,5 +411,15 @@ mod tests {
         let (_, app) = app_with("news-ausfall", UNREACHABLE.into()).await;
         jellyfin_login(&app, "alice", "Alice").await;
         assert!(short(&news(&app, "alice").await).is_empty());
+    }
+
+    /// Eine ganze Serie ohne Tag nachgetragen: Alle erschienenen Staffeln gelten als gesehen.
+    #[tokio::test]
+    async fn nachgetragene_serie_meldet_keine_alten_staffeln() {
+        let (_, app) = app("news-nachgetragen").await;
+        log(&app, "alice", show(None, "")).await;
+        assert_eq!(news(&app, "alice").await["seasons"], json!([]));
+        let (_, diary) = call(&app, "alice", "GET", "/api/diary", None).await;
+        assert!(diary[0]["episodes"].as_i64().unwrap() > 0);
     }
 }

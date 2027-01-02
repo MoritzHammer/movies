@@ -4,7 +4,7 @@ import { $, html, render } from '/kit/js/dom.js';
 import { starsText } from '/kit/js/stars.js';
 import { toast } from '/kit/js/ui.js';
 import { openCorrect, removeTitle } from './correct.js';
-import { filmFacts, isOwn, openViewing, poster } from './film.js';
+import { dayText, filmFacts, isOwn, openViewing, poster, seenText } from './film.js';
 import { openLetterboxd } from './log-letterboxd.js';
 import { openOwn } from './own.js';
 import { peopleList } from './person.js';
@@ -13,8 +13,6 @@ import { mountProviders } from './providers.js';
 import { loadRatings, ratingsLine } from './ratings.js';
 import { openShare } from './share.js';
 import { latest, mountStatus, nextSeason } from './status.js';
-
-const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
 /** Offline hilft das gespeicherte Tagebuch, wenn der Titel darin steht. */
 async function fromDiary({ kind, id }, signal, err) {
@@ -25,7 +23,7 @@ async function fromDiary({ kind, id }, signal, err) {
 
 const viewingRow = (v) => html`
   <li><button type="button" class="list-row" data-id="${v.id}" title="Eintrag bearbeiten">
-    <span class="grow film-main"><span class="list-row-title">${date(v.watched_on)}</span>
+    <span class="grow film-main"><span class="list-row-title">${dayText(v.watched_on)}</span>
       ${v.season ? html`<span class="meta-label">Staffel ${v.season}</span>` : ''}
       ${v.note ? html`<span class="body-copy">${v.note}</span>` : ''}</span>
     ${starsText(v.rating)}
@@ -38,7 +36,7 @@ const seasonRows = (film) => {
   return Array.from({ length: count }, (_, i) => i + 1).map((season) => {
     const entry = latest(film.viewings, season);
     return html`<li><button type="button" class="list-row" data-rate="${season}">
-      <span class="grow film-main"><span class="list-row-title">Staffel ${season}</span>${entry ? html`<span class="meta-label">Gesehen am ${date(entry.watched_on)}</span>` : ''}</span>
+      <span class="grow film-main"><span class="list-row-title">Staffel ${season}</span>${entry ? html`<span class="meta-label">${seenText(entry.watched_on)}</span>` : ''}</span>
       ${season === next && !film.state ? html`<span class="badge badge--active">Läuft</span>` : entry?.rating ? starsText(entry.rating) : html`<span class="meta-label">Bewerten</span>`}
     </button></li>`;
   });

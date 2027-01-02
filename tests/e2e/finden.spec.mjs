@@ -232,6 +232,24 @@ test('Allein: von Entdecken aus, mit Anzahl, ohne Treffer bleibt die Auswahl, ni
   await expect(card(page)).toContainText(/Breaking Bad|Dark|Zwilling|Übermorgen/);
 });
 
+test('Gesehen: trägt ohne Datum ins eigene Tagebuch ein, „Einen zurück“ nimmt es zurück', async ({ page }) => {
+  const diary = async () => (await (await users.Moritz.get('/api/diary')).json()).map((e) => e.watched_on);
+  for (const { id } of await (await users.Moritz.get('/api/diary')).json()) await users.Moritz.delete(`/api/diary/${id}`);
+  const { id } = await (await users.Moritz.post('/api/rounds', { data: { kind: 'film' } })).json();
+  await users.Moritz.put(`/api/rounds/${id}/genres`, { data: { genres: [] } });
+  await page.goto(`/#/finden/${id}`);
+  const title = await card(page).getAttribute('aria-label');
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await designProblems(page)).toEqual([]);
+  await button(page, 'Gesehen').click();
+  await expect(position(page)).toContainText('2 von');
+  await expect(button(page, 'Gesehen')).toBeFocused();
+  await expect.poll(diary).toEqual(['']);
+  await button(page, 'Einen zurück').click();
+  await expect(card(page)).toHaveAttribute('aria-label', title);
+  await expect.poll(diary).toEqual([]);
+});
+
 test('Alle Schritte halten die Designregeln ein, Tag, Nacht und Bunt', async ({ page }) => {
   test.setTimeout(120_000);
   const settled = () => expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);

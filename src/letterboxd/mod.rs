@@ -163,7 +163,7 @@ async fn take_over(app: &Movies, user: &CurrentUser, items: Vec<Item>) -> AppRes
 /// Eine Bewertung geht dabei nie verloren.
 async fn follow(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, viewing_id: i64, item: &Item) -> AppResult<()> {
     sqlx::query(
-        "UPDATE viewings SET watched_on = ?1, rating = COALESCE(?2, rating), source = 'letterboxd'
+        "UPDATE viewings SET watched_on = ?1, vague = NULL, rating = COALESCE(?2, rating), source = 'letterboxd'
          WHERE id = ?3 AND user_id = ?4 AND deleted_at IS NULL AND source IS NOT NULL",
     )
     .bind(&item.date)
@@ -175,13 +175,13 @@ async fn follow(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, viewi
     Ok(())
 }
 
-/// Verknüpft einen neuen Eintrag mit der Sichtung vom selben Tag oder legt sie an. true heißt angelegt.
+/// Verknüpft einen neuen Eintrag mit der Sichtung vom selben Tag, auch mit einer nachgetragenen, zu der der Tag passt, oder legt sie an. true heißt angelegt.
 async fn link(tx: &mut Transaction<'static, Sqlite>, user: &CurrentUser, title_id: i64, item: &Item, current: &str) -> AppResult<bool> {
     // Gehört die Sichtung schon zu einem anderen Eintrag, der noch im Feed steht, sind es wirklich zwei.
     let same_day: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM viewings v WHERE user_id = ?1 AND title_id = ?2 AND watched_on = ?3 AND season IS NULL AND deleted_at IS NULL
+        "SELECT id FROM viewings v WHERE user_id = ?1 AND title_id = ?2 AND ?3 BETWEEN watched_on AND seen_by AND season IS NULL AND deleted_at IS NULL
             AND NOT EXISTS (SELECT 1 FROM letterboxd_entries e WHERE e.viewing_id = v.id AND e.entry IN (SELECT value FROM json_each(?4)))
-         ORDER BY source IS NOT NULL, id LIMIT 1",
+         ORDER BY vague IS NOT NULL, source IS NOT NULL, id LIMIT 1",
     )
     .bind(user.id)
     .bind(title_id)
