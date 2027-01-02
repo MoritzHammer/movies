@@ -89,7 +89,7 @@ const newCard = (f) => html`
 
 /** Neue Staffeln gesehener Serien und neue Teile gesehener Filmreihen. Ausblenden geht auf der Seite „Neu für dich“. */
 async function mountNew(el, signal) {
-  render(el, html`<p class="meta-label" role="status">Ich sehe nach, was neu ist …</p>`);
+  render(el, html`<p class="meta-label discover-wait" role="status">Ich sehe nach, was neu ist …</p>`);
   let found;
   try {
     found = freshTitles(await api.get('/api/discover/new', { signal }));
@@ -110,7 +110,7 @@ async function mountNew(el, signal) {
 
 /** Nur Vorgemerktes, das noch nicht angefangen ist und bei den eigenen Diensten, IPTV oder Jellyfin läuft. */
 async function mountShelf(el, signal) {
-  render(el, html`<p class="meta-label" role="status">Ich sehe nach, was wo läuft …</p>`);
+  render(el, html`<p class="meta-label discover-wait" role="status">Ich sehe nach, was wo läuft …</p>`);
   let shelf;
   try {
     shelf = await loadShelf(signal);
