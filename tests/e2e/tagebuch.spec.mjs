@@ -45,7 +45,8 @@ test('Plakatansicht bleibt nach dem Neuladen und hält die Designregeln ein', as
     await page.setViewportSize({ width, height });
     expect(await designProblems(page)).toEqual([]);
   }
-  await page.getByRole('link', { name: 'Heat' }).click();
+  // Gezielt das Plakat: Am 2. Januar steht Heat auch unter „Heute vor einem Jahr“.
+  await page.locator('.poster-card').filter({ hasText: 'Heat' }).click();
   await expect(page.getByRole('heading', { name: 'Heat', level: 1 })).toBeVisible();
 });
 

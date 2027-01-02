@@ -15,7 +15,7 @@ use crate::{
     tmdb::{Kind, Person, Providers, Title},
     iptv::{self, Wanted},
     jellyfin,
-    own, people, posters, watchlist, year_list, Movies,
+    own, people, posters, streaming, watchlist, year_list, Movies,
 };
 
 /// TMDB erlaubt höchstens 6 Monate. Monatlich, damit auch die Bewertungen von TMDB frisch bleiben.
@@ -88,8 +88,15 @@ async fn show(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)
 }
 
 /// Immer frisch und nicht gespeichert, denn das Angebot wechselt oft.
-async fn providers(State(app): State<Movies>, _: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Providers>> {
-    Ok(Json(app.tmdb.providers(kind, tmdb_id).await?))
+/// Wo ein Titel läuft und was es dort kostet, die Dienste des Nutzers zuerst.
+async fn providers(State(app): State<Movies>, user: CurrentUser, Path((kind, tmdb_id)): Path<(Kind, i64)>) -> AppResult<Json<Providers>> {
+    let mine = streaming::chosen(&app, &user).await?;
+    let mut found = app.tmdb.providers(kind, tmdb_id).await?;
+    for offer in &mut found.subscription {
+        offer.mine = mine.contains(&offer.provider.id);
+    }
+    found.subscription.sort_by_key(|o| !o.mine);
+    Ok(Json(found))
 }
 
 /// Angaben zum Titel. Gespeicherte, die älter als ein Tag sind, werden erneuert, etwa für neue Staffeln.
@@ -347,9 +354,18 @@ mod tests {
         let (_, app) = app("anbieter").await;
         let (status, found) = call(&app, "alice", "GET", "/api/titles/film/949/providers", None).await;
         assert_eq!(status, 200);
-        assert_eq!(found["subscription"], json!([{ "name": "Netflix", "logo": "/n.jpg" }, { "name": "WOW with Ads", "logo": null }]));
-        assert_eq!(found["free"], json!([]));
-        assert_eq!(found["buy"], json!([{ "name": "Apple TV", "logo": "/a.jpg" }]));
+        let abo = |name: &str, logo: Option<&str>, mine: bool| json!({ "name": name, "logo": logo, "cost": "subscription", "mine": mine });
+        assert_eq!(found["subscription"], json!([abo("Netflix", Some("/n.jpg"), false), abo("WOW with Ads", None, false)]));
+        let costs = |list: &Value| list.as_array().unwrap().iter().map(|o| format!("{} {}", o["name"].as_str().unwrap(), o["cost"].as_str().unwrap())).collect::<Vec<_>>();
+        assert_eq!(costs(&found["free"]), ["ARD Mediathek free", "Joyn ads"]);
+        assert_eq!(costs(&found["buy"]), ["Apple TV rent_or_buy", "MagentaTV rent", "Sky Store buy"]);
+
+        // Die eigenen Dienste stehen vorn, bei anderen ändert das nichts.
+        assert_eq!(call(&app, "alice", "PUT", "/api/streaming/services", Some(json!({ "ids": [30] }))).await.0, 204);
+        let (_, hers) = call(&app, "alice", "GET", "/api/titles/film/949/providers", None).await;
+        assert_eq!(hers["subscription"], json!([abo("WOW with Ads", None, true), abo("Netflix", Some("/n.jpg"), false)]));
+        let (_, his) = call(&app, "bob", "GET", "/api/titles/film/949/providers", None).await;
+        assert_eq!(his, found);
         let (_, none) = call(&app, "alice", "GET", "/api/titles/serie/1396/providers", None).await;
         assert_eq!(none, json!({ "link": null, "subscription": [], "free": [], "buy": [] }));
     }

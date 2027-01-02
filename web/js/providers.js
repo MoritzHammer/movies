@@ -2,11 +2,13 @@
 import { api } from '/kit/js/api.js';
 import { html, render } from '/kit/js/dom.js';
 
-const GROUPS = [['subscription', 'Im Abo'], ['free', 'Kostenlos'], ['buy', 'Leihen oder kaufen']];
+const GROUPS = [['free', 'Kostenlos'], ['subscription', 'Im Abo'], ['buy', 'Kostet extra']];
+// Was es kostet, steht bei jedem Anbieter. Preise in Euro liefert TMDB nicht.
+const COSTS = { free: 'Kostenlos', ads: 'Kostenlos mit Werbung', subscription: 'Abo nötig', rent: 'Leihen', buy: 'Kaufen', rent_or_buy: 'Leihen oder kaufen' };
 /** link führt zur Seite des Titels bei TMDB mit den Angeboten selbst. */
 const source = (link) => html`<p class="hint">Angaben für Deutschland von <a class="text-link" href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>, über ${link ? html`<a class="text-link" href="${link}" target="_blank" rel="noopener">TMDB</a>` : 'TMDB'}.</p>`;
 
-const provider = (p) => html`<li class="provider">${p.logo ? html`<img src="https://image.tmdb.org/t/p/w92${p.logo}" alt="" loading="lazy" decoding="async">` : ''}<span>${p.name}</span></li>`;
+const provider = (p) => html`<li class="provider">${p.logo ? html`<img src="https://image.tmdb.org/t/p/w92${p.logo}" alt="" loading="lazy" decoding="async">` : ''}<span>${p.name}<small class="provider-cost">${p.mine ? html`<span class="badge badge--done">In deinem Abo</span>` : COSTS[p.cost]}</small></span></li>`;
 
 /** Lädt nach, damit die Seite nicht auf TMDB wartet. Ohne Antwort bleibt der Rest nutzbar. */
 export async function mountProviders(el, film, signal) {
@@ -20,7 +22,7 @@ export async function mountProviders(el, film, signal) {
   }
   const groups = GROUPS.filter(([key]) => found[key].length);
   render(el, html`
-    ${groups.length ? groups.map(([key, label]) => html`<div class="stack stack--tight"><h3 class="meta-label">${label}</h3><ul class="row">${found[key].map(provider)}</ul></div>`)
+    ${groups.length ? groups.map(([key, label]) => html`<div class="stack stack--tight"><h3 class="meta-label">${label}</h3><ul class="row providers">${found[key].map(provider)}</ul></div>`)
       : html`<p class="body-copy">Zurzeit bei keinem Anbieter in Deutschland.</p>`}
     ${source(found.link)}`);
 }
