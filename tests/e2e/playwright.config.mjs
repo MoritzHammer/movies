@@ -14,6 +14,7 @@ const OMDB_PORT = process.env.TEST_OMDB_PORT || '4194';
 // Testet das echte Programm mit leerer Datenbank. Nachgebaut sind nur TMDB, Jellyfin, Letterboxd, OMDb, ntfy und der IPTV-Anbieter.
 export default defineConfig({
   testDir: '.',
+  globalSetup: './welcome-done.mjs',
   workers: 1,
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: 'de-DE', launchOptions: { executablePath: process.env.CHROME_BIN || undefined } },
   webServer: [{

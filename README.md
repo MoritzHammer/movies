@@ -22,7 +22,7 @@ Mit `JELLYFIN_URL` in der `.env` meldet sich jeder in den Einstellungen unter �
 
 Mit `OMDB_API_KEY` in der `.env` stehen auf jeder Titelseite auch die Bewertungen von IMDb und Rotten Tomatoes. Den kostenlosen Schlüssel gibt es auf [omdbapi.com](https://www.omdbapi.com/apikey.aspx), er reicht für 1.000 Anfragen am Tag und nur für private Nutzung. Der Server fragt je Titel höchstens einmal täglich, erst beim Öffnen der Seite. Für Serien fehlt der Wert von Rotten Tomatoes oft.
 
-In den Einstellungen unter „Meine Dienste“ wählst du deine Streamingdienste. Die Watchlist zeigt dann auf Wunsch nur, was dort im Abo oder kostenlos läuft. Der Server sieht dafür je vorgemerktem Titel einmal am Tag nach.
+Beim ersten Öffnen fragt Movies jeden Nutzer, welche Streamingdienste er hat, und IPTV, wenn es eingerichtet ist. Ändern lässt sich das in den Einstellungen unter „Meine Dienste“. Die Watchlist zeigt dann auf Wunsch nur, was dort im Abo oder kostenlos läuft. Der Server sieht dafür je vorgemerktem Titel einmal am Tag nach.
 
 „Kommende Starts“ zeigt, wann Filme der Watchlist in Deutschland ins Kino kommen oder digital erscheinen und wann neue Staffeln starten. Mit `NTFY_URL` (und `NTFY_TOKEN`) in der `.env` kommt am Starttag ab 9 Uhr eine Nachricht. Das Thema trägt jeder dort selbst ein.
 

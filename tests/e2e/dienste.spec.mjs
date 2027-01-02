@@ -22,6 +22,15 @@ test('Dienste wählen, danach zeigt die Watchlist nur, was dort läuft', async (
   const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.request().postData().includes('178'));
   await service(page, 'MagentaTV').click();
   await saved;
+  // Aus der Suche rutscht er nach oben zu den anderen und bleibt dort auch nach dem Abwählen.
+  const top = page.locator('[data-first] .service').filter({ hasText: 'MagentaTV' });
+  await expect(top).toHaveAttribute('aria-pressed', 'true');
+  await expect(top).toBeFocused();
+  await expect(page.getByLabel('Nicht dabei?')).toHaveValue('');
+  await expect(page.locator('[data-found] .service')).toHaveCount(0);
+  await expect(service(page, 'Netflix')).toContainText('Abo');
+  await expect(service(page, 'ARD Mediathek')).toContainText('Gratis');
+  await expect(service(page, 'IPTV')).toHaveText('IPTV');
   expect(await designProblems(page)).toEqual([]);
   await page.reload();
   await expect(service(page, 'MagentaTV')).toHaveAttribute('aria-pressed', 'true');
