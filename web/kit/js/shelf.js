@@ -85,8 +85,11 @@ function widthsOf(items, mean, min) {
   return raw.map((r) => Math.max(min, r * unit));
 }
 
-/** DVD-Hüllen sind alle gleich breit, nur was nicht auf eine Scheibe passt, bekommt eine breitere. */
-const casesOf = (items, mean) => items.map((i) => mean * (i.size > BOX_MINUTES * 2 ? 2 : i.size > BOX_MINUTES ? 1.5 : 1));
+/** Was unten auf der Hülle steht. */
+const imprintOf = (item) => (item.imprint || 'DVD').toLocaleUpperCase('de-DE');
+
+/** DVD-Hüllen sind alle gleich breit. Breiter wird nur, was nicht auf eine Scheibe passt oder einen längeren Aufdruck hat. */
+const casesOf = (items, mean) => items.map((i) => Math.max(mean * (i.size > BOX_MINUTES * 2 ? 2 : i.size > BOX_MINUTES ? 1.5 : 1), i.imprint ? measure(FACES[2], MIN_TEXT, imprintOf(i)) + 6 : 0));
 
 /** Teilt die Werke in möglichst gleich lange Reihen. Ab zwei Reihen enden alle auf derselben Linie. */
 export function shelfRows(widths, length) {
@@ -193,7 +196,7 @@ function dvdCase({ item, i, w, x, geo, label }) {
       ${item.rating ? html`<g class="spine-dots${best ? ' spine-dots--best' : ''}">${dots(item.rating, w / 2, rim + 6, step)}</g>` : ''}
       <g transform="translate(${px(w / 2)} ${px(top + 4)}) rotate(90)">${fit.lines.map((text, n) => html`<text class="spine-text spine-text--${fit.face}" font-size="${px(fit.size)}" y="${px(fit.size * 0.35 + (n - (fit.lines.length - 1) / 2) * line)}">${text}</text>`)}</g>
       <rect class="spine-foot" x="${edge}" y="${h - rim - foot}" width="${px(w - edge * 2)}" height="${foot}"/>
-      <text class="spine-logo" font-size="11" text-anchor="middle" x="${px(w / 2)}" y="${h - rim - 3}">DVD</text>
+      <text class="spine-logo" font-size="11" text-anchor="middle" x="${px(w / 2)}" y="${h - rim - 3}">${imprintOf(item)}</text>
     </g>
   </g>`;
 }
@@ -273,6 +276,7 @@ export const shelfFonts = () => Promise.all(FACES.map((f) => document.fonts.load
  * `size` ist der Umfang (Seiten, Minuten) und bestimmt die Breite, `rating` geht von 1 bis 10, `mark` steht groß rechts (Jahr).
  * `month` (1 bis 12) gibt es nur bei einem Jahr, damit mischt shelf-pair.js zwei Regale und zählt shelf-film.js mit.
  * `look: 'dvd'` zeigt DVD-Hüllen statt Buchrücken, für Filme und Serien. Dann steht die Breite nicht für den Umfang.
+ * `imprint` am Werk ersetzt den Aufdruck „DVD“, z. B. durch „Serie“.
  * `tools` ist html`…` für Knöpfe unter dem Kopf. `heading` ist die Stufe der Überschrift, wenn mehrere Regale auf einer Seite stehen.
  * `extra(item)` ergänzt html`…` beim gewählten Werk, `dim(item)` blendet ein Werk ab. Liefert { ready, choose, refresh, destroy }.
  */

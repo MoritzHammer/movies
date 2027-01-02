@@ -43,6 +43,8 @@ test('Jahr vom Tagebuch aus teilen, öffentlich ansehen, zurückziehen', async (
   await fakePosters(guest);
   await guest.goto(url);
   await expect(guest.locator('.spine--dvd')).toHaveCount(2);
+  await expect(guest.getByRole('option', { name: /^Heat/ }).locator('.spine-logo')).toHaveText('DVD');
+  await expect(guest.getByRole('option', { name: /^Breaking Bad S2/ }).locator('.spine-logo')).toHaveText('SERIE');
   await expect(guest).toHaveTitle(/: Gesehen 2026$/);
   await guest.locator('.spine-text', { hasText: /^Heat$/i }).click();
   await expect(guest.locator('.shelf-pick')).toContainText('170 Minuten · 1995');
