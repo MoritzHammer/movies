@@ -11,9 +11,30 @@ use super::{is_image_path, Kind, Tmdb, GERMAN};
 #[derive(Debug, Default, Serialize)]
 pub struct Providers {
     pub link: Option<String>,
-    pub subscription: Vec<Provider>,
-    pub free: Vec<Provider>,
-    pub buy: Vec<Provider>,
+    pub free: Vec<Priced>,
+    pub subscription: Vec<Priced>,
+    pub buy: Vec<Priced>,
+}
+
+/// Was ein Titel bei einem Anbieter kostet. Preise in Euro nennt TMDB nicht.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Cost {
+    Free,
+    Ads,
+    Subscription,
+    Rent,
+    Buy,
+    RentOrBuy,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Priced {
+    #[serde(flatten)]
+    pub provider: Provider,
+    pub cost: Cost,
+    /// Gehört der Dienst zu denen, die der Nutzer gewählt hat?
+    pub mine: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,6 +83,20 @@ fn distinct(all: Vec<Provider>) -> Vec<Provider> {
     out
 }
 
+/// Zwei Listen mit verschiedenen Kosten als eine. `both` gilt für Anbieter, die in beiden stehen.
+fn priced(first: (Vec<Provider>, Cost), second: (Vec<Provider>, Cost), both: Cost) -> Vec<Priced> {
+    let has = |list: &[Provider], p: &Provider| list.iter().any(|o| plain_name(&o.name) == plain_name(&p.name));
+    let (one, mut two) = (distinct(first.0), distinct(second.0));
+    let mut out: Vec<Priced> = vec![];
+    for provider in one {
+        let cost = if has(&two, &provider) { both } else { first.1 };
+        two.retain(|p| plain_name(&p.name) != plain_name(&provider.name));
+        out.push(Priced { provider, cost, mine: false });
+    }
+    out.extend(two.into_iter().map(|provider| Priced { provider, cost: second.1, mine: false }));
+    out
+}
+
 /// Läden, in denen man nur leiht oder kauft. In der Auswahl der eigenen Dienste wären sie irreführend:
 /// Apple TV, Google Play, Amazon Video, maxdome Store, Microsoft Store, Sky Store.
 const SHOPS: [i64; 6] = [2, 3, 10, 20, 68, 130];
@@ -88,9 +123,9 @@ impl Tmdb {
         let offers = found.results.remove("DE").unwrap_or_default();
         Ok(Providers {
             link: offers.link.filter(|l| l.starts_with("https://www.themoviedb.org/")),
-            subscription: distinct(offers.flatrate),
-            free: distinct([offers.free, offers.ads].concat()),
-            buy: distinct([offers.rent, offers.buy].concat()),
+            free: priced((offers.free, Cost::Free), (offers.ads, Cost::Ads), Cost::Free),
+            subscription: priced((offers.flatrate, Cost::Subscription), (vec![], Cost::Subscription), Cost::Subscription),
+            buy: priced((offers.rent, Cost::Rent), (offers.buy, Cost::Buy), Cost::RentOrBuy),
         })
     }
 

@@ -117,7 +117,7 @@ async fn find(Path(id): Path<String>) -> Json<Value> {
 }
 
 fn service_id(name: &str) -> i64 {
-    match name { "Netflix" => 8, "Netflix with Ads" => 1796, "WOW with Ads" => 30, "Apple TV" => 2, _ => 15 }
+    match name { "Netflix" => 8, "Netflix with Ads" => 1796, "WOW with Ads" => 30, "Apple TV" => 2, "ARD Mediathek" => 219, "Joyn" => 304, "MagentaTV" => 178, "Sky Store" => 130, _ => 15 }
 }
 
 /// Alle Dienste, bei Filmen und Serien verschieden. „Apple TV“ ist nur ein Laden.
@@ -132,7 +132,8 @@ async fn providers(Path((kind, _)): Path<(String, i64)>) -> Json<Value> {
     let us = json!({ "link": "https://www.themoviedb.org/x", "flatrate": [offer("Hulu", "/h.jpg")] });
     let de = json!({ "link": "https://www.themoviedb.org/movie/949/watch?locale=DE",
         "flatrate": [offer("Netflix with Ads", "/w.jpg"), offer("Netflix", "/n.jpg"), offer("WOW with Ads", "//boese.example/x.jpg")],
-        "rent": [offer("Apple TV", "/a.jpg")], "buy": [offer("Apple TV", "/a.jpg")] });
+        "free": [offer("ARD Mediathek", "/ard.jpg")], "ads": [offer("Joyn", "/j.jpg"), offer("ARD Mediathek", "/ard.jpg")],
+        "rent": [offer("Apple TV", "/a.jpg"), offer("MagentaTV", "/m.jpg")], "buy": [offer("Apple TV", "/a.jpg"), offer("Sky Store", "/s.jpg")] });
     Json(if kind == "movie" { json!({ "id": 1, "results": { "US": us, "DE": de } }) } else { json!({ "id": 1, "results": { "US": us } }) })
 }
 
