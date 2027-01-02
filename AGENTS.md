@@ -43,7 +43,7 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die R
 - `src/discover.rs`, `src/discover/lists/`, `web/js/discover.js`: „Entdecken“ nach dem Vorbild der Bibliothek. Die Bestenlisten liegen als Dateien im Repo, mit den Nummern von TMDB aus Wikidata; Namen und Plakate dazu stehen in `list_titles`. Der Jahresfilter (`web/js/years.js`) gilt für alle Listen; feste filtert der Server, die von TMDB fragt er über `/discover` ab. Gezogen wird nur, was der Nutzer weder gesehen noch vorgemerkt hat.
 - `web/js/tonight.js`: „Was schauen wir heute?“, drei Titel von der Watchlist nach Zeit und Lust. Rechnet im Browser. Was wo läuft, holt `loadShelf` in `streaming.js`, auch für „Aus deinem Regal“.
 - Navigation wie in der Bibliothek: „Freunde“ und die Statistik stehen am Rechner in der Kopfzeile und am Handy unter „Mehr“, denn unten ist nur Platz für fünf Ziele.
-- `web/js/quick.js`: Schnellmenü bei langem Drücken oder Rechtsklick auf ein Plakat, das zur Seite eines Titels führt. Nur eine Abkürzung, nichts darf allein dort stehen.
+- `web/js/quick.js`: Schnellmenü bei langem Drücken oder Rechtsklick auf jedes Plakat, auch in Dialogen und auf Knöpfen. Das Plakat bringt dafür `data-quick` aus `poster()` mit, neue Ansichten müssen nichts tun. Ausgenommen sind Dialoge, die schon diesem Titel gelten (`quick: false`). Nur eine Abkürzung, nichts darf allein dort stehen.
 - `web/js/back.js`: Zurück-Link über allen Unterseiten. Neue Seiten dort mit Name und Ebene eintragen.
 - Eigene Flächen bekommen am Ende von `web/app.css` ihren Ton für Bunt.
 - `migrations/`: nur ergänzen, nie ändern.

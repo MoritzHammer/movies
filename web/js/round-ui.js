@@ -13,7 +13,7 @@ const FIRST = { film: [35, 28, 53, 18, 27, 878, 10749, 80, 12], serie: [35, 18, 
 const cross = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>`;
 const check = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`;
 
-const poster = (film, size) => html`<span class="poster" aria-hidden="true" data-title="${film.title}">${film.poster ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" decoding="async" draggable="false">` : posterShapes(film.title)}</span>`;
+const poster = (film, size) => html`<span class="poster" aria-hidden="true" data-title="${film.title}" data-quick="${film.kind}/${film.tmdb_id}">${film.poster ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" decoding="async" draggable="false">` : posterShapes(film.title)}</span>`;
 const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** IMDb, sonst TMDB. Beide gehen bis 10. */
 const score = (film) => film.imdb ?? (film.tmdb_votes > 0 ? film.tmdb_rating : 0);

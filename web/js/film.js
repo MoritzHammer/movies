@@ -11,9 +11,12 @@ import { mountCompanions, offeredTo, withIds } from './together.js';
 
 const image = (path, size) => html`<img src="https://image.tmdb.org/t/p/${size}${path}" alt="" loading="lazy" decoding="async">`;
 
-/** size ist eine Breite von TMDB: w154 für Listen, w342 für Wand und Dialog, w500 für die Seite. Fehlt das Bild, stehen Formen da. */
-export const poster = (film, size = 'w154') => html`
-  <span class="poster" aria-hidden="true" data-title="${film.title}">${film.poster ? image(film.poster, size) : posterShapes(film.title)}</span>`;
+/**
+ * size ist eine Breite von TMDB: w154 für Listen, w342 für Wand und Dialog, w500 für die Seite. Fehlt das Bild, stehen Formen da.
+ * An data-quick erkennt quick.js, welcher Titel sich beim langen Drücken öffnet. quick: false nur dort, wo der Dialog schon diesem Titel gilt.
+ */
+export const poster = (film, size = 'w154', { quick = true } = {}) => html`
+  <span class="poster" aria-hidden="true" data-title="${film.title}" ${quick ? html`data-quick="${film.kind}/${film.tmdb_id}"` : ''}>${film.poster ? image(film.poster, size) : posterShapes(film.title)}</span>`;
 
 /** Foto einer Person. Der Anfangsbuchstabe liegt darunter und bleibt stehen, wenn das Bild fehlt. */
 export const portrait = (person, size) => html`
@@ -106,7 +109,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
     size: 'small',
     body: html`
       <form class="stack">
-        <div class="film-head">${poster(film, 'w342')}<div class="grow"><p class="serif-heading">${film.title}</p><p class="meta-label">${filmInfo({ ...film, season: null })}</p></div></div>
+        <div class="film-head">${poster(film, 'w342', { quick: false })}<div class="grow"><p class="serif-heading">${film.title}</p><p class="meta-label">${filmInfo({ ...film, season: null })}</p></div></div>
         ${isShow ? html`<div class="field"><label for="season">Was hast du gesehen?</label><select class="select" id="season">${seasonOptions(film.seasons, film.season, isNew)}</select></div>` : ''}
         <div class="stack" data-at hidden></div>
         <div class="stack" data-seen>
