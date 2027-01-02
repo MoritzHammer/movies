@@ -10,20 +10,27 @@ test.use({ ...NO_WORKER, baseURL, extraHTTPHeaders: as('Moritz') });
 const NAMES = ['Moritz', 'Anna', 'Ben'];
 let users;
 let ids;
+async function endFriendships(name) {
+  const all = await (await users[name].get('/api/friends')).json();
+  for (const p of [...all.friends, ...all.incoming, ...all.outgoing]) await users[name].delete(`/api/friends/${p.id}`);
+}
 test.beforeEach(async ({ page, playwright }) => {
   await fakePosters(page);
   users = {};
   ids = {};
   for (const name of NAMES) {
     users[name] = await playwright.request.newContext({ baseURL, extraHTTPHeaders: as(name) });
-    const all = await (await users[name].get('/api/friends')).json();
-    for (const p of [...all.friends, ...all.incoming, ...all.outgoing]) await users[name].delete(`/api/friends/${p.id}`);
+    await endFriendships(name);
     for (const g of (await (await users[name].get('/api/groups')).json()).groups) await (g.is_owner ? users[name].delete(`/api/groups/${g.id}`) : users[name].post(`/api/groups/${g.id}/leave`));
     for (const path of ['/api/diary', '/api/watchlist']) for (const { id } of await (await users[name].get(path)).json()) await users[name].delete(`${path}/${id}`);
   }
   for (const name of ['Moritz', 'Anna']) for (const p of (await (await users[name].get('/api/friends')).json()).people) ids[p.name] = p.id;
 });
-test.afterEach(() => Promise.all(Object.values(users).map((u) => u.dispose())));
+// Andere Tests nutzen denselben Server: Eine offene Anfrage stünde dort über der Sammlung.
+test.afterEach(async () => {
+  for (const name of NAMES) await endFriendships(name);
+  await Promise.all(Object.values(users).map((u) => u.dispose()));
+});
 
 const log = (name, tmdb_id, watched_on, extra = {}) => users[name].post('/api/diary', { data: { kind: 'film', tmdb_id, watched_on, ...extra } });
 const ask = (from, to) => users[from].post('/api/friends', { data: { user_id: ids[to] } });
