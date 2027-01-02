@@ -59,7 +59,7 @@ struct Overview {
     problem: Option<String>,
 }
 
-async fn chosen(app: &Movies, user: &CurrentUser) -> AppResult<Vec<i64>> {
+pub async fn chosen(app: &Movies, user: &CurrentUser) -> AppResult<Vec<i64>> {
     Ok(sqlx::query_scalar("SELECT provider_id FROM services WHERE user_id = ?").bind(user.id).fetch_all(&app.kit.db).await?)
 }
 
@@ -172,7 +172,7 @@ async fn refresh(app: &Movies, only: Option<i64>) -> AppResult<Option<String>> {
         while let Some(done) = tasks.join_next().await {
             let (title_id, found) = done?;
             match found {
-                Ok(found) => store(app, title_id, found.subscription.into_iter().chain(found.free).collect()).await?,
+                Ok(found) => store(app, title_id, found.subscription.into_iter().chain(found.free).map(|o| o.provider).collect()).await?,
                 Err(AppError::NotFound) => store(app, title_id, vec![]).await?,
                 Err(AppError::Upstream(text)) => problem = Some(text),
                 Err(err) => return Err(err),
