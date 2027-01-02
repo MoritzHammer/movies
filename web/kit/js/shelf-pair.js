@@ -24,7 +24,7 @@ export async function loadPartner(url) {
     unit: text(data.unit, 40) || 'Seiten', nouns: pair(data.nouns, ['Buch', 'Bücher']),
     review: data.review ? { favorite: text(data.review.favorite) } : null,
     items: data.items.slice(0, MAX_ITEMS).filter((i) => i && text(i.title)).map((i) => ({
-      id: text(String(i.id)), title: text(i.title), by: text(i.by), note: text(i.note), tone: text(i.tone, 10), look,
+      id: text(String(i.id)), title: text(i.title), by: text(i.by), note: text(i.note), tone: text(i.tone, 10), imprint: text(i.imprint, 10), look,
       size: count(i.size, 1e6), rating: count(i.rating, 10), month: count(i.month, 12), cover: i.cover ? cover(text(i.cover, 1000)) : '',
     })),
   };

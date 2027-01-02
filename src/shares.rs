@@ -273,6 +273,7 @@ impl Collection {
             note: Some(note.join(", ")).filter(|n| !n.is_empty()),
             month: None,
             tone: work.poster.as_ref().and_then(|path| tones.get(path).copied()),
+            imprint: (!film).then_some("Serie"),
         }
     }
 }
@@ -384,8 +385,8 @@ mod tests {
         let (_, shelf) = preview(&app, "alice", "jahr/2026").await;
         assert_eq!((&shelf["title"], &shelf["mark"], &shelf["owner"], &shelf["nouns"][1]), (&json!("Gesehen"), &json!("2026"), &json!("alice"), &json!("Titel")));
         // Drei Folgen zu 47 Minuten.
-        assert_eq!(shelf["items"][0], json!({ "id": "0", "title": series, "by": "Vince Gilligan", "size": 141, "month": 1, "tone": "blue", "rating": null, "cover": "https://image.tmdb.org/t/p/w342/bb.jpg", "note": "Staffel 1, 2008" }));
-        assert_eq!(shelf["items"][1], json!({ "id": "1", "title": "Heat", "by": "Michael Mann", "size": 170, "month": 3, "tone": "blue", "rating": 10, "cover": "https://image.tmdb.org/t/p/w342/heat.jpg", "note": "1995" }));
+        assert_eq!(shelf["items"][0], json!({ "id": "0", "imprint": "Serie", "title": series, "by": "Vince Gilligan", "size": 141, "month": 1, "tone": "blue", "rating": null, "cover": "https://image.tmdb.org/t/p/w342/bb.jpg", "note": "Staffel 1, 2008" }));
+        assert_eq!(shelf["items"][1], json!({ "id": "1", "imprint": null, "title": "Heat", "by": "Michael Mann", "size": 170, "month": 3, "tone": "blue", "rating": 10, "cover": "https://image.tmdb.org/t/p/w342/heat.jpg", "note": "1995" }));
     }
 
     #[tokio::test]

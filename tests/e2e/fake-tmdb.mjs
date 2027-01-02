@@ -49,6 +49,7 @@ const CREDITS = {
   78: { credits: { cast: CAST.slice(0, 1), crew: [MANN] }, origin_country: ['US', 'HK'], genres: [{ name: 'Krimi' }] },
   1396: { aggregate_credits: { cast: [{ id: 17419, name: 'Bryan Cranston', order: 0, roles: [{ character: 'Walter White' }] }], crew: [] }, created_by: [{ id: 66633, name: 'Vince Gilligan' }], origin_country: ['US'] },
 };
+const SAGA = { 78: 8, 335984: 8 };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGMQ8d0MRAwoFABARwZ5jbb2EQAAAABJRU5ErkJggg==', 'base64');
 const PER_PAGE = 20;
 
@@ -97,10 +98,12 @@ createServer((req, res) => {
       .filter((f) => f.release_date >= (searchParams.get('primary_release_date.gte') ?? '') && f.release_date <= (searchParams.get('primary_release_date.lte') ?? '9'));
     return send(200, { page, results: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), total_pages: Math.ceil(all.length / PER_PAGE) });
   }
+  // Von „Blade Runner“ gibt es einen zweiten Teil.
+  if (pathname === '/collection/8') return send(200, { id: 8, name: 'Blade Runner Filmreihe', parts: FILMS.filter((f) => SAGA[f.id] === 8) });
   const person = [MANN, ...CAST, ...CREDITS[1396].aggregate_credits.cast].find((p) => pathname === `/person/${p.id}`);
   if (person) return send(200, person);
   const images = FILMS.find((f) => pathname === `/${f.kind}/${f.id}/images`);
   if (images) return send(200, { posters: images.poster_path ? ['', '-2', '-3'].map((n) => ({ file_path: `/${images.id}${n}.jpg` })) : [] });
   const found = FILMS.find((f) => pathname === `/${f.kind}/${f.id}`);
-  return found ? send(200, { ...found, ...ABOUT[found.id], ...CREDITS[found.id], ...RUNTIME[found.id], ...seasons(found.id), ...RELEASES[found.id], external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
+  return found ? send(200, { ...found, ...ABOUT[found.id], ...CREDITS[found.id], ...RUNTIME[found.id], ...seasons(found.id), ...RELEASES[found.id], belongs_to_collection: SAGA[found.id] ? { id: SAGA[found.id] } : null, external_ids: { imdb_id: IMDB[found.id] ?? null } }) : send(404, { status_code: 34, success: false });
 }).listen(Number(process.argv[2]), '127.0.0.1');

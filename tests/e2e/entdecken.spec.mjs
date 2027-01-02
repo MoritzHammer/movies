@@ -194,3 +194,30 @@ test('„Was schauen wir heute?“ beginnt gleich mit der gewählten Zeit', asyn
   await page.getByRole('link', { name: '90 Min.' }).click();
   await expect(page.getByRole('button', { name: '90 Min.' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('„Neu für dich“ zeigt neue Staffeln und neue Teile von Filmreihen', async ({ page, request }) => {
+  await page.goto('/#/entdecken');
+  const fresh = panel(page, 'Neu für dich');
+  await expect(fresh).toContainText('Gerade nichts Neues');
+  await expect(fresh.getByRole('link', { name: 'Kommende Starts' })).toBeVisible();
+  await log(request, { tmdb_id: 78, watched_on: '2000-01-01' });
+  await log(request, { kind: 'serie', tmdb_id: 70523, season: 2, watched_on: '2020-01-01' });
+  await page.reload();
+  // Das Neueste zuerst.
+  await expect(fresh.locator('.wall a')).toHaveCount(2);
+  await expect(fresh.locator('.wall a').first()).toContainText('Dark');
+  await expect(fresh.locator('.wall a').first()).toContainText('Staffel 3');
+  await expect(fresh.locator('.wall a').nth(1)).toContainText('Teil 2 von Blade Runner');
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await designProblems(page)).toEqual([]);
+  }
+  await fresh.getByRole('link', { name: 'Als Liste' }).click();
+  await page.getByRole('button', { name: '„Blade Runner 2049“ ausblenden' }).click();
+  await expect(page.locator('#main .list-row')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/entdecken'; });
+  await expect(fresh.locator('.wall a')).toHaveCount(1);
+  // Zurücknehmen, damit Ausgeblendetes andere Tests nicht stört.
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await (await request.get('/api/discover/new')).json()).films.length).toBe(1);
+});
