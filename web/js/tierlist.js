@@ -53,7 +53,7 @@ export async function tierlistView({ root, query, signal }) {
     <div class="page-head"><h1 class="section-title">Tierlist</h1>
       <select class="select sort-select" data-year aria-label="Jahr">${years.map((y) => html`<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`)}<option value="${ALL_YEARS}" ${year === ALL_YEARS ? 'selected' : ''}>Alle Jahre</option></select></div>
     <div class="stack tier-page">
-      ${rated.length ? html`<div class="favorites-head"><p class="body-copy">Antippen und einen Rang wählen, oder ziehen. Deine Sterne bleiben, wie sie sind.</p>
+      ${rated.length ? html`<div class="favorites-head"><p class="body-copy">Antippen und einen Rang wählen, mit der Maus auch ziehen. Deine Sterne bleiben, wie sie sind.</p>
         <div class="favorites-actions"><button type="button" class="icon-btn" data-share aria-label="Tierlist teilen" title="Teilen">${icon('M12 15V4M7 8l5-5 5 5M5 13v7h14v-7')}</button>
           <button type="button" class="icon-btn" data-names aria-label="Ränge umbenennen" title="Ränge umbenennen">${icon('M4 20l1-5L16 4l4 4L9 19zM13 7l4 4')}</button></div></div>
       <div class="tier-board" data-board></div>
