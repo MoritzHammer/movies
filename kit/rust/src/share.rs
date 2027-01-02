@@ -259,7 +259,7 @@ async fn show(shares: &Shares, token: &str, embed: bool) -> AppResult<Response> 
         Err(err) => return Err(err),
     };
     let (_, partner, _) = options(shares, token).await?;
-    let html = share_page::html(if embed { "shelf-embed" } else { "shelf-page" }, &title, &text);
+    let html = share_page::html(if embed { "shelf-embed" } else { "shelf-page" }, &title, &text, crate::legal::BASE);
     let csp = share_page::csp(&shares.kit.config.img_sources.join(" "), partner.as_deref(), embed);
     // no-referrer: Der Link ist das Geheimnis und darf nicht bei fremden Bildservern landen.
     let headers = [

@@ -1,6 +1,7 @@
 // Einstellungen. Aufbau und Reihenfolge gibt das Kit vor, siehe kit/RULES.md, Abschnitt 4.
 import { nameOf } from '/kit/js/account.js';
 import { html, render } from '/kit/js/dom.js';
+import { legalBlock } from '/kit/js/legal.js';
 import { appearanceBlocks, backupsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
 import { exportBlock, importBlock } from './import.js';
 import { jellyfinBlock } from './jellyfin.js';
@@ -30,6 +31,6 @@ export const settings = settingsRoutes({
   darstellung: { blocks: appearanceBlocks() },
   tools: { value: () => 'Import, Export', blocks: [importBlock, letterboxdBlock, exportBlock, tidyBlock] },
   more: [{ key: 'dienste', name: 'Meine Dienste', blocks: [servicesBlock, jellyfinBlock] }],
-  hilfe: { value: versionValue, blocks: [firstSteps, sourcesBlock, versionBlock({ releaseUrl: (v) => `https://github.com/MoritzHammer/movies/releases/tag/v${v}` })] },
+  hilfe: { value: versionValue, blocks: [firstSteps, sourcesBlock, legalBlock(), versionBlock({ releaseUrl: (v) => `https://github.com/MoritzHammer/movies/releases/tag/v${v}` })] },
   verwaltung: { blocks: [{ ...backupsBlock(), hint: 'Entstehen vor jedem Update der Datenbank und wenn du hier tippst. Jede wird nach dem Schreiben geprüft. Bewahre ab und zu eine an einem anderen Ort auf.' }] },
 }).map(({ title, ...route }) => route);

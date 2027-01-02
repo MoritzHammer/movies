@@ -35,7 +35,7 @@ mod year_list;
 
 use std::sync::Arc;
 
-use bauhaus_kit::{account_routes, app_with_ext, serve, server::init_logging, Ext, Kit, KitConfig};
+use bauhaus_kit::{account_routes, app_with_ext, serve, server::init_logging, Ext, Kit, KitConfig, Legal};
 use sqlx::migrate::Migrator;
 
 use iptv::Xtream;
@@ -104,6 +104,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         iptv: services.iptv.map(Arc::new),
     };
     let shares = shares::shares(&movies);
+    let legal = Legal::new(&movies.kit, include_str!("legal.json"))?;
     let api = diary::routes(movies.clone())
         .merge(own::routes(movies.clone()))
         .merge(corrections::routes(movies.clone()))
@@ -114,6 +115,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(import::routes(movies.clone()))
         .merge(iptv::routes(movies.clone()))
         .merge(jellyfin::routes(movies.clone()))
+        .merge(legal.routes())
         .merge(letterboxd::routes(movies.clone()))
         .merge(news::routes(movies.clone()))
         .merge(omdb::routes(movies.clone()))
@@ -133,8 +135,9 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
         .merge(priority::routes(movies.clone()))
         .merge(year_list::routes(movies.clone()))
         .merge(account_routes(movies.kit.clone(), env!("CARGO_PKG_VERSION")));
-    // Ohne Anmeldung erreichbar sind nur die geteilten Regale und „Film finden“ für einen Gast, beides nur mit Link.
-    let router = app_with_ext::<Web>(&movies.kit, api, Ext::new(movies.kit.clone()).open(shares.links()).open(rounds::links(movies.clone())));
+    // Ohne Anmeldung erreichbar sind nur Impressum und Datenschutz, dazu mit Link die geteilten Regale und „Film finden“ für einen Gast.
+    let ext = Ext::new(movies.kit.clone()).open(legal.links()).open(shares.links()).open(rounds::links(movies.clone()));
+    let router = app_with_ext::<Web>(&movies.kit, api, ext);
     Ok((movies, router))
 }
 

@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { checkLegal, checkSiteLegal, reviewHint } from './legal.mjs';
 
 const MAX_LINES = 600;
 const BREAKPOINTS = new Set(['640px', '641px', '960px', '961px', '1200px', '1201px']);
@@ -142,12 +143,12 @@ export const HUGO_DIRS = ['themes/bauhaus-kit', 'static/kit'];
 /** Hugo-Seite: eigene Dateien in assets, static, layouts und content (Shortcodes) prüfen, die Kopien des Kits nur über die Sperrdatei. */
 export function checkSite(site, opts) {
   const own = ['assets', 'static', 'layouts'].flatMap((d) => walk(join(site, d))).filter((p) => !relative(site, p).startsWith(join('static', 'kit') + sep));
-  return checkFiles(site, checkLock(site, HUGO_DIRS), own, opts);
+  return checkFiles(site, [...checkLock(site, HUGO_DIRS), ...checkSiteLegal(site)], own, opts);
 }
 
 export function checkApp(app, opts) {
   const files = [...walk(join(app, 'web')), ...walk(join(app, 'src'))].filter((p) => !relative(app, p).startsWith(join('web', 'kit') + sep));
-  return checkFiles(app, [...checkLock(app), ...checkTests(app)], files, opts);
+  return checkFiles(app, [...checkLock(app), ...checkTests(app), ...checkLegal(app)], files, opts);
 }
 
 /** Altlasten: kit.baseline.json listet bekannte Verstöße (Datei, Meldung, Zeilentext). Nur neue Verstöße blockieren. */
@@ -193,7 +194,6 @@ if (process.argv[1]?.endsWith('check.mjs')) {
   const problems = check(dir);
   for (const p of problems) console.log(p);
   console.log(problems.length ? `\n${problems.length} Verstöße gegen das Kit.` : 'Kit-Prüfung bestanden.');
-  const hint = await versionHint(dir);
-  if (hint) console.log(process.env.GITHUB_ACTIONS ? `::warning::${hint}` : hint);
+  for (const hint of [await versionHint(dir), reviewHint()].filter(Boolean)) console.log(process.env.GITHUB_ACTIONS ? `::warning::${hint}` : hint);
   process.exit(problems.length ? 1 : 0);
 }

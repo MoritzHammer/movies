@@ -1,0 +1,33 @@
+{
+  "public": true,
+  "uses": ["shares"],
+  "data": [
+    { "what": "Tagebuch und Listen: Gesehenes mit Datum, Sternen und Notiz, Watchlist mit Stand und Priorität, Jahreslisten, Lieblinge, Top 10, Tierlist, „Wieder schauen“, gewählte Plakate, Korrekturen, selbst eingetragene Titel und Ausgeblendetes", "why": "Dafür ist die App da", "basis": "vertrag", "keep": "Bis dein Konto gelöscht wird. Was du entfernst, siehst du nicht mehr. Einträge im Tagebuch, auf der Watchlist und in Jahreslisten bleiben dabei als gelöscht markiert in der Datenbank, damit du sie zurückholen kannst", "tables": ["titles", "viewings", "watchlist", "year_list", "favorites", "top_ten", "tierlists", "rewatch", "poster_choices", "corrections", "dismissals", "import_matches"] },
+    { "what": "Deine Streamingdienste", "why": "Zeigt dir, was bei dir läuft", "basis": "vertrag", "keep": "Bis du sie abwählst oder dein Konto gelöscht wird", "tables": ["services"] },
+    { "what": "Dein Name bei Letterboxd und welche Einträge von dort kamen", "why": "Übernimmt Neues aus deinem öffentlichen Feed, wenn du ihn verbindest", "basis": "vertrag", "keep": "Der Name, bis du die Verbindung trennst, die Zuordnung der Einträge, bis dein Konto gelöscht wird", "tables": ["letterboxd_feeds", "letterboxd_entries"] },
+    { "what": "Deine Anmeldung bei Jellyfin als Token, nie das Passwort, und welche Titel es dort für dich gibt", "why": "Gleicht deine Watchlist mit Jellyfin ab, wenn du dich dort anmeldest", "basis": "vertrag", "keep": "Bis du dich dort abmeldest oder dein Konto gelöscht wird", "tables": ["jellyfin_accounts", "jellyfin_titles"] },
+    { "what": "Dein Thema bei ntfy und welche Nachrichten schon verschickt sind", "why": "Nachricht am Starttag, wenn du sie einschaltest", "basis": "einwilligung", "keep": "Das Thema, bis du die Nachrichten ausschaltest, die Liste der verschickten, bis dein Konto gelöscht wird", "tables": ["notices", "notices_sent"] },
+    { "what": "Gruppen: Mitglieder und Einladungen. Die anderen sehen deinen Namen und deine Watchlist, sobald du zusagst", "why": "Gemeinsame Watchlist", "basis": "vertrag", "keep": "Bis du die Gruppe verlässt oder dein Konto gelöscht wird", "tables": ["groups", "group_members"] },
+    { "what": "„Finde Film“: gewählte Genres und dein Ja oder Nein zu den Vorschlägen, bei Gästen ohne Namen", "why": "Findet, was alle sehen wollen", "basis": "vertrag", "keep": "30 Tage. Dein Ja und Nein aus Runden mit anderen bleibt für spätere Runden, bis du es zurücknimmst. Das eines Gasts bleibt nur in der Runde", "visitors": true, "tables": ["rounds", "round_people", "decisions"] }
+  ],
+  "services": [
+    { "name": "TMDB, Bilder", "hosts": ["image.tmdb.org"], "who": "The Movie Database (TMDB)", "where": "USA", "from": "browser", "why": "Zeigt Plakate und Fotos, auch auf geteilten Seiten", "gets": "Deine IP-Adresse, Angaben deines Browsers und welches Bild du siehst, nicht die Adresse der Seite", "reason": "Die App speichert keine Kopien der Plakate, sie liegen nur bei TMDB" },
+    { "name": "TMDB, Filmdaten", "hosts": ["api.themoviedb.org", "www.themoviedb.org"], "who": "The Movie Database (TMDB)", "where": "USA", "from": "server", "why": "Suche und Angaben zu Filmen, Serien und Personen", "gets": "Suchwörter und Nummern von Titeln, weder deinen Namen noch deine IP-Adresse" },
+    { "name": "OMDb", "hosts": ["www.omdbapi.com"], "who": "OMDb API", "where": "USA", "from": "server", "why": "Bewertungen von IMDb und Rotten Tomatoes, wenn der Betreiber sie eingerichtet hat", "gets": "Die Nummer des Titels, nichts über dich" },
+    { "name": "Letterboxd", "hosts": ["letterboxd.com"], "who": "Letterboxd Limited", "where": "Neuseeland", "from": "server", "why": "Liest stündlich deinen öffentlichen Feed, wenn du ihn verbindest", "gets": "Deinen Namen bei Letterboxd" },
+    { "name": "Jellyfin", "hosts": ["JELLYFIN_URL"], "who": "Der Jellyfin-Server, den der Betreiber eingetragen hat", "where": "Beim Betreiber dieses Servers", "from": "server", "why": "Zeigt, was es dort gibt und was du dort gesehen hast, wenn du dich anmeldest", "gets": "Benutzername und Passwort beim Anmelden, danach nur das Token" },
+    { "name": "ntfy", "hosts": ["NTFY_URL"], "who": "Der ntfy-Server, den der Betreiber eingetragen hat", "where": "Beim Betreiber dieses Servers", "from": "server", "why": "Nachricht am Starttag, wenn du sie einschaltest", "gets": "Dein Thema und die Namen der Titel, die starten" },
+    { "name": "IPTV-Anbieter", "hosts": ["XTREAM_URL"], "who": "Der Anbieter, den der Betreiber eingetragen hat", "where": "Je nach Anbieter", "from": "server", "why": "Holt einmal am Tag die Titellisten", "gets": "Den Zugang des Betreibers, nichts über dich" }
+  ],
+  "storage": [
+    { "key": "movies.ansicht", "why": "Gewählte Ansicht der Sammlung" },
+    { "key": "movies.sammlung*", "why": "Gewählte Reihenfolge der Sammlung" },
+    { "key": "movies.entdecken.zu", "why": "Zugeklappte Abschnitte bei „Entdecken“" },
+    { "key": "movies.zuletzt-gesucht", "why": "Deine letzten Suchen" }
+  ],
+  "links": ["github.com"],
+  "rights": {
+    "export": "Einstellungen, Werkzeuge, Export. Für alles, was dort fehlt, schreib an die Adresse im Impressum",
+    "delete": "Einzelnes direkt in der App. Für dein ganzes Konto schreib an die Adresse im Impressum"
+  }
+}

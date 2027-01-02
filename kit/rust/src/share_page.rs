@@ -9,10 +9,16 @@ fn escape(raw: &str) -> String {
     raw.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// `script` ist `shelf-page` für die ganze Seite oder `shelf-embed` für das Element zum Einbetten.
-pub fn html(script: &str, title: &str, text: &str) -> String {
+/// `script` ist `shelf-page` für die ganze Seite oder `shelf-embed` für das Element zum Einbetten. `legal` ist die Adresse, unter
+/// der `/impressum` und `/datenschutz` liegen. Das Element hat keinen Platz dafür, es führt mit einem Klick zur ganzen Seite.
+pub fn html(script: &str, title: &str, text: &str, legal: &str) -> String {
+    let links = if script == "shelf-page" {
+        format!(r#"<footer class="wrap legal-links"><a href="{0}/impressum">Impressum</a><a href="{0}/datenschutz">Datenschutz</a></footer>"#, escape(legal))
+    } else {
+        String::new()
+    };
     // Der Titel kommt zuletzt, sonst könnte darin selbst ein Platzhalter stehen.
-    PAGE.replace("{{script}}", script).replace("{{text}}", &escape(text)).replace("{{title}}", &escape(title))
+    PAGE.replace("{{script}}", script).replace("{{legal}}", &links).replace("{{text}}", &escape(text)).replace("{{title}}", &escape(title))
 }
 
 /// Adresse eines zweiten Regals ohne alles nach dem Pfad. Erlaubt sind nur Zeichen, die auch in einer Kopfzeile sicher sind.
@@ -71,6 +77,8 @@ mod tests {
         assert!(plain.contains("connect-src 'self';") && plain.ends_with("frame-ancestors 'self'"));
         let pair = csp("", Some("https://a.de:8443/s/r/x"), true);
         assert!(pair.contains("connect-src 'self' https://a.de:8443;") && pair.ends_with("frame-ancestors *"), "{pair}");
-        assert!(html("shelf-page", "<b>{{text}}", "3 Bücher").contains("<title>&lt;b&gt;{{text}}</title>"));
+        assert!(html("shelf-page", "<b>{{text}}", "3 Bücher", "/ext").contains("<title>&lt;b&gt;{{text}}</title>"));
+        assert!(html("shelf-page", "x", "", "/ext").contains(r#"href="/ext/impressum""#));
+        assert!(!html("shelf-embed", "x", "", "/ext").contains("impressum"));
     }
 }
