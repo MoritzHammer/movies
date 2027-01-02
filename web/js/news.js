@@ -1,4 +1,4 @@
-// „Neu für dich“: Anfragen von Freunden, Einladungen in Gruppen, in Jellyfin fertig Geschautes zum Bewerten, neue Staffeln und neue Teile von Filmreihen.
+// „Neu für dich“: Anfragen von Freunden, zusammen Geschautes, Einladungen in Gruppen, in Jellyfin fertig Geschautes zum Bewerten, neue Staffeln und neue Teile von Filmreihen.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
@@ -6,6 +6,7 @@ import { toast } from '/kit/js/ui.js';
 import { bindRequests, requestSection } from './friends.js';
 import { invitationRow } from './groups.js';
 import { filmInfo, filmLink, openViewing, poster } from './film.js';
+import { bindOffers, offerRow, offerText, takeLabel } from './together.js';
 
 const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
@@ -14,7 +15,7 @@ const roundText = ({ kind }) => `${kind === 'film' ? 'Film' : 'Serie'} finden`;
 const roundRow = (round) => html`
   <li><a class="list-row" href="#/finden/${round.id}"><span class="grow film-main"><span class="list-row-title">${round.group}: ${roundText(round)}</span><span class="meta-label">${round.started_by} wartet auf deine Auswahl</span></span></a></li>`;
 
-/** Zeile über der Sammlung: eine Anfrage, sonst eine Einladung, sonst eine Gruppe, die gerade sucht, sonst der neueste Vorschlag zum Bewerten, sonst die neueste Staffel oder der neueste Film. Ohne Neues bleibt der Platz leer. */
+/** Zeile über der Sammlung: eine Anfrage, sonst eine Einladung, sonst eine Gruppe, die gerade sucht, sonst zusammen Geschautes, sonst der neueste Vorschlag zum Bewerten, sonst die neueste Staffel oder der neueste Film. Ohne Neues bleibt der Platz leer. */
 export function mountNewsHint(el, news, onChanged) {
   const friend = news?.friends?.[0];
   if (friend) {
@@ -32,6 +33,13 @@ export function mountNewsHint(el, news, onChanged) {
   if (round) {
     render(el, html`<div class="news-hint"><span class="grow film-main"><strong>${round.group}: ${roundText(round)}</strong><span class="meta-label">${round.started_by} wartet auf deine Auswahl</span></span>
       <a class="btn" href="#/finden/${round.id}">Mitmachen</a></div>`);
+    return;
+  }
+  const offer = news?.together?.[0];
+  if (offer) {
+    render(el, html`<div class="news-hint"><a class="grow film-link" href="${filmLink(offer)}">${poster(offer)}<span class="grow film-main"><strong>${offer.title} mit ${offer.friend}?</strong><span class="meta-label">${offerText(offer)}</span></span></a>
+      <button type="button" class="btn" data-take="0">${takeLabel(offer)}</button></div>`);
+    bindOffers(el, news.together, onChanged);
     return;
   }
   const film = news?.seen[0];
@@ -70,7 +78,7 @@ export async function newsView({ root, signal }) {
   const load = async () => {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
     const news = await api.get('/api/news', { signal });
-    const { friends = [], invitations, rounds = [], seen, more, jellyfin, problem } = news;
+    const { friends = [], invitations, rounds = [], together = [], seen, more, jellyfin, problem } = news;
     const fresh = freshTitles(news);
     render(root, html`
       <div class="page-head"><h1 class="section-title" tabindex="-1">Neu für dich</h1></div>
@@ -79,16 +87,18 @@ export async function newsView({ root, signal }) {
         ${requestSection(friends)}
         ${invitations.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Einladungen</h2><ul class="list">${invitations.map(invitationRow)}</ul></section>` : ''}
         ${rounds.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Deine Gruppen suchen</h2><ul class="list">${rounds.map(roundRow)}</ul></section>` : ''}
+        ${together.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Zusammen geschaut</h2><ul class="list">${together.map((o, i) => offerRow(o, i))}</ul></section>` : ''}
         ${seen.length ? html`<section class="stack stack--tight">
           <div class="row row--between"><h2 class="shelf-title">Aus Jellyfin</h2><button type="button" class="btn" data-hide-all>Alle ausblenden</button></div>
           <p class="body-copy">Tippe auf einen Titel und gib Sterne.${more ? ' Danach rücken weitere nach.' : ''}</p>
           <ul class="list">${seen.map(seenRow)}</ul></section>` : ''}
         ${fresh.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Neue Staffeln und Filme</h2><ul class="list">${fresh.map(freshRow)}</ul></section>` : ''}
-        ${!friends.length && !invitations.length && !rounds.length && !seen.length && !fresh.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln und Filme und was du in Jellyfin fertig geschaut hast' : ', neue Staffeln deiner Serien und neue Teile deiner Filmreihen'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
+        ${!friends.length && !invitations.length && !rounds.length && !together.length && !seen.length && !fresh.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln und Filme und was du in Jellyfin fertig geschaut hast' : ', neue Staffeln deiner Serien und neue Teile deiner Filmreihen'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
       </div>`);
 
     const reload = async () => { await load(); $('h1', root)?.focus({ preventScroll: true }); };
     bindRequests(root, friends, reload);
+    bindOffers(root, together, reload);
     const hide = (btn, url, body) => btn.addEventListener('click', async () => {
       btn.disabled = true;
       try {

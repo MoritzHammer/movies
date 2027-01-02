@@ -1,4 +1,4 @@
-//! „Neu für dich“: Anfragen von Freunden, Einladungen in Gruppen, neue Staffeln gesehener Serien, neue Teile gesehener Filmreihen
+//! „Neu für dich“: Anfragen von Freunden, zusammen Geschautes, Einladungen in Gruppen, neue Staffeln gesehener Serien, neue Teile gesehener Filmreihen
 //! und in Jellyfin fertig Geschautes. „Entdecken“ zeigt davon die Staffeln und Filme.
 //! Alles wird bei jedem Aufruf berechnet. Gespeichert ist nur, was jemand ausgeblendet hat.
 
@@ -15,7 +15,7 @@ use tokio::task::JoinSet;
 use crate::{
     friends, groups, jellyfin, rounds, sagas, titles,
     tmdb::{Kind, Title},
-    Movies,
+    together, Movies,
 };
 
 /// So viele Vorschläge auf einmal. Sind sie erledigt, rücken die nächsten nach.
@@ -68,6 +68,8 @@ struct News {
     friends: Vec<friends::Person>,
     /// Gruppen, die gerade einen Film suchen und auf den Nutzer warten.
     rounds: Vec<rounds::Waiting>,
+    /// Was andere mit dem Nutzer geschaut haben und ihm anbieten.
+    together: Vec<together::Offer>,
     seasons: Vec<NewSeason>,
     films: Vec<sagas::NewFilm>,
     seen: Vec<Seen>,
@@ -85,7 +87,7 @@ async fn show(State(app): State<Movies>, user: CurrentUser) -> AppResult<Json<Ne
         Err(problem) => (vec![], Some(problem)),
     };
     let (seen, more) = finished(&app, &user, open).await?;
-    Ok(Json(News { invitations: groups::invitations(&app, &user).await?, friends: friends::requests(&app, &user).await?, rounds: rounds::waiting(&app, &user).await?, seasons, films: sagas::new_films(&app, &user).await?, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
+    Ok(Json(News { invitations: groups::invitations(&app, &user).await?, friends: friends::requests(&app, &user).await?, rounds: rounds::waiting(&app, &user).await?, together: together::offers(&app, &user, None).await?, seasons, films: sagas::new_films(&app, &user).await?, seen, more, jellyfin: jellyfin::connected(&app, &user).await?, problem }))
 }
 
 /// Die Kachel bei „Entdecken“: nur, was es Neues zu schauen gibt, ohne Jellyfin zu fragen.

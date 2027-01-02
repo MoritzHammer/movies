@@ -7,6 +7,7 @@ import { addToWatchlist, logViewing, openViewing, setStarted, setState, today } 
 import { priorityField, savePriority } from './priority.js';
 import { openPosition, positionText } from './position.js';
 import { planField, savePlan } from './plan.js';
+import { bindOffers, offerRow } from './together.js';
 
 const icon = (path) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>`;
 export const ICONS = { watchlist: icon('M6 4h12v16l-6-5-6 5z'), laeuft: icon('M7 4l12 8-12 8z'), gesehen: icon('M4 12l6 6L20 6') };
@@ -51,6 +52,7 @@ async function rate(film, value, onChanged) {
  * film braucht viewings, watchlist_id und started. refresh() holt nach jeder Änderung den neuen Stand:
  * Es gibt den Titel zurück oder nichts, wenn die Ansicht sich selbst neu zeichnet.
  * rest zeigt zusätzlich „Planen“ mit Priorität, Jahr und Stand, mit 'offen' gleich aufgeklappt.
+ * Darüber steht, was andere mit einem geschaut haben (together.js).
  * Bei Angefangenem stehen Stand, „Pausiert“ und „Abgebrochen“ sichtbar darüber.
  */
 export function mountStatus(el, { film, refresh, rest = false }) {
@@ -102,12 +104,14 @@ export function mountStatus(el, { film, refresh, rest = false }) {
     const running = ['laeuft', 'pausiert', 'abgebrochen'].includes(status);
     const stand = html`<div><button type="button" class="btn" data-status="stand">${positionText(current) ? `Stand: ${positionText(current)}` : 'Stand merken'}</button></div>`;
     const plans = [!running && current.priority && `Priorität ${current.priority}`, ...(current.list_years ?? [])].filter(Boolean);
-    render(el, html`<div data-stars></div>
+    const offers = rest ? current.together ?? [] : [];
+    render(el, html`${offers.length ? html`<ul class="list together" aria-label="Zusammen geschaut">${offers.map((o, i) => offerRow(o, i, true))}</ul>` : ''}<div data-stars></div>
       <div class="states" role="group" aria-label="Status">${button('watchlist', 'Watchlist')}${button('laeuft', 'Schaue ich')}${button('gesehen', 'Gesehen')}</div>
       ${rest && running ? stand : ''}
       ${rest && current.kind === 'serie' && running ? html`<div class="row" role="group" aria-label="Schaust du nicht weiter?">${[['pausiert', 'Pausiert'], ['abgebrochen', 'Abgebrochen']].map(([key, label]) => html`<button type="button" class="btn" data-status="${key}" aria-pressed="${status === key}">${label}</button>`)}</div>` : ''}
       ${rest ? html`<details class="fold plan-fold" ${planOpen ? 'open' : ''}><summary class="fold-head"><span>Planen</span><span class="meta-label grow">${plans.join(', ')}</span></summary>
         <div class="fold-body stack">${priorityField(current, status)}${planField(current)}${running ? '' : stand}</div></details>` : ''}`);
+    bindOffers(el, offers, update);
     $('details', el)?.addEventListener('toggle', (e) => { planOpen = e.target.open; });
     mountStars($('[data-stars]', el), { value: latest(current.viewings)?.rating ?? null, onChange: (value) => change(() => rate(current, value, update)) });
     $('[data-priority]', el)?.addEventListener('change', (e) => { const value = Number(e.target.value) || null; change(() => savePriority(current, value)); });
