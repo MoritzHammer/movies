@@ -1,4 +1,4 @@
-import { mountUserPill } from '/kit/js/account.js';
+import { getMe, mountUserPill } from '/kit/js/account.js';
 import { initBackground } from '/kit/js/backgrounds.js';
 import { $ } from '/kit/js/dom.js';
 import { startRouter } from '/kit/js/router.js';
@@ -72,6 +72,13 @@ function onChanged(what) {
   if (what === 'saved' && !/^(#\/(tagebuch)?(\?.*)?)?$/.test(location.hash)) location.hash = '#/';
   else router.reload();
 }
+
+/** Beim allerersten Öffnen wird nach den Diensten gefragt. Danach lädt die Datei dafür nicht mehr mit. */
+async function welcome() {
+  const me = await getMe().catch(() => null);
+  if (me?.setup === 'offen' && await (await import('./welcome.js')).askServices()) router.reload();
+}
+welcome();
 
 initQuickMenu(() => router.reload());
 $('#btn-add').addEventListener('click', () => openAddFilm({ onChanged }));
