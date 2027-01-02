@@ -40,26 +40,38 @@ export const justWatch = html`<a class="text-link" href="https://www.justwatch.c
 
 export const servicesBlock = { id: 'sec-dienste', title: 'Streaming', hint: 'Tippe an, was du hast. Auf der Watchlist siehst du dann, was dort gerade läuft.', render: mountServices };
 
-async function mountServices(root, { signal }) {
-  const [all, iptv] = await Promise.all([api.get('/api/streaming/services', { signal }), api.get('/api/iptv', { signal }).catch(() => null)]);
+// TMDB sagt nicht, was ein Dienst kostet, deshalb steht es hier für die bekannten. Bei allen anderen steht nichts.
+const FREE = ['ardmediathek', 'zdf', 'arte', '3sat', 'joyn', 'plutotv', 'netzkino', 'plex', 'justwatchtv', 'youtube', 'youtubefree'];
+const PARTLY = ['rtl', 'rakutentv'];
+const PAID = ['netflix', 'amazonprimevideo', 'disneyplus', 'wow', 'joynplus', 'paramountplus', 'appletvplus', 'hbomax', 'mubi', 'crunchyroll', 'magentatv', 'skygo', 'youtubepremium'];
+
+function costOf({ name }) {
+  const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (FREE.includes(key)) return 'Gratis';
+  if (PARTLY.includes(key)) return 'Teils gratis';
+  // Zusatzkanäle wie „MUBI Amazon Channel“ kosten immer.
+  return PAID.includes(key) || key.endsWith('channel') ? 'Abo' : '';
+}
+
+/**
+ * Kacheln zum Antippen, dazu eine Suche. after steht unter der Suche, onToggle(undo) kommt nach jedem Antippen.
+ * name unterscheidet die Felder, denn die erste Frage kann über den Einstellungen liegen.
+ */
+export function mountPicker(root, all, { name, after = '', onToggle }) {
   // Die Reihenfolge bleibt beim Antippen stehen, damit nichts unter dem Finger wegrutscht.
   const first = [...all.filter((s) => s.chosen), ...all.filter((s) => !s.chosen)].slice(0, Math.max(FIRST, all.filter((s) => s.chosen).length));
-  let queue = Promise.resolve();
-
   render(root, html`
     <div class="stack">
       <ul class="services" data-first></ul>
-      <div class="field"><label for="service-search">Nicht dabei?</label><input class="input" id="service-search" type="search" autocomplete="off" maxlength="60" placeholder="Dienst suchen"></div>
+      <div class="field"><label for="${name}">Nicht dabei?</label><input class="input" id="${name}" type="search" autocomplete="off" maxlength="60" placeholder="Dienst suchen"></div>
       <p class="visually-hidden" role="status"></p>
       <ul class="services" data-found></ul>
-      <p class="hint">Es zählt, was im Abo oder kostenlos läuft, nicht Leihen und Kaufen. Angaben für Deutschland von ${justWatch}, über TMDB.</p>
-      ${iptv ? iptvHint(iptv) : ''}
-      <div><a class="btn" href="#/?status=watchlist&dienste=1">Zur Watchlist</a></div>
+      ${after}
     </div>`);
 
-  const input = $('#service-search', root);
+  const input = $('input', root);
   const draw = () => {
-    const button = (s) => html`<li><button type="button" class="service" data-service="${all.indexOf(s)}" aria-pressed="${s.chosen}">${logo(s)}<span>${s.name}</span></button></li>`;
+    const button = (s) => html`<li><button type="button" class="service" data-service="${all.indexOf(s)}" aria-pressed="${s.chosen}">${logo(s)}<span><span>${s.name}</span>${costOf(s) ? html`<small class="service-cost">${costOf(s)}</small>` : ''}</span></button></li>`;
     const q = input.value.trim().toLowerCase();
     const found = q ? all.filter((s) => !first.includes(s) && s.name.toLowerCase().includes(q)).slice(0, FIRST) : [];
     render($('[data-first]', root), html`${first.map(button)}`);
@@ -71,15 +83,28 @@ async function mountServices(root, { signal }) {
     const index = e.target.closest('[data-service]')?.dataset.service;
     if (!index) return;
     const service = all[index];
-    service.chosen = !service.chosen;
-    draw();
+    const toggle = () => { service.chosen = !service.chosen; draw(); };
+    // Gesuchtes rutscht nach oben zu den anderen, sonst sieht man nicht, dass es schon gewählt ist.
+    if (!first.includes(service)) { first.push(service); input.value = ''; }
+    toggle();
     $(`[data-service="${index}"]`, root).focus({ preventScroll: true });
-    // Der Reihe nach, damit bei schnellem Tippen der letzte Stand gilt.
-    queue = queue.then(() => api.put('/api/streaming/services', { ids: all.filter((s) => s.chosen).flatMap((s) => s.ids) })).catch((err) => {
-      service.chosen = !service.chosen;
-      if (!signal.aborted) draw();
-      toast(err.message, { kind: 'error' });
-    });
+    onToggle(toggle);
   });
   draw();
+}
+
+export const saveServices = (all) => api.put('/api/streaming/services', { ids: all.filter((s) => s.chosen).flatMap((s) => s.ids) });
+
+async function mountServices(root, { signal }) {
+  const [all, iptv] = await Promise.all([api.get('/api/streaming/services', { signal }), api.get('/api/iptv', { signal }).catch(() => null)]);
+  let queue = Promise.resolve();
+  mountPicker(root, all, {
+    name: 'service-search',
+    after: html`
+      <p class="hint">Es zählt, was im Abo oder kostenlos läuft, nicht Leihen und Kaufen. Angaben für Deutschland von ${justWatch}, über TMDB.</p>
+      ${iptv ? iptvHint(iptv) : ''}
+      <div><a class="btn" href="#/?status=watchlist&dienste=1">Zur Watchlist</a></div>`,
+    // Der Reihe nach, damit bei schnellem Tippen der letzte Stand gilt.
+    onToggle: (undo) => { queue = queue.then(() => saveServices(all)).catch((err) => { undo(); toast(err.message, { kind: 'error' }); }); },
+  });
 }
