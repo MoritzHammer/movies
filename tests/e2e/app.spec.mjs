@@ -263,7 +263,7 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
-const VIEWS = ['#/', '#/?status=watchlist', '#/?status=gesehen&wieder=1', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/person/1158', '#/suche', '#/entdecken', '#/heute', '#/suche?q=serienfilm', '#/mehr', '#/gruppen', '#/entscheidungen', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge?sec=sec-import', '#/settings/werkzeuge?sec=sec-letterboxd', '#/settings/dienste', '#/settings/hilfe', '#/settings/verwaltung', '#/starts', '#/teilen', '#/teilen?was=jahr/2026', '#/jahr', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/bewertungen', '#/rueckblick', '#/top', '#/tierlist', '#/tierlist?jahr=alle', '#/aufraeumen', '#/bewertungen?art=serie', '#/gibt-es-nicht'];
+const VIEWS = ['#/', '#/?status=watchlist', '#/?status=gesehen&wieder=1', '#/tagebuch', '#/titel/film/949', '#/titel/serie/1396', '#/titel/film/1', '#/person/1158', '#/suche', '#/entdecken', '#/heute', '#/suche?q=serienfilm', '#/mehr', '#/freunde', '#/gruppen', '#/entscheidungen', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge?sec=sec-import', '#/settings/werkzeuge?sec=sec-letterboxd', '#/settings/dienste', '#/settings/hilfe', '#/settings/verwaltung', '#/starts', '#/teilen', '#/teilen?was=jahr/2026', '#/jahr', '#/neu', '#/statistik', '#/statistik?jahr=2026&art=film', '#/bewertungen', '#/rueckblick', '#/top', '#/tierlist', '#/tierlist?jahr=alle', '#/aufraeumen', '#/bewertungen?art=serie', '#/gibt-es-nicht'];
 designTests(test, expect, VIEWS, { prepare: fakePosters });
 
 test.describe('Bunt', () => {

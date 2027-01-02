@@ -7,6 +7,7 @@ import { initBack, originTab } from './back.js';
 import { collectionView } from './collection.js';
 import { diaryView } from './diary.js';
 import { discoverView } from './discover.js';
+import { friendsView, friendView } from './friends.js';
 import { groupsView, groupView } from './groups.js';
 import { moreView } from './more.js';
 import { newsView } from './news.js';
@@ -44,10 +45,12 @@ const router = startRouter({
     { path: '/heute', tab: 'entdecken', view: tonightView },
     { path: '/titel/:kind/:id', tab: originTab, view: titleView },
     { path: '/person/:id', tab: originTab, view: personView },
-    { path: '/gruppen', tab: 'mehr', view: groupsView },
-    { path: '/gruppe/:id', tab: 'mehr', view: groupView },
+    { path: '/freunde', tab: 'freunde', view: friendsView },
+    { path: '/freund/:id', tab: 'freunde', view: friendView },
+    { path: '/gruppen', tab: 'freunde', view: groupsView },
+    { path: '/gruppe/:id', tab: 'freunde', view: groupView },
     { path: '/finden/:id', tab: originTab, view: async (ctx) => (await import('./round.js')).roundView(ctx) },
-    { path: '/entscheidungen', tab: 'mehr', view: async (ctx) => (await import('./decisions.js')).decisionsView(ctx) },
+    { path: '/entscheidungen', tab: 'freunde', view: async (ctx) => (await import('./decisions.js')).decisionsView(ctx) },
     { path: '/neu', tab: 'mehr', view: newsView },
     { path: '/jahr', tab: 'mehr', view: yearListView },
     { path: '/teilen', tab: 'mehr', view: async (ctx) => (await import('./shelves.js')).shelvesView(ctx) },

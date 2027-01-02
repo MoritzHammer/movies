@@ -36,6 +36,12 @@
   body:has(#view-root [data-query]) .nav-search { visibility: hidden; }
   .nav-search svg { flex: none; width: 18px; height: 18px; }
 }
+/* Fünf Ziele: Auf schmalen Rechnern und Tablets rücken sie zusammen, und das Suchfeld gibt nach. */
+@media (min-width: 961px) and (max-width: 1200px) {
+  .nav-inner { gap: var(--space-3); }
+  .nav-tab { padding-inline: var(--space-2); }
+  .nav-search { min-width: 0; }
+}
 .nav-search input { flex: 1 1 0; min-width: 0; min-height: var(--tap); border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
 .nav-search input::placeholder { color: var(--muted); opacity: 1; }
 .nav-search:focus-within { outline: 2px solid var(--red); outline-offset: 2px; }
@@ -317,6 +323,10 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .group-rename .input { flex: 1 1 0; min-width: 0; }
 .group-add svg { width: 20px; height: 20px; }
 .group-row svg { flex: none; width: 16px; height: 16px; }
+
+/* Freunde: Auf schmalen Handys rutschen die Knöpfe einer Anfrage unter den Namen. */
+.friend-request { flex-wrap: wrap; }
+.friend-request .film-main { flex: 1 1 180px; }
 
 /* „Was schauen wir heute?“: am Handy untereinander, am Rechner drei nebeneinander mit großem Plakat. */
 .tonight-stage { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); background: var(--yellow); border-radius: var(--radius-md); color: var(--on-yellow); }
