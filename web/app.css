@@ -364,6 +364,9 @@ a:has(.poster) { -webkit-touch-callout: none; -webkit-user-select: none; user-se
 .swipe-text { display: grid; gap: var(--space-1); text-align: center; }
 .swipe-where { font-size: var(--text-sm); font-weight: 700; }
 .swipe-overview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* „Bis zum Match“: der eine Film groß. */
+.match { align-items: center; text-align: center; }
+.match .poster { display: block; width: min(60%, 26dvh); border-radius: var(--radius-md); }
 /* Bleibt bei langem Text in Reichweite, am Handy über der unteren Leiste. */
 .swipe-actions { position: sticky; bottom: var(--space-3); z-index: var(--z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-2); background: var(--paper); }
 .swipe-actions .btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; font-size: var(--text-md); }

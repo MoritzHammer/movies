@@ -340,7 +340,7 @@ mod tests {
         log(&app, "alice", show(Some(1), "2020-01-01")).await;
         let own = news(&app, "alice").await;
         assert_eq!((own["seasons"].as_array().unwrap().len(), own["seen"].as_array().unwrap().len()), (1, 2));
-        assert_eq!(news(&app, "bob").await, json!({ "invitations": [], "friends": [], "rounds": [], "seasons": [], "films": [], "seen": [], "more": false, "jellyfin": true, "problem": null }));
+        assert_eq!(news(&app, "bob").await, json!({ "invitations": [], "friends": [], "rounds": [], "together": [], "seasons": [], "films": [], "seen": [], "more": false, "jellyfin": true, "problem": null }));
 
         let (status, gone) = call(&app, "alice", "POST", "/api/news/dismiss-seen", None).await;
         assert_eq!(status, 201);

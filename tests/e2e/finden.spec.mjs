@@ -160,6 +160,49 @@ test('Gast: kommt ohne Anmeldung über den Link, und nach dem Ende nicht mehr', 
   await context.close();
 });
 
+test('Bis zum Match: Es kommen Filme nach, ein gemeinsames Ja beendet die Suche für beide, weitersuchen geht', async ({ page }) => {
+  await page.goto(`/#/gruppe/${group}`);
+  await button(page, 'Finde Film').click();
+  await page.getByLabel('Wie viele Filme?').selectOption('Bis zum Match');
+  await expect(page.locator('#main')).toContainText('bis ihr alle zu demselben Ja sagt');
+  await button(page, 'Vorschläge holen').click();
+  await expect(page.locator('#main')).toContainText('Es fehlt noch: Anna.');
+  const url = `/api/rounds/${page.url().split('/').at(-1)}`;
+  await users.Anna.put(`${url}/genres`, { data: { genres: [] } });
+  await expect(position(page)).toHaveText('Film 1', { timeout: 10_000 });
+  const films = async () => (await (await users.Anna.get(url)).json()).films;
+  const first = await films();
+  expect(first).toHaveLength(20);
+
+  // Kurz vor dem Ende kommen weitere dazu, ohne dass jemand etwas tut.
+  for (let i = 1; i <= 20; i++) {
+    await button(page, 'Nein').click();
+    await expect(position(page)).toHaveText(`Film ${i + 1}`);
+  }
+  const all = await films();
+  expect(all.length).toBeGreaterThan(20);
+  expect(new Set(all.map((f) => f.tmdb_id)).size).toBe(all.length);
+
+  // Anna sagt Ja, während Moritz vor dem Film sitzt: Sein Ja ist das Match.
+  const yes = (tmdb_id) => users.Anna.put(`${url}/vote`, { data: { tmdb_id, yes: true } });
+  await yes(all[20].tmdb_id);
+  await button(page, 'Ja').click();
+  await expect(page.getByRole('heading', { name: 'Ihr habt ein Match' })).toBeVisible();
+  await expect(page.locator('.match')).toContainText(all[20].title);
+  expect(await designProblems(page)).toEqual([]);
+  if (process.env.BILDER) await page.screenshot({ path: `${process.env.BILDER}/match.png` });
+
+  // Anna sucht weiter, das holt auch Moritz zurück. Danach kommt das Match von ihr, und Moritz sieht es beim Wischen.
+  await users.Anna.put(`${url}/stop`, { data: { stopped: false } });
+  await expect(position(page)).toContainText('Film 22', { timeout: 10_000 });
+  await button(page, 'Einen zurück').click();
+  await button(page, 'Einen zurück').click();
+  await button(page, 'Ja').click();
+  await yes(all[19].tmdb_id);
+  await expect(page.locator('.match')).toContainText(all[19].title, { timeout: 10_000 });
+  await expect(section(page, 'Davor gefunden').locator('.list-row')).toHaveCount(1);
+});
+
 test('Allein: von Entdecken aus, mit Anzahl, ohne Treffer bleibt die Auswahl, nichts wird gemerkt', async ({ page }) => {
   await page.goto('/#/entdecken');
   await button(page, 'Finde Film').click();
@@ -197,12 +240,12 @@ test('Alle Schritte halten die Designregeln ein, Tag, Nacht und Bunt', async ({ 
     const url = `/api/rounds/${id}`;
     await page.goto('/#/settings/darstellung');
     await button(page, mode).click();
-    const look = async (step) => {
+    const look = async (step, at = id) => {
       for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1280, 800]]) {
         await page.setViewportSize({ width, height });
         await page.goto('/#/gruppen');
         await expect(page.locator('h1')).toHaveText('Gruppen');
-        await page.goto(`/#/finden/${id}`);
+        await page.goto(`/#/finden/${at}`);
         await expect(page.locator('h1')).toHaveText('Finde Film');
         await settled();
         expect(await designProblems(page), `${mode} ${width} ${step}`).toEqual([]);
@@ -219,5 +262,10 @@ test('Alle Schritte halten die Designregeln ein, Tag, Nacht und Bunt', async ({ 
     for (const name of ['Moritz', 'Anna']) for (const { tmdb_id } of (await (await users[name].get(url)).json()).films.slice(0, 4)) await users[name].put(`${url}/vote`, { data: { tmdb_id, yes: true } });
     for (const name of ['Moritz', 'Anna']) await users[name].put(`${url}/stop`, { data: { stopped: true } });
     await look('treffer');
+    const match = (await (await users.Moritz.post('/api/rounds', { data: { kind: 'film', group_id: group, replaces: id } })).json()).id;
+    for (const name of ['Moritz', 'Anna']) await users[name].put(`/api/rounds/${match}/genres`, { data: { genres: [], until_match: true } });
+    const { tmdb_id } = (await (await users.Anna.get(`/api/rounds/${match}`)).json()).films[0];
+    for (const name of ['Moritz', 'Anna']) await users[name].put(`/api/rounds/${match}/vote`, { data: { tmdb_id, yes: true } });
+    await look('match', match);
   }
 });
