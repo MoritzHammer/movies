@@ -1,4 +1,4 @@
-// „Neu für dich“: Einladungen in Gruppen, in Jellyfin fertig Geschautes zum Bewerten und neue Staffeln.
+// „Neu für dich“: Einladungen in Gruppen, in Jellyfin fertig Geschautes zum Bewerten, neue Staffeln und neue Teile von Filmreihen.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
@@ -8,7 +8,7 @@ import { filmInfo, filmLink, openViewing, poster } from './film.js';
 
 const date = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { dateStyle: 'long' });
 
-/** Zeile über der Sammlung: eine Einladung, sonst der neueste Vorschlag zum Bewerten, sonst neue Staffeln. Ohne Neues bleibt der Platz leer. */
+/** Zeile über der Sammlung: eine Einladung, sonst der neueste Vorschlag zum Bewerten, sonst die neueste Staffel oder der neueste Film. Ohne Neues bleibt der Platz leer. */
 export function mountNewsHint(el, news, onChanged) {
   const invitation = news?.invitations[0];
   if (invitation) {
@@ -17,17 +17,23 @@ export function mountNewsHint(el, news, onChanged) {
     return;
   }
   const film = news?.seen[0];
-  const show = news?.seasons[0];
-  if (!film && !show) { render(el, html``); return; }
-  const others = news.seen.length + news.seasons.length - 1;
+  const fresh = news ? freshTitles(news) : [];
+  if (!film && !fresh.length) { render(el, html``); return; }
+  const others = news.seen.length + fresh.length - 1;
   const more = others > 0 && `${news.more ? 'über ' : ''}${others} ${others === 1 ? 'weiterer Hinweis' : 'weitere Hinweise'}`;
-  const [title, text] = film ? [`${film.title} gesehen?`, `Am ${new Date(`${film.watched_on}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} in Jellyfin`] : [`Neue Staffel: ${show.title}`, seasonText(show)];
-  render(el, html`<div class="news-hint"><a class="grow film-link" href="#/neu">${poster(film ?? show)}<span class="grow film-main"><strong>${title}</strong><span class="meta-label">${[text, more].filter(Boolean).join(' · ')}</span></span></a>
+  const [title, text] = film ? [`${film.title} gesehen?`, `Am ${new Date(`${film.watched_on}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} in Jellyfin`] : [`${fresh[0].kind === 'film' ? 'Neuer Film' : 'Neue Staffel'}: ${fresh[0].title}`, freshText(fresh[0])];
+  render(el, html`<div class="news-hint"><a class="grow film-link" href="#/neu">${poster(film ?? fresh[0])}<span class="grow film-main"><strong>${title}</strong><span class="meta-label">${[text, more].filter(Boolean).join(' · ')}</span></span></a>
     ${film ? html`<button type="button" class="btn" data-log-first>Bewerten</button>` : ''}</div>`);
   $('[data-log-first]', el)?.addEventListener('click', () => openViewing({ film, onChanged }));
 }
 
-const seasonText = (s) => `${s.first_season === s.last_season ? `Staffel ${s.last_season}` : `Staffel ${s.first_season} bis ${s.last_season}`}, seit ${date(s.air_date)}`;
+/** Neue Staffeln und neue Teile von Filmreihen, das Neueste zuerst. */
+export const freshTitles = ({ seasons, films }) => [...seasons, ...films].sort((a, b) => b.air_date.localeCompare(a.air_date));
+
+/** „Staffel 4“ oder „Teil 5 von John Wick“ */
+export const freshPart = (f) => (f.kind === 'film' ? `Teil ${f.part} von ${f.saga}` : f.first_season === f.last_season ? `Staffel ${f.last_season}` : `Staffel ${f.first_season} bis ${f.last_season}`);
+
+const freshText = (f) => `${freshPart(f)}, seit ${date(f.air_date)}`;
 
 const seenRow = (s, i) => html`
   <li class="list-row">
@@ -36,16 +42,18 @@ const seenRow = (s, i) => html`
     <button type="button" class="icon-btn" data-hide-seen="${i}" aria-label="„${s.title}“ ausblenden" title="Ausblenden"><span aria-hidden="true">✕</span></button>
   </li>`;
 
-const seasonRow = (s, i) => html`
+const freshRow = (s, i) => html`
   <li class="list-row">
-    <a class="grow film-link" href="${filmLink(s)}">${poster(s)}<span class="grow film-main"><span class="list-row-title">${s.title}</span><span class="meta-label">${seasonText(s)}</span></span></a>
-    <button type="button" class="icon-btn" data-hide-season="${i}" aria-label="„${s.title}“ ausblenden" title="Ausblenden"><span aria-hidden="true">✕</span></button>
+    <a class="grow film-link" href="${filmLink(s)}">${poster(s)}<span class="grow film-main"><span class="list-row-title">${s.title}</span><span class="meta-label">${freshText(s)}</span></span></a>
+    <button type="button" class="icon-btn" data-hide-fresh="${i}" aria-label="„${s.title}“ ausblenden" title="Ausblenden"><span aria-hidden="true">✕</span></button>
   </li>`;
 
 export async function newsView({ root, signal }) {
   const load = async () => {
     if (signal.aborted) return; // „Rückgängig“ geht auch noch, wenn man schon woanders ist.
-    const { invitations, seasons, seen, more, jellyfin, problem } = await api.get('/api/news', { signal });
+    const news = await api.get('/api/news', { signal });
+    const { invitations, seen, more, jellyfin, problem } = news;
+    const fresh = freshTitles(news);
     render(root, html`
       <div class="page-head"><h1 class="section-title" tabindex="-1">Neu für dich</h1></div>
       <div class="stack stack--loose narrow">
@@ -55,8 +63,8 @@ export async function newsView({ root, signal }) {
           <div class="row row--between"><h2 class="shelf-title">Aus Jellyfin</h2><button type="button" class="btn" data-hide-all>Alle ausblenden</button></div>
           <p class="body-copy">Tippe auf einen Titel und gib Sterne.${more ? ' Danach rücken weitere nach.' : ''}</p>
           <ul class="list">${seen.map(seenRow)}</ul></section>` : ''}
-        ${seasons.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Neue Staffeln</h2><ul class="list">${seasons.map(seasonRow)}</ul></section>` : ''}
-        ${!invitations.length && !seen.length && !seasons.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln deiner Serien und was du in Jellyfin fertig geschaut hast' : ' und neue Staffeln deiner Serien'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
+        ${fresh.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Neue Staffeln und Filme</h2><ul class="list">${fresh.map(freshRow)}</ul></section>` : ''}
+        ${!invitations.length && !seen.length && !fresh.length && !problem ? emptyState({ title: 'Nichts Neues', text: `Hier stehen Einladungen${jellyfin ? ', neue Staffeln und Filme und was du in Jellyfin fertig geschaut hast' : ', neue Staffeln deiner Serien und neue Teile deiner Filmreihen'}.`, action: html`<a class="btn" href="#/starts">Kommende Starts</a>` }) : ''}
       </div>`);
 
     const reload = async () => { await load(); $('h1', root)?.focus({ preventScroll: true }); };
@@ -75,9 +83,9 @@ export async function newsView({ root, signal }) {
       const { kind, tmdb_id, season, watched_on } = seen[btn.dataset.hideSeen];
       hide(btn, '/api/news/dismiss', { source: 'jellyfin', kind, tmdb_id, season, watched_on });
     }
-    for (const btn of root.querySelectorAll('[data-hide-season]')) {
-      const { kind, tmdb_id, last_season: season } = seasons[btn.dataset.hideSeason];
-      hide(btn, '/api/news/dismiss', { source: 'staffel', kind, tmdb_id, season });
+    for (const btn of root.querySelectorAll('[data-hide-fresh]')) {
+      const { kind, tmdb_id, last_season: season } = fresh[btn.dataset.hideFresh];
+      hide(btn, '/api/news/dismiss', kind === 'film' ? { source: 'teil', kind, tmdb_id } : { source: 'staffel', kind, tmdb_id, season });
     }
     if (seen.length) hide($('[data-hide-all]', root), '/api/news/dismiss-seen');
   };

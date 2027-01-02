@@ -1,13 +1,15 @@
-// Entdecken, nach dem Vorbild der Bibliothek: Überraschungsfilm, auf Wunsch nach Genre, Verfügbares von der Watchlist und Bestenlisten.
+// Entdecken, nach dem Vorbild der Bibliothek: Neues zu Gesehenem, Überraschungsfilm, auf Wunsch nach Genre, Verfügbares von der Watchlist und Bestenlisten.
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
 import { tag } from './collection.js';
 import { addToWatchlist, filmInfo, filmLink, poster } from './film.js';
+import { freshPart, freshTitles } from './news.js';
 import { justWatch, loadShelf } from './streaming.js';
 import { TIMES } from './tonight.js';
 
 const FIRST = 12; // So viele Plakate stehen ohne „Alle“ da.
+const FIRST_NEW = 6; // Bei „Neu für dich“ weniger, darunter steht noch Text.
 const CLOSED_KEY = 'movies.entdecken.zu';
 const SOURCES = [['', 'Zufall'], ['liste', 'Bestenlisten'], ['preis', 'Filmpreise'], ['tmdb', 'TMDB']];
 
@@ -80,6 +82,31 @@ function mountDraw(root, path, signal) {
   show();
 }
 
+const newCard = (f) => html`
+  <li><a href="${filmLink(f)}">${poster(f, 'w342')}<span class="fresh-text"><strong>${f.title}</strong><span class="meta-label">${freshPart(f)}</span>
+    <span class="meta-label">seit ${new Date(`${f.air_date}T12:00`).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' })}</span></span></a></li>`;
+
+/** Neue Staffeln gesehener Serien und neue Teile gesehener Filmreihen. Ausblenden geht auf der Seite „Neu für dich“. */
+async function mountNew(el, signal) {
+  render(el, html`<p class="meta-label" role="status">Ich sehe nach, was neu ist …</p>`);
+  let found;
+  try {
+    found = freshTitles(await api.get('/api/discover/new', { signal }));
+  } catch (err) {
+    if (!signal.aborted) render(el, html`<div class="alert-box" role="alert">${err.message}</div>`);
+    return;
+  }
+  if (signal.aborted) return;
+  const draw = () => {
+    const shown = kept.all.has('neu') ? found : found.slice(0, FIRST_NEW);
+    render(el, found.length ? html`<ul class="wall">${shown.map(newCard)}</ul>
+      <div class="row">${shown.length < found.length ? html`<button type="button" class="btn" data-all>Alle ${found.length} anzeigen</button>` : ''}<a class="btn btn--quiet" href="#/neu">Als Liste</a></div>`
+      : html`<p class="body-copy">Gerade nichts Neues. Hier erscheinen neue Staffeln deiner Serien und neue Teile deiner Filmreihen.</p><div><a class="btn btn--quiet" href="#/starts">Kommende Starts</a></div>`);
+    $('[data-all]', el)?.addEventListener('click', () => { kept.all.add('neu'); draw(); el.querySelectorAll('.wall a')[FIRST_NEW].focus(); });
+  };
+  draw();
+}
+
 /** Nur Vorgemerktes, das noch nicht angefangen ist und bei den eigenen Diensten, IPTV oder Jellyfin läuft. */
 async function mountShelf(el, signal) {
   render(el, html`<p class="meta-label" role="status">Ich sehe nach, was wo läuft …</p>`);
@@ -140,6 +167,7 @@ export async function discoverView({ root, signal }) {
       <section class="tonight-stage" aria-labelledby="tonight-stage-title"><h2 class="section-title" id="tonight-stage-title">Was schauen wir heute?</h2>
         <p class="body-copy">Sag, wie viel Zeit ihr habt. Du bekommst drei Vorschläge von deiner Watchlist.</p>
         <div class="row">${TIMES.map(([key, label]) => html`<a class="btn" href="#/heute${key && `?zeit=${key}`}">${label}</a>`)}</div></section>
+      ${section('neu', 'Neu für dich', 'Neue Staffeln und Filme zu dem, was du kennst', html`<div class="stack" data-new></div>`, closed)}
       ${section('ueberraschung', 'Überraschungsfilm', 'Ein guter Film, der dir noch fehlt', html`
         <div class="discover-bar"><select class="select" data-source aria-label="Woher">${SOURCES.map(option)}<optgroup label="Nach Genre">${genres.map((g) => option([`genre:${g.id}`, g.name]))}</optgroup></select>
           <button type="button" class="btn btn--primary" data-draw>Film ziehen</button></div><div data-drawn aria-live="polite"></div>`, closed)}
@@ -161,5 +189,5 @@ export async function discoverView({ root, signal }) {
     const [, genre] = source.value.split(':');
     return genre ? [`/api/discover/genres/${genre}`, {}] : ['/api/discover/surprise', { quelle: source.value }];
   }, signal);
-  await Promise.all([mountShelf($('[data-shelf]', root), signal), mountLists(root, lists, signal)]);
+  await Promise.all([mountNew($('[data-new]', root), signal), mountShelf($('[data-shelf]', root), signal), mountLists(root, lists, signal)]);
 }

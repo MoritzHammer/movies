@@ -137,7 +137,7 @@ mod tests {
     use super::*;
 
     fn title(tmdb_id: i64, title: &str, year: i64, votes: i64) -> Title {
-        Title { kind: Kind::Film, tmdb_id, imdb_id: None, title: title.into(), original_title: title.into(), year: Some(year), poster: None, tmdb_rating: None, tmdb_votes: Some(votes), seasons: None, runtime: None, about: Default::default(), season_list: vec![], dates: vec![], people: vec![], countries: None }
+        Title { kind: Kind::Film, tmdb_id, imdb_id: None, title: title.into(), original_title: title.into(), year: Some(year), poster: None, tmdb_rating: None, tmdb_votes: Some(votes), seasons: None, runtime: None, about: Default::default(), season_list: vec![], dates: vec![], people: vec![], countries: None, saga: None }
     }
 
     #[test]

@@ -67,12 +67,16 @@ async fn title(Path((kind, id)): Path<(String, i64)>, Query(query): Query<HashMa
     }
     match (kind.as_str(), id) {
         ("movie", 949) => (StatusCode::OK, Json(with(heat(), json!({ "runtime": 170, "external_ids": { "imdb_id": "tt0113277" },
-            "genres": [{ "name": "Krimi" }], "origin_country": ["US"], "credits": credits() })))),
+            "genres": [{ "name": "Krimi" }], "origin_country": ["US"], "credits": credits(), "belongs_to_collection": { "id": 10, "name": "Heat Filmreihe" } })))),
         ("movie", 950) => (StatusCode::OK, Json(json!({ "id": 950, "title": "Bald", "original_title": "Soon", "genres": [{ "name": "Drama" }], "origin_country": ["DE"], "credits": credits(), "release_date": "2998-01-01", "release_dates": { "results": [
             { "iso_3166_1": "DE", "release_dates": [{ "release_date": "2998-06-01T00:00:00.000Z", "type": 4 }, { "release_date": "2998-03-01T00:00:00.000Z", "type": 3 }] }] } }))),
         ("tv", 1396) => (StatusCode::OK, Json(with(breaking_bad(), json!({ "number_of_seasons": 5, "episode_run_time": [], "genres": [{ "id": 18, "name": "Drama" }, { "id": 80, "name": "Krimi" }],
             "videos": { "results": [{ "key": "abc-DE_1", "site": "YouTube", "type": "Trailer", "iso_639_1": "de", "official": true }] }, "last_episode_to_air": { "runtime": 47 }, "next_episode_to_air": { "season_number": 6 }, "origin_country": ["US"],
             "created_by": [{ "id": 66633, "name": "Vince Gilligan" }], "aggregate_credits": { "cast": [{ "id": 17419, "name": "Bryan Cranston", "order": 0, "roles": [{ "character": "Walter White" }] }] }, "seasons": seasons(), "external_ids": { "imdb_id": "tt0903747" } })))),
+        ("movie", 951) => (StatusCode::OK, Json(json!({ "id": 951, "title": "Heat 2", "release_date": "2021-05-01", "belongs_to_collection": { "id": 10 } }))),
+        ("collection", 10) => (StatusCode::OK, Json(json!({ "id": 10, "name": "Heat Filmreihe", "parts": [
+            { "id": 952, "title": "Heat 3", "release_date": "2999-01-01" }, { "id": 951, "title": "Heat 2", "release_date": "2021-05-01", "poster_path": "/heat-2.jpg" },
+            heat(), { "id": 953, "title": "Heat 4", "release_date": "" }] }))),
         ("movie", 238) => (StatusCode::OK, Json(json!({ "id": 238, "title": "Der Pate (neu)", "release_date": "1972-03-14", "poster_path": "/pate.jpg" }))),
         _ => (StatusCode::NOT_FOUND, Json(json!({ "status_code": 34, "success": false }))),
     }
