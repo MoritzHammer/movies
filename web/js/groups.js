@@ -25,10 +25,10 @@ async function attempt(work) {
 
 /** Zeile einer Einladung, hier und unter „Neu für dich“. */
 export const invitationRow = (group) => html`
-  <li><a class="list-row more-row" href="${groupLink(group)}"><span class="grow film-main"><span class="list-row-title">${group.name}</span><span class="meta-label">${group.owner} lädt dich ein</span></span>${arrow}</a></li>`;
+  <li><a class="list-row group-row" href="${groupLink(group)}"><span class="grow film-main"><span class="list-row-title">${group.name}</span><span class="meta-label">${group.owner} lädt dich ein</span></span>${arrow}</a></li>`;
 
 const groupRow = (group) => html`
-  <li><a class="list-row more-row" href="${groupLink(group)}"><span class="grow film-main"><span class="list-row-title">${group.name}</span><span class="meta-label">${count(group.members)}</span></span>${arrow}</a></li>`;
+  <li><a class="list-row group-row" href="${groupLink(group)}"><span class="grow film-main"><span class="list-row-title">${group.name}</span><span class="meta-label">${count(group.members)}</span></span>${arrow}</a></li>`;
 
 const nobody = html`<p class="body-copy">Einladen kannst du alle, die Movies schon einmal geöffnet haben. Außer dir war noch niemand hier.</p>`;
 

@@ -154,3 +154,20 @@ test('Einstellungen: Jeder sieht sein Konto, Sicherungen nur der Admin', async (
   await expect(page.getByText('Angemeldet als Anna')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Verwaltung' })).toHaveCount(0);
 });
+
+test('Einladung und eigene Gruppe sind schmale Zeilen mit kleinem Pfeil', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await users.Anna.post('/api/groups', { data: { name: 'Nicer3er', invite: [ids.Moritz] } });
+  await group('Moritz');
+  for (const [view, names] of [['#/gruppen', ['Einladungen', 'Deine Gruppen']], ['#/neu', ['Einladungen']]]) {
+    await page.goto(`/${view}`);
+    for (const name of names) {
+      const row = section(page, name).locator('.list-row');
+      await expect(row).toHaveCount(1);
+      const arrow = await row.locator('svg').boundingBox();
+      expect(arrow.width, `${view}, ${name}`).toBeLessThanOrEqual(24);
+      expect((await row.boundingBox()).height, `${view}, ${name}`).toBeLessThan(90);
+    }
+    expect(await designProblems(page)).toEqual([]);
+  }
+});
