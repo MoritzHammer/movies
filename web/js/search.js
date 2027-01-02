@@ -13,6 +13,7 @@ const LABELS = { film: 'Film', serie: 'Serie' };
 /**
  * Suchfeld mit Treffern. Gibt eine Funktion zurück, die laufende Anfragen beendet.
  * kind zeigt nur Filme oder nur Serien. suggestions stehen da, solange nichts gesucht wird.
+ * An der Funktion hängt ready: fertig, sobald die ersten Treffer da sind.
  * onPick bekommt den Titel und, außer bei selbst Eingetragenem, die angetippte Zeile.
  */
 export function mountSearch(el, { query = '', kind = '', suggestions = [], hint = '', onQuery, onPick }) {
@@ -93,8 +94,8 @@ export function mountSearch(el, { query = '', kind = '', suggestions = [], hint 
     const film = await openOwn({ name: input.value.trim(), kind });
     if (film) onPick(film);
   });
-  if (query) load(1); else showSuggestions();
-  return () => { clearTimeout(timer); controller.abort(); };
+  const ready = query ? load(1) : showSuggestions();
+  return Object.assign(() => { clearTimeout(timer); controller.abort(); }, { ready });
 }
 
 const LAST_KEY = 'movies.zuletzt-gesucht';
@@ -119,18 +120,20 @@ export function initHeaderSearch() {
   });
 }
 
-export function searchView({ root, query, onLeave }) {
+export async function searchView({ root, query, onLeave }) {
   render(root, html`<div class="page-head"><h1 class="section-title">Suche</h1></div><div class="stack narrow"></div>`);
-  onLeave(mountSearch($('.stack', root), {
+  const stop = mountSearch($('.stack', root), {
     query: query.get('q') || '',
     suggestions: readLast(),
     hint: 'Zuletzt geöffnet',
     // Steht in der Adresse, damit Neuladen und Zurück die Treffer behalten.
     onQuery: (q) => history.replaceState(null, '', q ? `#/suche?${new URLSearchParams({ q })}` : '#/suche'),
     onPick: (film) => { remember(film); location.hash = filmLink(film); },
-  }));
+  });
+  onLeave(stop);
   // Am Rechner tippt man gleich weiter.
   if (matchMedia('(min-width: 961px) and (pointer: fine)').matches) $('[data-query]', root).focus();
+  await stop.ready; // Erst dann steht nach dem Schnellmenü wieder alles an seiner Stelle.
 }
 
 /** „+ Film“: suchen, antippen, eintragen oder vormerken. Abbrechen beim Eintragen führt zurück zu den Treffern. */

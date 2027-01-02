@@ -2,6 +2,8 @@
 //! sich durch dieselben Titel, und am Ende steht eine Liste mit dem, was mehrere sehen wollen. Wer was gewählt hat, erfährt niemand, und wie
 //! oft ein Film gewollt ist, erst, wer selbst fertig ist.
 //!
+//! „Bis zum Match“ hat kein festes Ende: Es kommen Filme nach, bis alle zu demselben Ja sagen (`settle`), dann ist für alle Schluss.
+//!
 //! Nach jedem Film kann man aufhören. Mit anderen bleibt das Ja oder Nein für spätere
 //! Runden gespeichert (`decisions`), allein nicht, denn da zählt die Stimmung.
 //!
@@ -37,6 +39,10 @@ const OWN_AGE: &str = "+1 day";
 const MAX_GENRES: usize = 20;
 /// So viele Filme kann eine Runde haben.
 const SIZES: [i64; 4] = [10, 20, 30, 50];
+/// „Bis zum Match“ holt so viele Filme auf einmal, sobald jemand nur noch `FEW` vor sich hat, und höchstens `MOST` insgesamt.
+const BATCH: i64 = 20;
+const FEW: i64 = 5;
+const MOST: i64 = 200;
 
 pub fn routes(app: Movies) -> Router {
     Router::new()
@@ -62,11 +68,12 @@ struct Round {
     sealed: Option<String>,
     buy: bool,
     size: i64,
+    until_match: bool,
     drawn: bool,
     open: bool,
 }
 
-const ROUND: &str = "SELECT id, group_id, started_by, kind, hash IS NOT NULL AS guest, sealed, buy, size, drawn_at IS NOT NULL AS drawn, ended_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AS open FROM rounds";
+const ROUND: &str = "SELECT id, group_id, started_by, kind, hash IS NOT NULL AS guest, sealed, buy, size, until_match, drawn_at IS NOT NULL AS drawn, ended_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AS open FROM rounds";
 
 impl Round {
     fn alone(&self) -> bool {
@@ -121,6 +128,10 @@ struct Shown {
     buy: bool,
     size: i64,
     sizes: [i64; 4],
+    /// Gesucht wird, bis alle zu demselben Film Ja sagen.
+    until_match: bool,
+    /// Dieser Film ist es, und damit ist für alle Schluss.
+    match_id: Option<i64>,
     genres: Vec<discover::Genre>,
     /// Die Filme stehen fest.
     drawn: bool,
@@ -172,6 +183,8 @@ struct Film {
     vote: Option<bool>,
     /// So viele von denen, die fertig sind, wollen ihn sehen. Erst sichtbar, wenn der Betrachter selbst fertig ist.
     yes: Option<usize>,
+    /// Ein früheres Match, nach dem weitergesucht wurde.
+    matched_before: bool,
 }
 
 /// Ein Dienst, bei dem der Film läuft, und wer von den anderen ihn hat.
@@ -204,9 +217,10 @@ struct Start {
 #[derive(Deserialize)]
 struct Choice {
     genres: Vec<i64>,
-    /// Beides zählt nur von dem, der angefangen hat.
+    /// Das zählt nur von dem, der angefangen hat.
     buy: Option<bool>,
     size: Option<i64>,
+    until_match: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -239,7 +253,7 @@ pub async fn waiting(app: &Movies, user: &CurrentUser) -> AppResult<Vec<Waiting>
          JOIN group_members m ON m.group_id = g.id AND m.user_id = ?1 AND m.joined_at IS NOT NULL AND m.left_at IS NULL
          JOIN users u ON u.id = r.started_by LEFT JOIN round_people p ON p.round_id = r.id AND p.user_id = ?1
          WHERE r.ended_at IS NULL AND r.expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-            AND (p.id IS NULL OR NOT p.stopped AND EXISTS (SELECT 1 FROM round_films f WHERE f.round_id = r.id AND NOT EXISTS (SELECT 1 FROM round_votes v WHERE v.person_id = p.id AND v.tmdb_id = f.tmdb_id)))
+            AND (p.id IS NULL OR NOT p.stopped AND NOT EXISTS (SELECT 1 FROM round_films f WHERE f.round_id = r.id AND f.matched = 1) AND EXISTS (SELECT 1 FROM round_films f WHERE f.round_id = r.id AND NOT EXISTS (SELECT 1 FROM round_votes v WHERE v.person_id = p.id AND v.tmdb_id = f.tmdb_id)))
          ORDER BY r.created_at DESC, r.id DESC",
     )
     .bind(user.id)
@@ -294,6 +308,7 @@ struct FilmRow {
     title: Title,
     imdb: Option<f64>,
     offers: String,
+    matched: i64,
     listed: bool,
 }
 
@@ -305,7 +320,7 @@ async fn load(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<Show
     let services: Vec<(i64, i64)> = services(app, &round).await?.into_iter().filter(|(user, _)| taking_part.contains(user)).collect();
     let rows: Vec<FilmRow> = sqlx::query_as(
         "SELECT r.kind, f.tmdb_id, NULL AS imdb_id, f.title, f.original_title, f.year, COALESCE(c.path, f.poster) AS poster, f.tmdb_rating, f.tmdb_votes,
-            NULL AS seasons, f.runtime, f.overview, f.genres, f.imdb, f.offers,
+            NULL AS seasons, f.runtime, f.overview, f.genres, f.imdb, f.offers, f.matched,
             EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = t.id AND w.user_id = ?2 AND w.deleted_at IS NULL) AS listed
          FROM round_films f JOIN rounds r ON r.id = f.round_id LEFT JOIN titles t ON t.kind = r.kind AND t.tmdb_id = f.tmdb_id LEFT JOIN poster_choices c ON c.title_id = t.id AND c.user_id = ?2
          WHERE f.round_id = ?1 ORDER BY f.position",
@@ -315,8 +330,9 @@ async fn load(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<Show
     .fetch_all(&app.kit.db)
     .await?;
     let votes: Vec<(i64, i64, bool)> = sqlx::query_as("SELECT person_id, tmdb_id, yes FROM round_votes WHERE round_id = ?").bind(round.id).fetch_all(&app.kit.db).await?;
+    let match_id = rows.iter().find(|r| r.matched == 1).map(|r| r.title.tmdb_id);
     let through = |seat: i64| votes.iter().filter(|(voter, ..)| *voter == seat).count() == rows.len();
-    let finished: HashSet<i64> = members.iter().filter(|m| round.drawn && m.seat.is_some_and(|seat| m.stopped == Some(true) || through(seat))).filter_map(|m| m.seat).collect();
+    let finished: HashSet<i64> = members.iter().filter(|m| round.drawn && m.seat.is_some_and(|seat| match_id.is_some() || m.stopped == Some(true) || through(seat))).filter_map(|m| m.seat).collect();
     let me = members.iter().find(|m| m.user_id == viewer).ok_or(AppError::NotFound)?.clone();
     let my_end = me.seat.is_some_and(|seat| finished.contains(&seat));
 
@@ -337,6 +353,7 @@ async fn load(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<Show
             title: row.title,
             imdb: row.imdb,
             listed: row.listed,
+            matched_before: row.matched == 2,
             places,
         })
     };
@@ -357,6 +374,8 @@ async fn load(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<Show
         buy: round.buy,
         size: round.size,
         sizes: SIZES,
+        until_match: round.until_match,
+        match_id,
         genres: discover::genres(round.kind),
         drawn: round.drawn,
         anywhere: services.is_empty() && !round.buy,
@@ -475,8 +494,10 @@ async fn take_part(app: &Movies, mut round: Round, viewer: Option<i64>, input: C
         .await?;
     if viewer == Some(round.started_by) && !round.drawn {
         round.buy = input.buy.unwrap_or(round.buy);
-        round.size = input.size.unwrap_or(round.size);
-        sqlx::query("UPDATE rounds SET buy = ?, size = ? WHERE id = ? AND drawn_at IS NULL").bind(round.buy).bind(round.size).bind(round.id).execute(&app.kit.db).await?;
+        // Allein gibt es kein Match.
+        round.until_match = input.until_match.unwrap_or(round.until_match) && !round.alone();
+        round.size = if round.until_match { BATCH } else { input.size.unwrap_or(round.size) };
+        sqlx::query("UPDATE rounds SET buy = ?, size = ?, until_match = ? WHERE id = ? AND drawn_at IS NULL").bind(round.buy).bind(round.size).bind(round.until_match).bind(round.id).execute(&app.kit.db).await?;
     }
     if !round.drawn && members(app, &round).await?.iter().all(|m| m.seat.is_some()) {
         draw::draw(app, &round).await?;
@@ -484,12 +505,16 @@ async fn take_part(app: &Movies, mut round: Round, viewer: Option<i64>, input: C
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Nicht auf die anderen warten.
+/// Nicht auf die anderen warten. Steht „Bis zum Match“ an und läuft schon, kommen hier weitere Filme nach.
 async fn begin(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<StatusCode> {
-    if !members(app, &round).await?.iter().any(|m| m.user_id == viewer && m.seat.is_some()) {
+    let Some(seat) = members(app, &round).await?.iter().find(|m| m.user_id == viewer).and_then(|m| m.seat) else {
         return Err(AppError::bad("Wähle zuerst deine Genres."));
-    }
-    if !round.drawn {
+    };
+    let more = round.until_match && {
+        let (all, voted): (i64, i64) = sqlx::query_as("SELECT (SELECT COUNT(*) FROM round_films WHERE round_id = ?), (SELECT COUNT(*) FROM round_votes WHERE person_id = ?)").bind(round.id).bind(seat).fetch_one(&app.kit.db).await?;
+        all < MOST && all - voted <= FEW
+    };
+    if !round.drawn || more {
         draw::draw(app, &round).await?;
     }
     Ok(StatusCode::NO_CONTENT)
@@ -503,6 +528,10 @@ async fn seat_of(app: &Movies, round: &Round, viewer: Option<i64>) -> AppResult<
 async fn cast(app: &Movies, round: Round, viewer: Option<i64>, input: Vote) -> AppResult<StatusCode> {
     let seat = seat_of(app, &round, viewer).await?;
     let mut tx = begin_write(&app.kit.db).await?;
+    // Ein anderer war schneller, und es gibt schon ein Match. Diese Stimme käme zu spät.
+    if sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM round_films WHERE round_id = ? AND matched = 1)").bind(round.id).fetch_one(&mut *tx).await? {
+        return Ok(StatusCode::NO_CONTENT);
+    }
     let genres: Option<Option<String>> = sqlx::query_scalar("SELECT genres FROM round_films WHERE round_id = ? AND tmdb_id = ?").bind(round.id).bind(input.tmdb_id).fetch_optional(&mut *tx).await?;
     let genres = genres.ok_or(AppError::NotFound)?;
     match input.yes {
@@ -516,7 +545,27 @@ async fn cast(app: &Movies, round: Round, viewer: Option<i64>, input: Vote) -> A
         decisions::remember(&mut tx, user, round.kind, input.tmdb_id, input.yes, genres).await?;
     }
     tx.commit().await?;
+    settle(app, &round).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Sucht bei „Bis zum Match“ einen Film, zu dem alle Ja gesagt haben, mindestens zwei. Wer aufgehört hat, zählt nur, soweit er abgestimmt hat.
+async fn settle(app: &Movies, round: &Round) -> AppResult<()> {
+    if !round.until_match {
+        return Ok(());
+    }
+    let seats: Vec<i64> = members(app, round).await?.iter().filter_map(|m| m.seat).collect();
+    sqlx::query(
+        "UPDATE round_films SET matched = 1 WHERE round_id = ?1 AND NOT EXISTS (SELECT 1 FROM round_films WHERE round_id = ?1 AND matched = 1) AND tmdb_id = (
+            SELECT f.tmdb_id FROM round_films f JOIN round_people p ON p.round_id = f.round_id AND p.id IN (SELECT value FROM json_each(?2))
+            LEFT JOIN round_votes v ON v.person_id = p.id AND v.tmdb_id = f.tmdb_id
+            WHERE f.round_id = ?1 AND f.matched = 0 GROUP BY f.tmdb_id HAVING TOTAL(v.yes) >= 2 AND MIN(COALESCE(v.yes, p.stopped)) = 1 ORDER BY f.position LIMIT 1)",
+    )
+    .bind(round.id)
+    .bind(serde_json::to_string(&seats)?)
+    .execute(&app.kit.db)
+    .await?;
+    Ok(())
 }
 
 async fn stop(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>, Json(input): Json<Stop>) -> AppResult<StatusCode> {
@@ -525,9 +574,15 @@ async fn stop(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>,
 }
 
 /// Aufhören, bevor alle Filme durch sind, oder doch weitermachen. Was noch offen ist, zählt für niemanden.
+/// Nach einem Match geht es mit dem Weitermachen für alle weiter.
 async fn halt(app: &Movies, round: Round, viewer: Option<i64>, input: Stop) -> AppResult<StatusCode> {
     let seat = seat_of(app, &round, viewer).await?;
     sqlx::query("UPDATE round_people SET stopped = ? WHERE id = ?").bind(input.stopped).bind(seat).execute(&app.kit.db).await?;
+    if input.stopped {
+        settle(app, &round).await?;
+    } else {
+        sqlx::query("UPDATE round_films SET matched = 2 WHERE round_id = ? AND matched = 1").bind(round.id).execute(&app.kit.db).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

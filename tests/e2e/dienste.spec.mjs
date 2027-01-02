@@ -31,6 +31,12 @@ test('Dienste wählen, danach zeigt die Watchlist nur, was dort läuft', async (
   await expect(service(page, 'Netflix')).toContainText('Abo');
   await expect(service(page, 'ARD Mediathek')).toContainText('Gratis');
   await expect(service(page, 'IPTV')).toHaveText('IPTV');
+  // Was nichts kostet, steht für sich da, egal wie weit hinten TMDB es führt.
+  const free = page.locator('[data-first] > div').filter({ has: page.getByRole('heading', { name: 'Gratis' }) });
+  await expect(free.locator('.service > span > span')).toHaveText(['RTL+', 'ARD Mediathek', 'ZDF', 'Arte', 'Pluto TV']);
+  await free.getByRole('button', { name: '1 weiterer Gratis-Dienst' }).click();
+  await expect(service(page, 'Netzkino')).toBeFocused();
+  await expect(free.getByRole('button', { name: /weitere/ })).toHaveCount(0);
   expect(await designProblems(page)).toEqual([]);
   await page.reload();
   await expect(service(page, 'MagentaTV')).toHaveAttribute('aria-pressed', 'true');

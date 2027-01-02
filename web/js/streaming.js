@@ -4,7 +4,9 @@ import { $, html, render } from '/kit/js/dom.js';
 import { toast } from '/kit/js/ui.js';
 import { loadJellyfin } from './jellyfin.js';
 
-const FIRST = 12; // So viele stehen ohne Suche da.
+// So viele stehen ohne Suche da, mehr Knöpfe wären zu viel auf einen Blick. Gewählte stehen immer da.
+const FIRST = { paid: 8, free: 5 };
+const FOUND = 12;
 
 /** Was der Server zuletzt beim IPTV-Anbieter gefunden hat. */
 const iptvHint = ({ fetched_at: at, films, shows, problem }) => html`<p class="hint">${[
@@ -41,7 +43,7 @@ export const justWatch = html`<a class="text-link" href="https://www.justwatch.c
 export const servicesBlock = { id: 'sec-dienste', title: 'Streaming', hint: 'Tippe an, was du hast. Auf der Watchlist siehst du dann, was dort gerade läuft.', render: mountServices };
 
 // TMDB sagt nicht, was ein Dienst kostet, deshalb steht es hier für die bekannten. Bei allen anderen steht nichts.
-const FREE = ['ardmediathek', 'zdf', 'arte', '3sat', 'joyn', 'plutotv', 'netzkino', 'plex', 'justwatchtv', 'youtube', 'youtubefree'];
+const FREE = ['ardmediathek', 'zdf', 'arte', '3sat', 'joyn', 'plutotv', 'netzkino', 'plex', 'plexchannel', 'filmzie', 'justwatchtv', 'youtube', 'youtubefree'];
 const PARTLY = ['rtl', 'rakutentv'];
 const PAID = ['netflix', 'amazonprimevideo', 'disneyplus', 'wow', 'joynplus', 'paramountplus', 'appletvplus', 'hbomax', 'mubi', 'crunchyroll', 'magentatv', 'skygo', 'youtubepremium'];
 
@@ -53,16 +55,19 @@ function costOf({ name }) {
   return PAID.includes(key) || key.endsWith('channel') ? 'Abo' : '';
 }
 
+const isFree = (service) => ['Gratis', 'Teils gratis'].includes(costOf(service));
+
 /**
- * Kacheln zum Antippen, dazu eine Suche. after steht unter der Suche, onToggle(undo) kommt nach jedem Antippen.
+ * Kacheln zum Antippen, Gratis-Dienste unter eigener Überschrift, dazu eine Suche. after steht unter der Suche, onToggle(undo) kommt nach jedem Antippen.
  * name unterscheidet die Felder, denn die erste Frage kann über den Einstellungen liegen.
  */
 export function mountPicker(root, all, { name, after = '', onToggle }) {
   // Die Reihenfolge bleibt beim Antippen stehen, damit nichts unter dem Finger wegrutscht.
-  const first = [...all.filter((s) => s.chosen), ...all.filter((s) => !s.chosen)].slice(0, Math.max(FIRST, all.filter((s) => s.chosen).length));
+  const pick = (list, count) => { const mine = list.filter((s) => s.chosen); return [...mine, ...list.filter((s) => !s.chosen)].slice(0, Math.max(count, mine.length)); };
+  const first = [...pick(all.filter((s) => !isFree(s)), FIRST.paid), ...pick(all.filter(isFree), FIRST.free)];
   render(root, html`
     <div class="stack">
-      <ul class="services" data-first></ul>
+      <div class="stack" data-first></div>
       <div class="field"><label for="${name}">Nicht dabei?</label><input class="input" id="${name}" type="search" autocomplete="off" maxlength="60" placeholder="Dienst suchen"></div>
       <p class="visually-hidden" role="status"></p>
       <ul class="services" data-found></ul>
@@ -73,13 +78,22 @@ export function mountPicker(root, all, { name, after = '', onToggle }) {
   const draw = () => {
     const button = (s) => html`<li><button type="button" class="service" data-service="${all.indexOf(s)}" aria-pressed="${s.chosen}">${logo(s)}<span><span>${s.name}</span>${costOf(s) ? html`<small class="service-cost">${costOf(s)}</small>` : ''}</span></button></li>`;
     const q = input.value.trim().toLowerCase();
-    const found = q ? all.filter((s) => !first.includes(s) && s.name.toLowerCase().includes(q)).slice(0, FIRST) : [];
-    render($('[data-first]', root), html`${first.map(button)}`);
+    const found = q ? all.filter((s) => !first.includes(s) && s.name.toLowerCase().includes(q)).slice(0, FOUND) : [];
+    const moreFree = all.filter((s) => isFree(s) && !first.includes(s)).length;
+    render($('[data-first]', root), html`${[['Abo und andere', first.filter((s) => !isFree(s))], ['Gratis', first.filter(isFree)]].filter(([, list]) => list.length)
+      .map(([title, list]) => html`<div class="stack stack--tight"><h3 class="meta-label">${title}</h3><ul class="services">${list.map(button)}</ul>${title === 'Gratis' && moreFree ? html`<div><button type="button" class="btn" data-more-free>${moreFree === 1 ? '1 weiterer Gratis-Dienst' : `${moreFree} weitere Gratis-Dienste`}</button></div>` : ''}</div>`)}`);
     render($('[data-found]', root), html`${found.map(button)}`);
     $('[role="status"]', root).textContent = q ? (found.length === 1 ? '1 Dienst gefunden' : `${found.length} Dienste gefunden`) : '';
   };
   input.addEventListener('input', draw);
   root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-more-free]')) {
+      const more = all.filter((s) => isFree(s) && !first.includes(s));
+      first.push(...more);
+      draw();
+      $(`[data-service="${all.indexOf(more[0])}"]`, root).focus({ preventScroll: true });
+      return;
+    }
     const index = e.target.closest('[data-service]')?.dataset.service;
     if (!index) return;
     const service = all[index];
