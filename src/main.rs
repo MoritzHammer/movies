@@ -1,3 +1,4 @@
+mod catchup;
 mod corrections;
 mod diary;
 mod discover;
@@ -109,6 +110,7 @@ async fn build(mut config: KitConfig, services: Services) -> anyhow::Result<(Mov
     let legal = Legal::new(&movies.kit, include_str!("legal.json"))?;
     let api = diary::routes(movies.clone())
         .merge(own::routes(movies.clone()))
+        .merge(catchup::routes(movies.clone()))
         .merge(corrections::routes(movies.clone()))
         .merge(discover::routes(movies.clone()))
         .merge(export::routes(movies.clone()))

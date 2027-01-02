@@ -12,6 +12,7 @@
 mod decisions;
 mod draw;
 mod guest;
+mod votes;
 
 use std::collections::HashSet;
 
@@ -27,11 +28,12 @@ use serde::{Deserialize, Serialize};
 use crate::{
     discover::{self, genre_names},
     diary::found,
-    groups,
+    groups, titles,
     tmdb::{plain_name, Kind, Title},
     Movies,
 };
 pub use guest::links;
+use votes::{cast, settle};
 
 /// So lange läuft eine Runde höchstens. Der Link für einen Gast und die Suche allein gelten einen Tag.
 const GROUP_AGE: &str = "+7 days";
@@ -233,6 +235,9 @@ struct Vote {
     tmdb_id: i64,
     /// Leer nimmt die Stimme zurück.
     yes: Option<bool>,
+    /// „Schon gesehen“: ein Nein, das den Titel auch ins eigene Tagebuch einträgt. Beim Gast bleibt es beim Nein.
+    #[serde(default)]
+    seen: bool,
 }
 
 #[derive(Deserialize)]
@@ -480,7 +485,9 @@ async fn draw_now(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i
 
 async fn vote(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>, Json(input): Json<Vote>) -> AppResult<StatusCode> {
     let round = still_open(round_of(&app, &user, id).await?)?;
-    cast(&app, round, Some(user.id), input).await
+    // Vor der Transaktion, denn unbekannte Titel holt das erst von TMDB.
+    let seen = if input.seen && input.yes == Some(false) { Some(titles::title_id(&app, &user, round.kind, input.tmdb_id).await?) } else { None };
+    cast(&app, round, Some(&user), input, seen).await
 }
 
 /// Mitmachen und sagen, worauf man Lust hat. Sobald alle gewählt haben, stehen die Filme fest.
@@ -530,49 +537,6 @@ async fn begin(app: &Movies, round: Round, viewer: Option<i64>) -> AppResult<Sta
 async fn seat_of(app: &Movies, round: &Round, viewer: Option<i64>) -> AppResult<i64> {
     let seat: Option<i64> = sqlx::query_scalar("SELECT id FROM round_people WHERE round_id = ? AND user_id IS ?").bind(round.id).bind(viewer).fetch_optional(&app.kit.db).await?;
     seat.ok_or(AppError::NotFound)
-}
-
-async fn cast(app: &Movies, round: Round, viewer: Option<i64>, input: Vote) -> AppResult<StatusCode> {
-    let seat = seat_of(app, &round, viewer).await?;
-    let mut tx = begin_write(&app.kit.db).await?;
-    // Ein anderer war schneller, und es gibt schon ein Match. Diese Stimme käme zu spät.
-    if sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM round_films WHERE round_id = ? AND matched = 1)").bind(round.id).fetch_one(&mut *tx).await? {
-        return Ok(StatusCode::NO_CONTENT);
-    }
-    let genres: Option<Option<String>> = sqlx::query_scalar("SELECT genres FROM round_films WHERE round_id = ? AND tmdb_id = ?").bind(round.id).bind(input.tmdb_id).fetch_optional(&mut *tx).await?;
-    let genres = genres.ok_or(AppError::NotFound)?;
-    match input.yes {
-        Some(yes) => sqlx::query("INSERT OR REPLACE INTO round_votes (round_id, tmdb_id, person_id, yes) VALUES (?, ?, ?, ?)").bind(round.id).bind(input.tmdb_id).bind(seat).bind(yes),
-        None => sqlx::query("DELETE FROM round_votes WHERE tmdb_id = ? AND person_id = ?").bind(input.tmdb_id).bind(seat),
-    }
-    .execute(&mut *tx)
-    .await?;
-    // Von einem Gast bleibt nichts, und allein auch nicht.
-    if let Some(user) = viewer.filter(|_| !round.alone()) {
-        decisions::remember(&mut tx, user, round.kind, input.tmdb_id, input.yes, genres).await?;
-    }
-    tx.commit().await?;
-    settle(app, &round).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-/// Sucht bei „Bis zum Match“ einen Film, zu dem alle Ja gesagt haben, mindestens zwei. Wer aufgehört hat, zählt nur, soweit er abgestimmt hat.
-async fn settle(app: &Movies, round: &Round) -> AppResult<()> {
-    if !round.until_match {
-        return Ok(());
-    }
-    let seats: Vec<i64> = members(app, round).await?.iter().filter_map(|m| m.seat).collect();
-    sqlx::query(
-        "UPDATE round_films SET matched = 1 WHERE round_id = ?1 AND NOT EXISTS (SELECT 1 FROM round_films WHERE round_id = ?1 AND matched = 1) AND tmdb_id = (
-            SELECT f.tmdb_id FROM round_films f JOIN round_people p ON p.round_id = f.round_id AND p.id IN (SELECT value FROM json_each(?2))
-            LEFT JOIN round_votes v ON v.person_id = p.id AND v.tmdb_id = f.tmdb_id
-            WHERE f.round_id = ?1 AND f.matched = 0 GROUP BY f.tmdb_id HAVING TOTAL(v.yes) >= 2 AND MIN(COALESCE(v.yes, p.stopped)) = 1 ORDER BY f.position LIMIT 1)",
-    )
-    .bind(round.id)
-    .bind(serde_json::to_string(&seats)?)
-    .execute(&app.kit.db)
-    .await?;
-    Ok(())
 }
 
 async fn stop(State(app): State<Movies>, user: CurrentUser, Path(id): Path<i64>, Json(input): Json<Stop>) -> AppResult<StatusCode> {

@@ -3,7 +3,7 @@ import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { emptyState } from '/kit/js/shapes.js';
 import { mountFavorites } from './favorites.js';
-import { decimal } from './film.js';
+import { decimal, isDay } from './film.js';
 import { bindPeriod, count, inPeriod, periodBar, periodLink, ratedTitles, readPeriod, stars, yearsOf } from './rated.js';
 import { barList, mountTaste } from './taste.js';
 import { unratedTitles } from './tidy.js';
@@ -20,7 +20,7 @@ const name = (e) => (e.season ? `${e.title}, Staffel ${e.season}` : e.title);
 
 function byDay(entries) {
   const days = new Map();
-  for (const e of entries) days.set(e.watched_on, [...(days.get(e.watched_on) ?? []), e]);
+  for (const e of entries.filter((entry) => isDay(entry.watched_on))) days.set(e.watched_on, [...(days.get(e.watched_on) ?? []), e]);
   return days;
 }
 
@@ -63,7 +63,7 @@ const perMonth = (entries) => MONTHS.map((label, i) => ({
 }));
 
 function perYear(entries) {
-  const years = entries.map((e) => Number(e.watched_on.slice(0, 4)));
+  const years = entries.map((e) => Number(e.watched_on.slice(0, 4))).filter(Boolean);
   const last = Math.max(...years);
   const first = Math.max(Math.min(...years), last - MAX_YEARS + 1);
   const bars = Array.from({ length: last - first + 1 }, (_, i) => ({ label: `’${String(first + i).slice(2)}`, long: `${first + i}`, n: years.filter((y) => y === first + i).length }));
@@ -133,7 +133,7 @@ export async function statsView({ root, query, signal }) {
           <div class="row row--between"><p class="body-copy" role="status" data-day>Tippe auf einen Tag.</p>
             <span class="heat-legend meta-label" aria-hidden="true">Weniger${[0, 1, 2, 3, 4].map((n) => html`<svg class="heat" width="${CELL}" height="${CELL}"><rect class="heat-${n}" width="${CELL}" height="${CELL}" rx="2"/></svg>`)}Mehr</span></div>`)}
         <div class="stats-grid">
-          ${year ? panel('Pro Monat', columns(perMonth(entries))) : panel('Pro Jahr', entries.length ? columns(perYear(entries)) : html`<p class="body-copy">Noch keine Einträge.</p>`)}
+          ${year ? panel('Pro Monat', columns(perMonth(entries))) : panel('Pro Jahr', entries.some((e) => e.watched_on) ? columns(perYear(entries)) : html`<p class="body-copy">Noch keine Einträge.</p>`)}
           ${panel('Was du siehst', barList([
             ['film', 'Filme', (e) => e.kind === 'film'],
             ['serie', 'Ganze Serien', (e) => e.kind === 'serie' && !e.season],

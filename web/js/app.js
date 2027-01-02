@@ -53,6 +53,7 @@ const router = startRouter({
     { path: '/top', tab: 'statistik', view: async (ctx) => (await import('./top-ten.js')).topTenView(ctx) },
     { path: '/bewertungen', tab: 'statistik', view: async (ctx) => (await import('./rated.js')).ratedView(ctx) },
     { path: '/aufraeumen', tab: 'settings', view: async (ctx) => (await import('./tidy.js')).tidyView(ctx) },
+    { path: '/nachtragen', tab: 'settings', view: async (ctx) => (await import('./catchup.js')).catchupView(ctx) },
     // Alte Lesezeichen aus 0.4.0 und 0.5.0.
     { path: '/nachholen', tab: 'mehr', view: () => location.replace('#/aufraeumen') },
     // Bis 0.11.0 eigene Seiten unter „Mehr“, seitdem in den Einstellungen.

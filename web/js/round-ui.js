@@ -13,6 +13,8 @@ const FIRST = { film: [35, 28, 53, 18, 27, 878, 10749, 80, 12], serie: [35, 18, 
 const cross = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>`;
 const check = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`;
 
+const eye = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+
 const poster = (film, size) => html`<span class="poster" aria-hidden="true" data-title="${film.title}" data-quick="${film.kind}/${film.tmdb_id}">${film.poster ? html`<img src="https://image.tmdb.org/t/p/${size}${film.poster}" alt="" decoding="async" draggable="false">` : posterShapes(film.title)}</span>`;
 const decimal = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** IMDb, sonst TMDB. Beide gehen bis 10. */
@@ -28,9 +30,9 @@ const names = (people) => people.map((p) => p.name).join(', ').replace(/, ([^,]*
 
 /**
  * client spricht mit dem Server. href(film) macht Titel anklickbar, services führt zu den eigenen Diensten.
- * again und end gibt es nur für Angemeldete, over(state) zeigt das Ende.
+ * canLog zeigt „Gesehen“, das den Titel ins eigene Tagebuch einträgt. canLog, again und end gibt es nur für Angemeldete, over(state) zeigt das Ende.
  */
-export async function mountRound(root, { client, signal, onLeave, over, href, services, sendLink, again, end }) {
+export async function mountRound(root, { client, signal, onLeave, over, href, services, sendLink, canLog, again, end }) {
   let state;
   let timer;
   let editing = false;
@@ -226,25 +228,26 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
             <p class="meta-label">${facts(film)}</p>${film.genres ? html`<p class="meta-label">${film.genres}</p>` : ''}
             ${where(film) ? html`<p class="swipe-where">${where(film)}</p>` : ''}${film.listed ? html`<p class="meta-label">Auf deiner Watchlist</p>` : ''}
             ${film.overview ? html`<p class="body-copy swipe-overview">${film.overview}</p>` : ''}</div></article>
-        <div class="swipe-actions"><button type="button" class="btn" data-vote="no">${cross}Nein</button><button type="button" class="btn swipe-back" data-back ${at ? '' : 'disabled'} aria-label="Einen zurück" title="Einen zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg></button><button type="button" class="btn btn--primary" data-vote="yes">${check}Ja</button></div>
+        <div class="swipe-actions ${canLog ? 'swipe-actions--seen' : ''}"><button type="button" class="btn" data-vote="no">${cross}Nein</button><button type="button" class="btn swipe-back" data-back ${at ? '' : 'disabled'} aria-label="Einen zurück" title="Einen zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg></button>${canLog ? html`<button type="button" class="btn" data-seen title="Schon gesehen, ohne Datum ins Tagebuch">${eye}Gesehen</button>` : ''}<button type="button" class="btn btn--primary" data-vote="yes">${check}Ja</button></div>
       </div>`);
     if (next?.poster) new Image().src = `https://image.tmdb.org/t/p/w500${next.poster}`;
     const card = $('.swipe-card', root);
     let decided = false;
 
     /** Der Reihe nach gespeichert, damit bei schnellem Tippen der letzte Stand gilt. */
-    const save = (target, vote) => {
+    const save = (target, vote, seen = false) => {
       const before = target.vote;
       target.vote = vote;
-      queue = queue.then(() => client.vote({ tmdb_id: target.tmdb_id, yes: vote })).catch((err) => { target.vote = before; toast(err.message, { kind: 'error' }); });
+      queue = queue.then(() => client.vote({ tmdb_id: target.tmdb_id, yes: vote, seen })).catch((err) => { target.vote = before; toast(err.message, { kind: 'error' }); });
       if (state.until_match) queue.then(async () => { const next = await client.get(); if (!signal.aborted && !state.match_id) merge(next); }).catch(() => {});
     };
-    const decide = async (vote) => {
+    /** „Gesehen“ zählt hier wie ein Nein und trägt den Titel ins eigene Tagebuch ein. „Einen zurück“ nimmt beides zurück. */
+    const decide = async (vote, seen = false) => {
       if (decided) return;
       decided = true;
-      const side = document.activeElement?.dataset.vote;
-      save(film, vote);
-      card.classList.add(vote ? 'is-yes' : 'is-no');
+      const side = ['[data-vote="yes"]', '[data-vote="no"]', '[data-seen]'].find((s) => document.activeElement?.matches(s));
+      save(film, vote, seen);
+      card.classList.add(seen ? 'is-seen' : vote ? 'is-yes' : 'is-no');
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((done) => { setTimeout(done, 180); });
       // Inzwischen kann es ein Match geben, dann steht es schon da.
       if (signal.aborted || !card.isConnected) return;
@@ -255,7 +258,7 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
       }
       if (films.some((f) => f.vote === null)) {
         draw();
-        if (side) $(`[data-vote="${side}"]`, root)?.focus({ preventScroll: true });
+        if (side) $(side, root)?.focus({ preventScroll: true });
         return;
       }
       await queue;
@@ -270,6 +273,7 @@ export async function mountRound(root, { client, signal, onLeave, over, href, se
       $('[data-vote="yes"]', root).focus({ preventScroll: true });
     };
     for (const btn of root.querySelectorAll('[data-vote]')) btn.addEventListener('click', () => decide(btn.dataset.vote === 'yes'));
+    on('[data-seen]', () => decide(false, true));
     on('[data-back]', back);
     on('[data-stop]', async (btn) => { await queue; if (await run(btn, () => client.stop(true))) { await load(); focusHead(); } });
     $('[data-swipe]', root).addEventListener('keydown', (e) => {

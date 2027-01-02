@@ -36,7 +36,7 @@ pub struct NewFilm {
 pub async fn new_films(app: &Movies, user: &CurrentUser) -> AppResult<Vec<NewFilm>> {
     Ok(sqlx::query_as(
         "WITH mine AS (
-            SELECT t.saga_id, MIN(v.watched_on) AS since FROM viewings v JOIN titles t ON t.id = v.title_id
+            SELECT t.saga_id, MIN(v.seen_by) AS since FROM viewings v JOIN titles t ON t.id = v.title_id
             WHERE v.user_id = ?1 AND v.deleted_at IS NULL AND t.kind = 'film' AND t.saga_id > 0 GROUP BY t.saga_id)
          SELECT 'film' AS kind, f.tmdb_id, f.title, CAST(strftime('%Y', f.day) AS INTEGER) AS year, COALESCE(p.path, f.poster) AS poster, s.name AS saga, f.part, f.day AS air_date
          FROM mine m JOIN sagas s ON s.id = m.saga_id JOIN saga_films f ON f.saga_id = s.id
@@ -202,5 +202,17 @@ mod tests {
         sqlx::query("INSERT INTO titles (kind, tmdb_id, title, original_title, saga_id) VALUES ('film', 949, 'Heat', 'Heat', 10)").execute(&movies.kit.db).await.unwrap();
         sqlx::query("INSERT INTO viewings (user_id, title_id, watched_on) SELECT u.id, t.id, '2020-01-01' FROM users u, titles t").execute(&movies.kit.db).await.unwrap();
         assert_eq!(call(&app, "alice", "GET", "/api/discover/new", None).await, (200, json!({ "seasons": [], "films": Value::Array(vec![]) })));
+    }
+
+    /// Nachgetragenes ohne Tag macht nicht jeden späteren Teil zur Neuigkeit.
+    #[tokio::test]
+    async fn nachgetragenes_meldet_keine_alten_teile() {
+        let (_, app) = app("reihen-nachgetragen").await;
+        for day in ["", "2021"] {
+            log(&app, "alice", 949, day).await;
+            assert!(parts(&app, "alice").await.is_empty(), "{day}");
+        }
+        log(&app, "alice", 949, "2020").await;
+        assert_eq!(parts(&app, "alice").await, [(951, 2)]);
     }
 }

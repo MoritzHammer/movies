@@ -107,8 +107,8 @@ impl Collection {
     async fn load(db: &SqlitePool, user: i64) -> AppResult<Self> {
         let seen = sqlx::query_as(
             "SELECT t.id AS title_id, t.kind, t.title, t.year, COALESCE(p.path, t.poster) AS poster, t.runtime,
-                (SELECT SUM(s.episodes) FROM title_seasons s WHERE s.title_id = t.id AND (s.season = v.season OR (v.season IS NULL AND s.air_date <= v.watched_on))) AS episodes,
-                v.season, t.genres, v.rating, CAST(substr(v.watched_on, 1, 4) AS INTEGER) AS in_year, CAST(substr(v.watched_on, 6, 2) AS INTEGER) AS in_month, 0 AS started
+                (SELECT SUM(s.episodes) FROM title_seasons s WHERE s.title_id = t.id AND (s.season = v.season OR (v.season IS NULL AND s.air_date <= v.seen_by))) AS episodes,
+                v.season, t.genres, v.rating, CASE WHEN v.watched <> '' THEN CAST(substr(v.watched, 1, 4) AS INTEGER) END AS in_year, CASE WHEN v.vague IS NULL THEN CAST(substr(v.watched_on, 6, 2) AS INTEGER) END AS in_month, 0 AS started
              FROM viewings v JOIN titles t ON t.id = v.title_id LEFT JOIN poster_choices p ON p.title_id = t.id AND p.user_id = v.user_id
              WHERE v.user_id = ? AND v.deleted_at IS NULL ORDER BY v.watched_on DESC, v.id DESC",
         )

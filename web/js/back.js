@@ -10,7 +10,7 @@ const PAGES = {
   freund: ['Freund', 2, 'freunde'], gruppe: ['Gruppe', 2, 'gruppen'], entscheidungen: ['Ja und Nein', 2, 'gruppen'],
   // Von einer Gruppe aus eine Ebene tiefer, aber noch über der Seite eines Titels.
   finden: ['Suche', 2.5, 'entdecken'],
-  aufraeumen: ['Aufräumen', 2, 'settings/werkzeuge'],
+  aufraeumen: ['Aufräumen', 2, 'settings/werkzeuge'], nachtragen: ['Nachtragen', 2, 'settings/werkzeuge'],
   titel: ['Titel', 3, ''], person: ['Person', 3, ''],
 };
 
