@@ -234,6 +234,51 @@ async fn entscheidungen_gelten_spaeter_aber_nicht_allein() {
     assert_eq!((&found["films"][0]["title"], &found["films"][0]["kind"]), (&json!("Breaking Bad"), &json!("serie")));
 }
 
+/// „Bis zum Match“: Schluss ist für alle, sobald alle zu demselben Film Ja sagen, und auf Wunsch geht es weiter.
+#[tokio::test]
+async fn bis_zum_match() {
+    let (_, app) = app("rounds-match").await;
+    let group = group(&app, &["bob", "carl"], &[]).await;
+    let id = start(&app, json!({ "kind": "film", "group_id": group })).await;
+    assert_eq!(put(&app, "alice", id, "genres", json!({ "genres": [], "until_match": true })).await, 204);
+    assert_eq!(put(&app, "bob", id, "genres", json!({ "genres": [], "until_match": false })).await, 204, "das bestimmt Alice");
+    let draw = async |user: &str| call(&app, user, "POST", &format!("/api/rounds/{id}/draw"), None).await.0;
+    assert_eq!(draw("carl").await, 400, "erst Genres wählen");
+    genres(&app, "carl", id, json!([])).await;
+    let all = films(&round(&app, "alice", id).await);
+    assert_eq!((all.len(), &round(&app, "bob", id).await["until_match"]), (2, &json!(true)));
+    // Gibt es nichts Neues mehr, kommt nichts doppelt und nichts geht verloren.
+    assert_eq!(draw("alice").await, 204);
+    assert_eq!(films(&round(&app, "alice", id).await), all);
+
+    // Zwei von dreien reichen nicht, und ein Nein verhindert das Match.
+    for (user, film, yes) in [("alice", 949, true), ("bob", 949, true), ("alice", 950, true), ("bob", 950, true), ("carl", 949, false)] {
+        assert_eq!(vote(&app, user, id, film, json!(yes)).await, 204);
+        assert_eq!(round(&app, "alice", id).await["match_id"], json!(null), "{user} {film}");
+    }
+    assert_eq!(call(&app, "carl", "GET", "/api/news", None).await.1["rounds"][0]["id"], id);
+    // Hört Carl auf, zählt nur, was er schon abgelehnt hat.
+    assert_eq!(put(&app, "carl", id, "stop", json!({ "stopped": true })).await, 204);
+    let bob = round(&app, "bob", id).await;
+    assert_eq!((&bob["match_id"], bob["people"].as_array().unwrap().iter().all(|p| p["done"] == true)), (&json!(950), true));
+    // Eine Stimme, die zu spät kommt, ändert nichts.
+    assert_eq!(vote(&app, "bob", id, 950, json!(null)).await, 204);
+    assert_eq!(round(&app, "bob", id).await["films"].as_array().unwrap().iter().find(|f| f["tmdb_id"] == 950).unwrap()["vote"], true);
+
+    // Carl sucht für alle weiter. „Bald“ bleibt als früherer Fund stehen und beendet die Suche nicht noch einmal.
+    assert_eq!(put(&app, "carl", id, "stop", json!({ "stopped": false })).await, 204);
+    vote(&app, "carl", id, 950, json!(true)).await;
+    let alice = round(&app, "alice", id).await;
+    assert_eq!((&alice["match_id"], alice["films"].as_array().unwrap().iter().filter(|f| f["matched_before"] == true).count()), (&json!(null), 1));
+    vote(&app, "carl", id, 949, json!(true)).await;
+    assert_eq!(round(&app, "alice", id).await["match_id"], 949);
+
+    // Allein gibt es kein Match, und ohne die Option beendet ein gemeinsames Ja nichts.
+    let alone = start(&app, json!({ "kind": "film" })).await;
+    assert_eq!(put(&app, "alice", alone, "genres", json!({ "genres": [], "until_match": true })).await, 204);
+    assert_eq!(round(&app, "alice", alone).await["until_match"], false);
+}
+
 /// Der Gast kommt nur mit dem Link herein, sieht nichts Persönliches, und nach dem Ende ist Schluss.
 #[tokio::test]
 async fn gast_mit_link() {
