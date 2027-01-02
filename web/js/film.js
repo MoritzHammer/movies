@@ -7,6 +7,7 @@ import { openModal, toast } from '/kit/js/ui.js';
 import { openLetterboxd } from './log-letterboxd.js';
 import { mountPosition, positionFields, positionText, savePosition } from './position.js';
 import { openShare } from './share.js';
+import { mountCompanions, offeredTo, withIds } from './together.js';
 
 const image = (path, size) => html`<img src="https://image.tmdb.org/t/p/${size}${path}" alt="" loading="lazy" decoding="async">`;
 
@@ -79,10 +80,10 @@ const seasonOptions = (count, selected, partly) => html`<option value="">Ganze S
   ${partly ? html`<option value="${PARTLY}" ${selected === PARTLY ? 'selected' : ''}>Nur bis zu einer Folge</option>` : ''}${Array.from({ length: Math.max(count ?? 0, Number(selected) || 0) }, (_, i) => html`
   <option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>Staffel ${i + 1}</option>`)}`;
 
-/** Trägt eine Sichtung ein. „Rückgängig“ stellt auch die Watchlist wieder her. */
-export async function logViewing(film, body, onChanged) {
-  const saved = await api.post('/api/diary', { ...body, kind: film.kind, tmdb_id: film.tmdb_id });
-  toast(`„${film.title}“ steht im Tagebuch.`, {
+/** Trägt eine Sichtung ein. „Rückgängig“ stellt auch die Watchlist wieder her. people sagt, wer dabei war. */
+export async function logViewing(film, body, onChanged, people) {
+  const saved = await api.post('/api/diary', { ...body, ...withIds(people), kind: film.kind, tmdb_id: film.tmdb_id });
+  toast(`„${film.title}“ steht im Tagebuch.${offeredTo(people)}`, {
     kind: 'ok',
     actionLabel: 'Rückgängig',
     onAction: async () => {
@@ -116,6 +117,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
           <div class="field"><span class="meta-label">Bewertung, freiwillig</span><div data-stars></div></div>
           <div class="field"><label for="note">Notiz, freiwillig</label><input class="input" id="note" maxlength="5000" autocomplete="off" value="${film.note ?? ''}"></div>
         </div>
+        ${isNew ? html`<div data-with></div>` : ''}
         <div class="form-actions">
           ${isNew ? '' : html`<button type="button" class="btn btn--danger" data-delete>Löschen</button><button type="button" class="btn" data-share>Teilen</button>`}
           ${isNew && offerWatchlist && !film.watchlist ? html`<button type="button" class="btn" data-later>Auf die Watchlist</button>` : ''}
@@ -126,6 +128,7 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
       </form>`,
   });
   const season = $('#season', modal.el);
+  const readPeople = isNew ? mountCompanions($('[data-with]', modal.el), film) : () => undefined;
   mountStars($('[data-stars]', modal.el), { value: rating, onChange: (v) => { rating = v; } });
 
   // „Nur bis zu einer Folge“ tauscht Datum, Sterne und Notiz gegen Staffel, Folge und Minute.
@@ -170,18 +173,19 @@ export function openViewing({ film, offerWatchlist = false, onChanged }) {
     await onChanged(what);
   };
   const save = (letterboxd) => {
+    const people = readPeople();
     if (readPosition) {
       const position = readPosition();
       run('watchlist', async () => {
-        await savePosition(film, position);
-        toast(`„${film.title}“: Staffel ${position.season}, Folge ${position.episode} gemerkt.`, { kind: 'ok' });
+        await savePosition(film, { ...position, ...withIds(people) });
+        toast(`„${film.title}“: Staffel ${position.season}, Folge ${position.episode} gemerkt.${offeredTo(people)}`, { kind: 'ok' });
       });
       return;
     }
     const body = { watched_on: $('#watched-on', modal.el).value, rating, note: $('#note', modal.el).value, season: Number(season?.value) || null };
     run('saved', async () => {
       if (!isNew) { await api.put(`/api/diary/${film.id}`, body); return; }
-      await logViewing(film, body, onChanged);
+      await logViewing(film, body, onChanged, people);
       if (letterboxd) openLetterboxd(film, body);
     });
   };

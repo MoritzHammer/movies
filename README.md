@@ -34,6 +34,8 @@ Was TMDB nicht kennt, trägst du über „Selbst eintragen“ unter der Suche ei
 
 „Stand merken“ auf der Titelseite, vor dem Anfangen unter „Planen“, hält fest, wo du gerade bist: bei Serien Staffel, Folge und Minute, bei Filmen die Minute. Bei Serien geht das auch gleich beim Eintragen: unter „Was hast du gesehen?“ „Nur bis zu einer Folge“ wählen. Der Stand steht auch auf dem Plakat unter „Läuft“ und verschwindet, sobald du den Film oder die Staffel als gesehen einträgst.
 
+Habt ihr zusammen geschaut, wählst du beim Merken oder Eintragen aus, wer dabei war. Zur Wahl stehen deine Freunde und wer mit dir in einer Gruppe ist. Beim anderen steht dann über der Sammlung, auf der Seite des Titels und unter „Neu für dich“, was du eingetragen hast, und er übernimmt es oder lehnt ab. Von allein ändert sich bei ihm nichts.
+
 „Priorität“ unter „Planen“ auf der Titelseite sagt von 1 bis 10, wie bald du etwas Vorgemerktes sehen willst. Sie steht auf dem Plakat, und die Watchlist beginnt mit der höchsten. Bei Gesehenem heißt das Feld „Wann wieder schauen?“, unter „Gesehen“ zeigt „Wieder schauen“ nur diese Titel. Die Priorität gilt, bis du den Titel anfängst oder (wieder) siehst.
 
 „Watchlist 2027“ unter „Mehr“ und am Rechner über der Watchlist sammelt, was du in einem Jahr sehen willst, und hakt ab, was du dann einträgst. Ein Titel kommt dort oder auf seiner Seite dazu, für dieses und das nächste Jahr. Eine Serie gilt als gesehen, wenn du sie ganz oder ihre neueste Staffel einträgst.
